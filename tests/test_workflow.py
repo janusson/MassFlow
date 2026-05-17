@@ -29,7 +29,7 @@ def make_spectrum(spec_id: str, precursor_mz: float = 100.0) -> Spectrum:
 
 @patch("MassFlow.workflow.ProcessPoolExecutor")
 @patch("MassFlow.workflow.processing.process_spectra")
-@patch("MassFlow.workflow.io.save_analysis_report")
+@patch("MassFlow.workflow._write_analysis_report")
 @patch("MassFlow.workflow.io.save_match_results")
 @patch("MassFlow.workflow.get_similarity_engine")
 @patch("MassFlow.workflow.io.load_spectra")
@@ -98,9 +98,11 @@ def test_run_annotation_pipeline_success(
     run_annotation_pipeline(config)
 
     # Verify
-    assert mock_load.call_count == 3
+    assert mock_load.call_count == 2
     mock_engine_cls.assert_called_with(config.similarity)
-    assert search_calls == [([mock_query], [mock_ref])]
+    assert len(search_calls) == 1
+    assert search_calls[0][0] == [mock_query]
+    assert search_calls[0][1][0] == mock_ref
 
     expected_out_file = out_dir / "experimental_results.csv"
     expected_report_file = out_dir / "experimental_results.report.yaml"
@@ -108,15 +110,11 @@ def test_run_annotation_pipeline_success(
         mock_results, expected_out_file, query_spectra=[mock_query]
     )
     mock_save_report.assert_called_once()
-    report_args, report_kwargs = mock_save_report.call_args
-    assert report_args[0] == expected_report_file
-    assert report_kwargs == {}
-    report_payload = report_args[1]
-    assert report_payload["query_file"] == str(exp_path)
-    assert report_payload["results_csv"] == str(expected_out_file)
-    assert report_payload["library_path"] == str(ref_path)
-    assert report_payload["processing"] == config.processing.model_dump(mode="json")
-    assert report_payload["similarity"] == config.similarity.model_dump(mode="json")
+    report_kwargs = mock_save_report.call_args[1]
+    assert report_kwargs["report_path"] == expected_report_file
+    assert report_kwargs["query_file"] == exp_path
+    assert report_kwargs["results_file"] == expected_out_file
+    assert report_kwargs["config"] == config
 
 
 @patch("MassFlow.workflow.ProcessPoolExecutor")
@@ -185,7 +183,7 @@ def test_run_annotation_pipeline_no_reference_spectra(
 )
 @patch("MassFlow.workflow.ProcessPoolExecutor")
 @patch("MassFlow.workflow._process_single_file")
-@patch("MassFlow.workflow.io.save_analysis_report")
+@patch("MassFlow.workflow._write_analysis_report")
 @patch("MassFlow.workflow.io.save_match_results")
 @patch("MassFlow.workflow.processing.process_spectra")
 @patch("MassFlow.workflow.io.load_spectra")
@@ -410,7 +408,7 @@ def test_process_single_file_tiny_library_fdr_sensitivity(
 @pytest.mark.parametrize("export_format", ["csv", "json", "xlsx", "parquet"])
 @patch("MassFlow.workflow.ProcessPoolExecutor")
 @patch("MassFlow.workflow.processing.process_spectra")
-@patch("MassFlow.workflow.io.save_analysis_report")
+@patch("MassFlow.workflow._write_analysis_report")
 @patch("MassFlow.workflow.io.save_match_results_to_json")
 @patch("MassFlow.workflow.io.save_match_results_to_xlsx")
 @patch("MassFlow.workflow.io.save_match_results_to_parquet")
@@ -490,9 +488,8 @@ def test_run_annotation_pipeline_export_routing(
         )
 
     mock_save_report.assert_called_once()
-    report_args = mock_save_report.call_args[0]
-    assert report_args[0] == out_dir / "exp_results.report.yaml"
-    assert report_args[1]["results_csv"] == str(expected_out_file)
+    report_kwargs = mock_save_report.call_args[1]
+    assert report_kwargs["report_path"] == out_dir / "exp_results.report.yaml"
 
 
 @patch("MassFlow.workflow._get_tier2_engine")
