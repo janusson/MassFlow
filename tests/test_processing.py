@@ -133,6 +133,68 @@ def test_process_spectra_batch_missing_precursor(processing_config):
     assert len(results) == 3
 
 
+def _probe_spectrum(spectrum_id: str, precursor_mz: object, peak_mz: float) -> Spectrum:
+    """Build a single-peak probe whose only variable metadata is the precursor m/z."""
+
+    return Spectrum(
+        mz=np.array([peak_mz], dtype="float"),
+        intensities=np.array([100.0], dtype="float"),
+        metadata={"id": spectrum_id, "precursor_mz": precursor_mz},
+    )
+
+
+def test_process_spectra_batch_nonfinite_precursor_is_not_dropped(processing_config):
+    """A non-finite precursor must not silently drop a spectrum from a batch.
+
+    ``float("inf")``/``float("-inf")`` (including the parser string spellings)
+    survive ``float()`` and then fail the Polars m/z window comparison, so an
+    infinite precursor dropped the spectrum whenever ``filter_by_mz`` was
+    enabled — the same silent loss that PR #85 fixed for ``NaN``. The second
+    window pins the fallback value: every genuine precursor in the probe set is
+    above 1.0 m/z, so a ``[0.0, 1.0]`` window can only retain the non-finite
+    entries by rewriting them to a near-zero mass (the sentinel is ``0.0``),
+    while the dropped control proves that window is actually applied.
+    """
+    non_finite_values = [float("inf"), float("-inf"), "Infinity", "-inf", float("nan")]
+
+    processing_config.min_peaks = 1
+    processing_config.noise_threshold = 0.0
+    processing_config.mz_min = 0.0
+    processing_config.mz_max = 1000.0
+
+    windowed = [
+        _probe_spectrum(f"nonfinite_{index}", value, peak_mz=100.0)
+        for index, value in enumerate(non_finite_values)
+    ]
+    windowed.append(_probe_spectrum("finite_control", 500.0, peak_mz=100.0))
+
+    retained = processing.process_spectra_batch(windowed, processing_config)
+    assert {spec.get("id") for spec in retained} == {
+        "nonfinite_0",
+        "nonfinite_1",
+        "nonfinite_2",
+        "nonfinite_3",
+        "nonfinite_4",
+        "finite_control",
+    }
+
+    pinned = [
+        _probe_spectrum(f"nonfinite_{index}", value, peak_mz=0.5)
+        for index, value in enumerate(non_finite_values)
+    ]
+    pinned.append(_probe_spectrum("finite_control", 500.0, peak_mz=0.5))
+
+    processing_config.mz_max = 1.0
+    survivors = processing.process_spectra_batch(pinned, processing_config)
+    assert {spec.get("id") for spec in survivors} == {
+        "nonfinite_0",
+        "nonfinite_1",
+        "nonfinite_2",
+        "nonfinite_3",
+        "nonfinite_4",
+    }
+
+
 @pytest.fixture
 def mock_spectrum():
     return Spectrum(

@@ -535,7 +535,12 @@ def process_spectra_batch(
 
         try:
             pmz = float(s.get("precursor_mz", 0.0))
-            if np.isnan(pmz):
+            # NaN and +/-inf are not physical precursor masses, and each fails
+            # the m/z window comparison below, which silently drops the
+            # spectrum from the batch. Fall back to the same 0.0 sentinel used
+            # for unparseable values so the spectrum is carried forward; the
+            # per-spectrum 5 ppm gate still rejects an invalid precursor.
+            if not np.isfinite(pmz):
                 pmz = 0.0
         except (ValueError, TypeError):
             pmz = 0.0
