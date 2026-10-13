@@ -5,10 +5,15 @@
 > vocabulary. Stages 1–6 — **spectral networking**, **feature identity**,
 > **ion-identity (adduct)** relationships, **chemical (neutral-loss)** hypotheses,
 > **annotation contextualization** (L5 `NetworkContext` / `AnnotationInference`),
-> and **molecular families** (`MolecularFamily`) — plus the offline
+> **molecular families** (`MolecularFamily`) — plus the offline
 > **`LocalGraphSource`** interface shipped experimentally in P1–P6 and are opt-in
-> (`network.enabled`, disabled by default). Community detection, a networked MCP
-> server, clustering, FBMN, GraphML, and visualization are **not** implemented.
+> (`network.enabled`, disabled by default). A DataFrame-oriented (Polars) one-hop
+> propagation scaffold (`MassFlow.network.propagation`, Python API only) is also
+> experimental. `MassFlow.network.export.export_network_graph` adds experimental,
+> opt-in, Python-API-only GraphML (optional `graph` extra) and dependency-free
+> JSON node-link interchange. Community detection and a networked MCP server
+> remain deferred. FBMN, GraphML/Cytoscape as the core interface, any GraphML CLI
+> surface, and `massflow visualize` remain **non-goals**.
 
 ## Purpose
 
@@ -23,9 +28,10 @@ spectra / features → annotation → pairwise relationships → molecular graph
 — can be built **without** touching the stable annotation path, the meaning of
 existing q-values/FDR, or the float64/retention-time/provenance guarantees.
 
-Nothing on the stable path (`workflow`, `cli`, `database`, `io`) imports this
-module, and this module imports none of them. The graph layer is a pure
-consumer.
+The data models are pure consumers of annotation results. The stable annotation
+workflow does not import the experimental network algorithms. The opt-in
+`massflow network` CLI loads them lazily, and the graph export API delegates
+file writes to `MassFlow.io`.
 
 ## The layered evidence model
 
@@ -106,6 +112,9 @@ inconsistent hand-written id is rejected.
 - `MolecularGraph.to_relationship_jsonl()` streams one edge per line for large
   graphs.
 - Documents carry a `schema_version`; an incompatible major version is rejected.
+  The current document version is `1.1` (additive over `1.0`: the L5 ambiguity
+  fields on `NetworkContext` / `MolecularFamily`); 1.x readers accept 1.x
+  documents.
 - File writes go through the I/O boundary:
   `MassFlow.io.save_molecular_graph(graph, path)` /
   `MassFlow.io.load_molecular_graph(path)`.
@@ -204,6 +213,12 @@ network-inferred annotations from direct, calibrated seed annotations
 * A component (`MassFlow.network.families.connected_components`) with at least one
   direct, calibrated seed whose `q_value <= context_seed_q_threshold` gets a
   `NetworkContext` (descriptive `label`, member and seed ids).
+* **Conflicting seeds are surfaced, never silently dropped.** When a component's
+  usable seeds disagree on the label, the deterministic majority (lexicographic
+  tie-break) still wins, and `NetworkContext.is_ambiguous` is `True` with
+  `conflicting_labels` listing the sorted non-winning labels (empty otherwise);
+  `MolecularFamily` inherits both. These fields are descriptive and carry no
+  confidence.
 * Each unseeded query node in that component gets an `AnnotationInference`
   (`status="network_inferred"`) recording the supporting seeds and its incident
   edges.
@@ -248,9 +263,17 @@ molecular families (`MolecularFamily`), and the offline read-only
 `export`). All opt-in, fail-closed on unknown adducts, non-circular, and disabled
 by default.
 
+**Additional Python APIs (experimental):** one-hop DataFrame propagation and
+the unified annotation/graph exports in `MassFlow.network.export`. GraphML
+requires the optional `graph` extra; JSON node-link works without NetworkX.
+These are opt-in and have no GraphML CLI surface. Stable annotation outputs
+remain CSV and mzTab-M.
+
 **Deferred (post-1.0 / experimental, not implemented):** community detection,
 networked MCP server, isotope / in-source-fragment / multimer ion-identity
 discovery, explicit feature-membership edges, `RepositoryGraphSource`, graph
-persistence in SQLite, GraphML, Cytoscape, FBMN, visualization, network-aware
-scoring, and ML. The frozen design for the whole subsystem is specified in
+persistence in SQLite, network-aware scoring, and ML.
+
+**Non-goals:** GraphML/Cytoscape as the core interface, FBMN export, and
+`massflow visualize`. The frozen design for the whole subsystem is specified in
 [Network-Aware MS Annotation — Frozen Design Specification](network-aware-annotation-spec.md).

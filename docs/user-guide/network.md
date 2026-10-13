@@ -95,7 +95,10 @@ With `--config`, the annotation pipeline is run on the same experimental input;
 its **calibrated, high-confidence** library hits (q-value ≤
 `context_seed_q_threshold`) seed L5 `NetworkContext` and `AnnotationInference`
 records. Inferences are a separate collection — they are **never** placed in the
-target-decoy pool, and they never change a q-value.
+target-decoy pool, and they never change a q-value. When a component's seeds
+disagree on the label, the deterministic majority still wins but the conflict is
+recorded (`NetworkContext.is_ambiguous` / `conflicting_labels`, inherited by
+`MolecularFamily`) so an ambiguous cluster can be reviewed.
 
 ### Export families
 
@@ -130,11 +133,24 @@ Statistical confidence is exposed **only** through `annotations()` (sourced from
 - No edge, context, inference, or family carries a q-value, score, or tier.
 - Network context and inferred annotations can never modify `FdrAssessment` or
   `AnnotationEvidence`.
+- Conflicting high-confidence seeds on a shared cluster are surfaced explicitly
+  (`is_ambiguous` / `conflicting_labels`); they are never silently discarded and
+  never re-rank a primary hit.
 - Uncalibrated runs (`fdr_uncalibrated`) produce **no** contexts — their q-values
   are the `1/N` rank bound, not an FDR estimate.
 - Chemical relationships are explicit hypotheses, never structural claims.
 
-## Not implemented (do not rely on it)
+## Experimental graph interchange (Python API only)
 
-Community detection, a networked MCP server / repository federation, GraphML,
-Cytoscape, FBMN export, and visualization.
+`MassFlow.network.export.export_network_graph` provides an opt-in interchange
+export: GraphML requires the optional `graph` extra (`uv sync --extra graph`),
+while JSON node-link needs no additional dependency or NetworkX. It consumes
+Polars edge and annotation tables; it is separate from the `MolecularGraph`
+JSON/JSONL documents used by the CLI. See the [network API](../api/network.md)
+for examples. Stable annotation outputs remain CSV and mzTab-M.
+
+## Deferred features and non-goals
+
+Community detection and a networked MCP server / repository federation remain
+deferred. FBMN export, GraphML/Cytoscape as the core interface, any GraphML CLI
+surface, and `massflow visualize` remain unimplemented and unplanned non-goals.

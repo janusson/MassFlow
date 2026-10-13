@@ -1,6 +1,6 @@
 # Network-Aware MS Annotation — Frozen Design Specification
 
-> **STATUS: FROZEN DESIGN SPECIFICATION (Spec 1.7, 2026-10-05).**
+> **STATUS: FROZEN DESIGN SPECIFICATION (Spec 1.10, 2026-10-12).**
 >
 > **Amendments (record-keeping only; no design change).**
 >
@@ -37,16 +37,56 @@
 >   `MassFlow.network.chemical` and `docs/network-data-model.md`; and the stale
 >   "seeds wired in a future phase" notes are corrected —
 >   `MassFlow.network.context.seeds_from_results` (P6.1) performs that projection.
+> * **1.8 (2026-10-11):** Stage 5 contextualization now surfaces **conflicting
+>   seed labels** explicitly. `NetworkContext` (and, by inheritance,
+>   `MolecularFamily`) gains the descriptive, non-statistical fields
+>   `is_ambiguous: bool` and `conflicting_labels: tuple[str, ...]`. When a
+>   component's direct, calibrated seeds disagree, the winning label remains the
+>   deterministic majority (lexicographic tie-break) but the disagreement is
+>   recorded instead of silently discarded, so an ambiguous cluster can be
+>   reviewed. This is **descriptive only** — no re-ranking, no q-value/score/tier,
+>   and the §7 confidence-governance invariants are unchanged. Graph document
+>   `schema_version` advances to `1.1` (additive; 1.x readers stay compatible).
+> * **1.9 (2026-10-12):** a **DataFrame-oriented one-hop propagation scaffold**
+>   is added as an independent post-search stage, `MassFlow.network.propagation`
+>   (`validate_network_edges`, `propagate_annotations`,
+>   `NetworkPropagationConfig`). It consumes an explicit edge table and the
+>   library `SearchResult` table as Polars DataFrames and returns a superset with
+>   additional **network-derived** columns; direct-match fields are preserved
+>   verbatim and network-derived candidates are a **distinct** hypothesis
+>   (`evidence_source == "network"`, null direct fields), never a library
+>   identification and never re-ranked. It is Python-API-only (no CLI, no graph
+>   persistence) and preserves §7 invariants unchanged. `scripts/benchmark_network.py`
+>   is extended to compare graph backends (NetworkX / igraph / SciPy CSR / custom
+>   CSR) for construction, traversal, one-hop voting, and a memory proxy, writing
+>   a JSON report to `.benchmarks/`; SciPy CSR was selected as the propagation
+>   backend on the recorded evidence. No new required dependency.
+> * **1.10 (2026-10-12):** a **unified export** layer is added at
+>   `MassFlow.network.export` (`export_network_annotations`,
+>   `export_network_graph`). `export_network_annotations` merges direct matches
+>   and propagated hypotheses into one deterministically ordered consensus table
+>   with descriptive `confidence_tier`s (Tier 1 direct q≤0.01; Tier 2
+>   network-supported; Tier 3 conflicted/low-support), preserving all provenance
+>   columns and never re-deriving a q-value/score. `export_network_graph` writes
+>   a node/edge visualization document with embedded node attributes (annotation
+>   status, reference id, confidence tier, primary score) as **GraphML**
+>   (optional `graph` extra; NetworkX with a guarded absence path) or
+>   **dependency-free JSON node-link**, delegating file writes to
+>   `MassFlow.io.save_network_graph`. This is an **opt-in, Python-API-only
+>   interoperability export**: GraphML/Cytoscape *as the core interface* and
+>   `massflow visualize` remain non-goals (§14 unchanged). No CLI surface.
 >
-> All plan phases P1–P6 are now implemented; community detection, SQLite graph
-> persistence, GraphML/Cytoscape/FBMN, and visualization remain deferred.
+> All plan phases P1–P6 are now implemented; community detection and SQLite graph
+> persistence remain deferred. FBMN, GraphML/Cytoscape as the core interface,
+> any GraphML CLI surface, and `massflow visualize` remain non-goals. Stable
+> result outputs remain CSV and mzTab-M.
 >
 > **Not a product contract.** Where this document conflicts with
 > [`docs/CAPABILITY_MATRIX.md`](CAPABILITY_MATRIX.md), **the capability matrix
 > governs** until it is amended.
 >
-> **Change control.** Frozen 2026-10-01; amended to Spec 1.7 (2026-10-05).
-> Amendments require a numbered revision (Spec 1.8, 1.9, …) plus a changelog
+> **Change control.** Frozen 2026-10-01; amended to Spec 1.10 (2026-10-12).
+> Amendments require a numbered revision (Spec 1.11, 2.0, …) plus a changelog
 > entry. Any change to the confidence model (§7) requires re-review against
 > `CAPABILITY_MATRIX.md` §1.
 
@@ -154,9 +194,10 @@ MassFlow/network/            # v1.0 data layer, promoted from network.py to a pa
   ion_identity.py            # Stage 3 — same-molecule edges
   chemical.py                # Stage 4 — related-molecule hypotheses
   context.py                 # Stage 5 — contextualization (L5, non-statistical)
+  propagation.py             # one-hop DataFrame propagation (Python API, experimental)
+  export.py                  # unified tiered annotation table + GraphML/JSON graph export (Python API, experimental)
   families.py                # Stage 6 — family analysis
   build.py                   # orchestration: results -> MolecularGraph
-  export.py                  # machine-readable export (delegates writes to io.py)
   msmcp.py                   # Stage 7 — local machine interface
   config.py                  # NetworkConfig (Pydantic; disabled by default)
 ```
@@ -275,6 +316,10 @@ evidence.
 - A family inherits a **descriptive label** from its calibrated members, stored
   as **L5 `NetworkContext`** (`component_id`, `seed_annotation_ids`,
   `member_count`, `label`, `label_source`).
+- When a component's calibrated seeds disagree on the label, the deterministic
+  majority (lexicographic tie-break) wins, and the **conflict is surfaced** via the
+  descriptive L5 fields `is_ambiguous` / `conflicting_labels` — never silently
+  discarded. This is informational only and is inherited by `MolecularFamily`.
 - **Anti-circularity rules (binding):**
   1. Network context **cannot** write to `FdrAssessment`/`AnnotationEvidence`.
   2. Inferred annotations are a **distinct type** `AnnotationInference`
@@ -290,7 +335,8 @@ evidence.
 **API concept.** `contextualize_annotations(graph, cfg) -> list[NetworkContext]`.
 
 **New data-layer types (added with P5, same L1–L5 discipline):**
-`NetworkContext`, `AnnotationInference`.
+`NetworkContext`, `AnnotationInference`. (Spec 1.8: `NetworkContext` also carries
+`is_ambiguous` / `conflicting_labels`.)
 
 ---
 
@@ -418,7 +464,12 @@ ML toggles are explicit and recorded in provenance.
 | Export | `O(V + E)` | streamed | JSONL for large graphs |
 
 **Defaults:** per-node `top_k` (small) + `min_score`. Log candidate/edge counts.
-Ship an opt-in benchmark (`scripts/benchmark_network.py`, `benchmark`-marked).
+Ship an opt-in benchmark (`scripts/benchmark_network.py`): `--mode spectral`
+measures Stage-1 construction scaling, `--mode backends` compares graph
+representations (NetworkX / igraph / SciPy CSR / custom CSR) for construction,
+traversal, one-hop voting and memory, writing a JSON report to `.benchmarks/`.
+Backend benchmarks additionally run, `benchmark`-marked, under
+`tests/benchmarks/`.
 
 > **Implementation note (P1, §10):** spectral scoring is candidate-driven — each
 > unordered candidate pair is scored once as a bounded single-query search, so no
@@ -473,7 +524,7 @@ benchmark.
 | N-5 | Graph persistence | JSON-only vs SQLite (new tables in `database.py`) | query performance vs schema surface |
 | N-6 | MSMCP transport/versioning | in-process + local CLI vs networked server | adoptability vs dependency |
 | N-7 | Repository federation | design `GraphSource` now, implement later | future-proofing cost |
-| N-8 | Doc reconciliation | ✓ resolved (2026-10-05): stale FBMN/GraphML "planned" claims removed repo-wide and D-3 de-documented as non-goals | consistency with `CAPABILITY_MATRIX.md` |
+| N-8 | Doc reconciliation | ✓ resolved (2026-10-05), refined (2026-10-12): stale FBMN/GraphML workflow claims removed; experimental Python-API-only GraphML/JSON interchange scoped explicitly while GraphML/Cytoscape as the core interface, any GraphML CLI, FBMN, and `massflow visualize` remain non-goals | consistency with `CAPABILITY_MATRIX.md` |
 
 ---
 
@@ -482,6 +533,11 @@ benchmark.
 A GNPS cloud clone • internet-scale service as a requirement • GraphML/Cytoscape
 as the core interface • FBMN export • visualization/GUI • network-aware
 *scoring* of annotations • automatic structural elucidation • mandatory ML.
+
+> **Clarification (Spec 1.10).** The GraphML/Cytoscape non-goal concerns the
+> *core product interface*. An experimental, opt-in, **Python-API-only** graph
+> *export* for visualization interchange (`MassFlow.network.export`, GraphML/JSON)
+> is provided; it is not a CLI surface and does not make GraphML the interface.
 
 ---
 
