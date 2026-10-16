@@ -61,6 +61,20 @@ def _invoke(config: Path) -> Result:
     )
 
 
+def _flat(output: str) -> str:
+    """Collapse console line wrapping before matching on CLI output.
+
+    ``Console()`` renders at 80 columns whenever stdout is not a terminal,
+    which is always the case under :class:`CliRunner` and in CI.  The store
+    summary embeds an absolute path, so on hosts whose temporary directory is
+    long (macOS CI resolves to ``/private/var/folders/...``) Rich folds the
+    line and can split the ``(sqlite, 1 spectra)`` suffix across two lines.
+    Matching against collapsed whitespace keeps these assertions about the
+    reported behaviour rather than about the length of the temp path.
+    """
+    return " ".join(output.split())
+
+
 @pytest.mark.parametrize("backend", ["sqlite", "hybrid", "zarr"])
 @pytest.mark.parametrize("suffix", ["msp", "mgf"])
 def test_build_only_roundtrip_and_reuse(
@@ -69,7 +83,7 @@ def test_build_only_roundtrip_and_reuse(
     config = _fixture(tmp_path, suffix, backend)
     result = _invoke(config)
     assert result.exit_code == 0, result.output
-    assert "Library store ready" in result.output
+    assert "Library store ready" in _flat(result.output)
     extension = "zarr" if backend == "zarr" else "db"
     store_path = tmp_path / "results" / f"reference_library.{extension}"
     cfg = MassFlowConfig.from_yaml(config)
@@ -129,11 +143,11 @@ def test_build_only_fails_closed(tmp_path: Path, failure: str) -> None:
     config.write_text(yaml.safe_dump(data))
     result = _invoke(config)
     assert result.exit_code == 1, result.output
-    assert "Library store ready" not in result.output
+    assert "Library store ready" not in _flat(result.output)
     if failure != "empty":
         assert not (tmp_path / "results" / "reference_library.db").exists()
     if failure == "physics":
-        assert "5 ppm" in result.output
+        assert "5 ppm" in _flat(result.output)
 
 
 @pytest.mark.parametrize("backend", ["sqlite", "hybrid", "zarr"])
@@ -149,7 +163,7 @@ def test_build_only_accepts_existing_store(tmp_path: Path, backend: str) -> None
     config.write_text(yaml.safe_dump(data))
     result = _invoke(config)
     assert result.exit_code == 0, result.output
-    assert f"({backend}, 1 spectra)" in result.output
+    assert f"({backend}, 1 spectra)" in _flat(result.output)
     assert not (tmp_path / "unused_output").exists()
 
 
@@ -163,4 +177,4 @@ def test_build_only_rejects_empty_existing_store(tmp_path: Path) -> None:
     config.write_text(yaml.safe_dump(data))
     result = _invoke(config)
     assert result.exit_code == 1
-    assert "No valid spectra" in result.output
+    assert "No valid spectra" in _flat(result.output)
