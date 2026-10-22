@@ -19,13 +19,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: "3.13"
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@e58605a9b6da7c637471fab8847a5e5a6b8df081
         with:
           enable-cache: true
+          version: "0.10.2"
       - name: Install locked core and development dependencies
         run: uv sync --frozen
       - name: Record revision and runtime provenance
@@ -40,7 +41,7 @@ jobs:
         run: uv run pytest tests/test_verification_references.py -v --junitxml=verification-junit.xml -o faulthandler_timeout=120
       - name: Retain reference results and runtime provenance
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: scientific-reference-results-${{ github.run_attempt }}
           path: |

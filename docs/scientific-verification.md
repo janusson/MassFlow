@@ -49,7 +49,7 @@ Sources were inspected on 2026-10-22 UTC:
   [Na](https://physics.nist.gov/cgi-bin/Compositions/stand_alone.pl?ele=Na),
   [Cl](https://physics.nist.gov/cgi-bin/Compositions/stand_alone.pl?ele=Cl),
   [Br](https://physics.nist.gov/cgi-bin/Compositions/stand_alone.pl?ele=Br).
-- NIST [2022 CODATA electron mass in u](https://physics.nist.gov/cgi-bin/cuu/Value?meu%7Csearch_for=mass+of+electron).
+- NIST [2022 CODATA constants table, electron mass in u](https://physics.nist.gov/cuu/Constants/Table/allascii.txt).
 
 Mass references sum source constants with `Decimal`, then apply signed electron
 corrections and divide by absolute charge. This checks conventional atomic-mass

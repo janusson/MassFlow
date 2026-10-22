@@ -6,7 +6,7 @@
   "tolerances": {"formula_mass_da": "0.0000002", "chlorine_isotope_mass_da": "0.000001", "bromine_isotope_mass_da": "0.000010", "isotope_relative_abundance": "0.000002"},
   "electron_mass": "0.0005485799090441",
   "electron_mass_standard_uncertainty": "0.0000000000000097",
-  "electron_source": "https://physics.nist.gov/cgi-bin/cuu/Value?meu%7Csearch_for=mass+of+electron",
+  "electron_source": "https://physics.nist.gov/cuu/Constants/Table/allascii.txt",
   "isotopes": {
     "H": {"mass": "1.00782503223", "mass_standard_uncertainty": "0.00000000009", "source": "https://physics.nist.gov/cgi-bin/Compositions/stand_alone.pl?ele=H"},
     "C": {"mass": "12", "mass_standard_uncertainty": "0", "source": "https://physics.nist.gov/cgi-bin/Compositions/stand_alone.pl?ele=C"},
