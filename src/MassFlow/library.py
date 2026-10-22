@@ -54,9 +54,9 @@ from MassFlow.storage import SpectralStore, create_spectral_store
 logger = logging.getLogger(__name__)
 
 # Increment whenever processing semantics change independently of configuration.
-# Revision 3 combines charge/adduct consistency and fragment-only m/z windows.
-# Never reuse either independently released candidate revision (1 or 2).
-PROCESSING_SEMANTICS_REVISION = 3
+# Revision 4 combines charge/adduct consistency, fragment-only m/z windows,
+# and per-acquisition library identity. Invalidate independent revisions 1-3.
+PROCESSING_SEMANTICS_REVISION = 4
 
 # Extension of MassFlow-native stores (opened directly by workers).
 _STORE_EXTENSIONS = {".db", ".sqlite", ".zarr"}
@@ -94,7 +94,7 @@ class RawFileLibraryStore(SpectralStore):
         """Nothing to open: the file is parsed lazily on each read."""
 
     def _iter_processed(self) -> Iterator[Spectrum]:
-        raw = io.load_spectra(self.store_path)
+        raw = io.load_spectra(self.store_path, assign_record_ids=True)
         for spectrum in processing.process_spectra(raw, self._processing_config):
             if spectrum is None:
                 continue
@@ -401,7 +401,7 @@ def _build_prepared_library_store(
 
         build_id: Optional[int] = None
         try:
-            raw = io.load_spectra(library_path)
+            raw = io.load_spectra(library_path, assign_record_ids=True)
             processed = processing.process_spectra(
                 raw, config.processing, rejection_reporter=_collect_physics_rejection
             )
