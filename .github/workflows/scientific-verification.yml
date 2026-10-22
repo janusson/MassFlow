@@ -1,0 +1,50 @@
+name: Independent scientific references
+
+on:
+  pull_request:
+    branches: [main, "release/*"]
+  workflow_dispatch:
+  schedule:
+    - cron: "17 8 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scientific-references-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  references:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install locked core and development dependencies
+        run: uv sync --frozen
+      - name: Record revision and runtime provenance
+        run: |
+          git rev-parse HEAD > verification-runtime.txt
+          uv run python --version >> verification-runtime.txt
+          uv pip freeze >> verification-runtime.txt
+          sha256sum tests/fixtures/verification/nist-2026-10.json >> verification-runtime.txt
+      - name: Verify independent mathematical references
+        env:
+          PYTHONFAULTHANDLER: "1"
+        run: uv run pytest tests/test_verification_references.py -v --junitxml=verification-junit.xml -o faulthandler_timeout=120
+      - name: Retain reference results and runtime provenance
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scientific-reference-results-${{ github.run_attempt }}
+          path: |
+            verification-junit.xml
+            verification-runtime.txt
+          retention-days: 14
+          if-no-files-found: warn

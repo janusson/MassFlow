@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "retrieved_utc": "2026-10-22",
+  "evidence_kind": "published_constants_and_mathematical_reference_cases_not_measurements",
+  "mass_unit": "u",
+  "tolerances": {"formula_mass_da": "0.0000002", "chlorine_isotope_mass_da": "0.000001", "bromine_isotope_mass_da": "0.000010", "isotope_relative_abundance": "0.000002"},
+  "electron_mass": "0.0005485799090441",
+  "electron_mass_standard_uncertainty": "0.0000000000000097",
+  "electron_source": "https://physics.nist.gov/cgi-bin/cuu/Value?meu%7Csearch_for=mass+of+electron",
+  "isotopes": {
+    "H": {"mass": "1.00782503223", "mass_standard_uncertainty": "0.00000000009", "source": "https://physics.nist.gov/cgi-bin/Compositions/stand_alone.pl?ele=H"},
+    "C": {"mass": "12", "mass_standard_uncertainty": "0", "source": "https://physics.nist.gov/cgi-bin/Compositions/stand_alone.pl?ele=C"},
+    "C13": {"mass": "13.00335483507", "mass_standard_uncertainty": "0.00000000023", "source": "https://physics.nist.gov/cgi-bin/Compositions/stand_alone.pl?ele=C"},
+    "N": {"mass": "14.00307400443", "mass_standard_uncertainty": "0.00000000020", "source": "https://physics.nist.gov/cgi-bin/Compositions/stand_alone.pl?ele=N"},
+    "O": {"mass": "15.99491461957", "mass_standard_uncertainty": "0.00000000017", "source": "https://physics.nist.gov/cgi-bin/Compositions/stand_alone.pl?ele=O"},
+    "Na": {"mass": "22.9897692820", "mass_standard_uncertainty": "0.0000000019", "source": "https://physics.nist.gov/cgi-bin/Compositions/stand_alone.pl?ele=Na"},
+    "Cl": {"mass": "34.968852682", "mass_standard_uncertainty": "0.000000037", "heavy_mass": "36.965902602", "heavy_mass_standard_uncertainty": "0.000000055", "light_abundance": "0.7576", "heavy_abundance": "0.2424", "source": "https://physics.nist.gov/cgi-bin/Compositions/stand_alone.pl?ele=Cl"},
+    "Br": {"mass": "78.9183376", "mass_standard_uncertainty": "0.0000014", "heavy_mass": "80.9162897", "heavy_mass_standard_uncertainty": "0.0000014", "light_abundance": "0.5069", "heavy_abundance": "0.4931", "source": "https://physics.nist.gov/cgi-bin/Compositions/stand_alone.pl?ele=Br"}
+  },
+  "molecules": [
+    {"name": "caffeine", "formula": "C8H10N4O2", "counts": {"C": 8, "H": 10, "N": 4, "O": 2}, "smiles": "CN1C=NC2=C1C(=O)N(C(=O)N2C)C"},
+    {"name": "aspirin", "formula": "C9H8O4", "counts": {"C": 9, "H": 8, "O": 4}, "smiles": "CC(=O)Oc1ccccc1C(=O)O"},
+    {"name": "benzene", "formula": "C6H6", "counts": {"C": 6, "H": 6}, "smiles": "c1ccccc1"},
+    {"name": "ethanol", "formula": "C2H6O", "counts": {"C": 2, "H": 6, "O": 1}, "smiles": "CCO"},
+    {"name": "carbon13-benzene", "formula": "C[13]6H6", "counts": {"C13": 6, "H": 6}, "smiles": "[13cH]1[13cH][13cH][13cH][13cH][13cH]1"},
+    {"name": "hexachlorobenzene", "formula": "C6Cl6", "counts": {"C": 6, "Cl": 6}, "smiles": "Clc1c(Cl)c(Cl)c(Cl)c(Cl)c1Cl"}
+  ],
+  "adducts": [
+    {"notation": "[M+H]+", "added_atoms": {"H": 1}, "charge": 1},
+    {"notation": "[M-H]-", "added_atoms": {"H": -1}, "charge": -1},
+    {"notation": "[M+2H]2+", "added_atoms": {"H": 2}, "charge": 2},
+    {"notation": "[M+3H]3+", "added_atoms": {"H": 3}, "charge": 3},
+    {"notation": "[M-2H]2-", "added_atoms": {"H": -2}, "charge": -2},
+    {"notation": "[M+Na]+", "added_atoms": {"Na": 1}, "charge": 1},
+    {"notation": "[M]+", "added_atoms": {}, "charge": 1},
+    {"notation": "[M]-", "added_atoms": {}, "charge": -1}
+  ]
+}
