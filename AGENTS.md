@@ -79,6 +79,8 @@ Tests that **can** use formula-based fallbacks (via `pyteomics`) should have **t
 
 ### 3.1 Heavy Dependencies Are Always Optional
 
+**Installed dependency disclosure (issue #108):** these are direct feature extras. The locked `matchms` distribution requires RDKit transitively, so a core installation currently includes RDKit. Keep the formula fallback and import guards, but do not claim an RDKit-free install. A future dependency change must establish that contract from an actual installed artifact.
+
 The following dependencies **must never** become required for the core annotation workflow:
 
 | Extra | Packages | Guard Variable | Fallback Behavior |

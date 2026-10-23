@@ -1,6 +1,6 @@
 [project]
 name = "massflow"
-version = "0.1.0"
+version = "1.0.0rc1"
 description = "A scientific Python package for mass spectrometry processing and analysis."
 readme = "README.md"
 license = {text = "MIT"}
@@ -21,7 +21,7 @@ dependencies = [
     "pydantic>=2.12.5",
     "pyteomics",
     "PyYAML",
-    # rdkit moved to optional "chem" extra
+    # RDKit is also required transitively by matchms; chem declares the direct feature extra.
     "rich>=15.0.0",
     "scikit-learn>=1.8.0",
     # scipy 1.15.x resolves to a macOS wheel that will not load on newer macOS

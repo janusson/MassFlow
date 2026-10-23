@@ -87,7 +87,7 @@ MassFlow is designed for high-performance "on-site" use.
 
 - **Hybrid Storage:** Combines SQLite metadata with compressed Zarr arrays for lock-free, parallel reads.
 - **Sub-linear Search:** Uses a two-channel HNSW index (m/z and neutral losses) to find candidates in massive libraries instantly.
-- **ML Boundary:** Heavy ML engines (Spec2Vec, MS2DeepScore) run behind a remote REST/gRPC contract with a circuit breaker, ensuring the core remains lightweight and stable.
+- **ML Boundary:** Heavy ML engines (Spec2Vec, MS2DeepScore) run behind a remote REST/gRPC contract with a circuit breaker, keeping classical scoring independent of local ML model execution.
 - **Numba Acceleration:** JIT-compiled prefilters accelerate the classical scoring path.
 
 ## Installation Details

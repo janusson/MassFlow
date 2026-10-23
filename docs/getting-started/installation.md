@@ -1,6 +1,6 @@
 # Installation
 
-MassFlow requires **Python 3.13+**. It relies heavily on standard scientific Python libraries (like `numpy`, `polars`, and `matchms`) and is explicitly designed to remain lightweight and dependency-minimal.
+MassFlow supports **CPython 3.13 on Linux and macOS**. Its core installation includes scientific Python libraries and the transitive requirements of `matchms`, including RDKit. A core install is not RDKit-free.
 
 ---
 
@@ -17,7 +17,7 @@ If you haven't already, install [uv](https://github.com/astral-sh/uv).
 Then, clone the repository and sync the environment:
 
 ```shell
-git clone https://github.com/yourusername/MassFlow.git
+git clone https://github.com/janusson/MassFlow.git
 cd MassFlow
 uv python pin 3.13
 uv sync
@@ -27,7 +27,7 @@ This will automatically create a `.venv` directory, resolve the locked dependenc
 
 ### Optional Features
 
-MassFlow keeps the core dependency set lightweight. Heavier external dependencies (PyTorch, RDKit, hnswlib, Textual, …) are available as **optional extras** that you opt into explicitly:
+MassFlow declares **optional feature extras** below. The `chem` extra declares a direct RDKit requirement, but `matchms` already requires RDKit transitively in a core installation. Import guards and formula-based fallbacks do not establish an RDKit-free dependency graph. Torch, hnswlib, and watchfiles are checked from the actual installed distribution during release qualification.
 
 ```shell
 # Machine-learning engines (Spec2Vec, MS2DeepScore, torch, gensim)
@@ -63,7 +63,7 @@ uv run massflow --help
 If you cannot use `uv`, you can install MassFlow directly using standard `pip` within a virtual environment. However, you will not benefit from the strict dependency locking provided by `uv.lock`.
 
 ```shell
-git clone https://github.com/yourusername/MassFlow.git
+git clone https://github.com/janusson/MassFlow.git
 cd MassFlow
 
 # Create a virtual environment

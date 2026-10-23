@@ -106,6 +106,8 @@ nav:
           - Data Requirements: user-guide/data-requirements.md
           - Scoring Logic: user-guide/scoring_logic.md
           - Multiprocessing & Memory Model: multiprocessing.md
+  - Release Qualification: release-qualification.md
+  - Benchmark Reporting: user-guide/benchmarking.md
   - Architecture: ARCHITECTURE.md
   - Product Contract & Capability Matrix: CAPABILITY_MATRIX.md
   - Complexity Audit & Subsystem Classification: COMPLEXITY_AUDIT.md

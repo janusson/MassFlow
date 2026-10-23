@@ -1,34 +1,73 @@
-name: Release
+name: Qualify release candidate (manual preparation only)
 
 on:
-  push:
-    tags:
-      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      candidate_sha:
+        description: Full reviewed candidate commit SHA (40 hexadecimal characters)
+        required: true
+      version:
+        description: Exact candidate version
+        required: true
+      benchmark_url:
+        description: HTTPS URL of the frozen benchmark bundle approved for this run
+        required: true
+      benchmark_sha256:
+        description: Approved SHA-256 of the frozen benchmark bundle
+        required: true
 
-# 1. THE FIX: Grant the workflow permission to write to the repo
+# This workflow cannot create tags or releases. Publication requires a separate
+# human approval record and a separately authorized manual publication operation.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  build-and-publish:
-    runs-on: ubuntu-latest
+  qualification:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
     steps:
+      - name: Validate frozen candidate inputs
+        env:
+          CANDIDATE_SHA: ${{ inputs.candidate_sha }}
+          BUNDLE_SHA256: ${{ inputs.benchmark_sha256 }}
+          BUNDLE_URL: ${{ inputs.benchmark_url }}
+        run: |
+          python3 - <<'PY'
+          import os, re
+          from urllib.parse import urlparse
+          assert re.fullmatch(r'[0-9a-f]{40}', os.environ['CANDIDATE_SHA'])
+          assert re.fullmatch(r'[0-9a-f]{64}', os.environ['BUNDLE_SHA256'])
+          url = urlparse(os.environ['BUNDLE_URL'])
+          assert url.scheme == 'https' and url.hostname and not url.username and not url.password
+          PY
       - uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
-
-      - name: Install uv
-        run: curl -LsSf https://astral.sh/uv/install.sh | sh
-
-      - name: Build sdist and wheel
-        run: uv build
-
-      - name: Release to GitHub
-        uses: softprops/action-gh-release@v2
+          ref: ${{ inputs.candidate_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
         with:
-          files: dist/*
-          # 2. THE FIX: Auto-generate notes instead of looking for a missing CHANGELOG.md
-          generate_release_notes: true
+          python-version: '3.13'
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: '0.10.2'
+      - name: Download frozen inputs
+        env:
+          BUNDLE_URL: ${{ inputs.benchmark_url }}
+        run: curl --fail --location --proto '=https' --proto-redir '=https' "$BUNDLE_URL" --output "$RUNNER_TEMP/benchmark.tar.gz"
+      - name: Run gates, installed artifacts and measured benchmark on the candidate
+        env:
+          CANDIDATE_SHA: ${{ inputs.candidate_sha }}
+          CANDIDATE_VERSION: ${{ inputs.version }}
+          BUNDLE_SHA256: ${{ inputs.benchmark_sha256 }}
+        run: python scripts/release_qualification.py --sha "$CANDIDATE_SHA" --version "$CANDIDATE_VERSION" --benchmark-bundle "$RUNNER_TEMP/benchmark.tar.gz" --benchmark-sha256 "$BUNDLE_SHA256" --output "$RUNNER_TEMP/qualification"
+      - name: Preserve evidence including failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qualification-${{ matrix.os }}-${{ inputs.candidate_sha }}
+          path: ${{ runner.temp }}/qualification
+          if-no-files-found: error

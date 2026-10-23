@@ -9,7 +9,7 @@ package version and handles sub-module imports for convenient access.
 
 from __future__ import annotations
 
-__version__ = "0.1.0"
+__version__ = "1.0.0rc1"
 
 __all__ = [
     "MassFlowConfig",

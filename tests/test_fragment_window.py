@@ -112,7 +112,7 @@ def test_fragment_window_still_enforces_physical_integrity() -> None:
     assert "ppm" in reasons[0]
 
 
-@pytest.mark.parametrize("legacy_revision", [None, 1])
+@pytest.mark.parametrize("legacy_revision", [None, 1, 2, 3])
 @pytest.mark.parametrize("backend", ["sqlite", "zarr", "hybrid"])
 def test_fragment_revision_rebuilds_managed_cache_once(
     tmp_path: Path,
