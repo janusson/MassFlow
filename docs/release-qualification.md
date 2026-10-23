@@ -25,6 +25,12 @@ python3 scripts/release_qualification.py \
   --output /absolute/path/new-qualification-directory
 ```
 
+Qualification scope is macOS arm64 and Linux x86_64 on CPython 3.13. The
+Linux arm64 all-extras probe failed its dependency platform check and remains
+excluded. Container results record the base image/toolchain and are not
+represented as completed hosted Ubuntu CI. Both platform records must name
+the identical wheel and sdist hashes; a mismatch fails the workflow comparison.
+
 The output directory must be new and outside the checkout. The runner verifies
 the SHA, version and clean tree; performs the locked CI coverage, lint, type,
 scientific, optional and strict documentation gates; builds the two distributions;

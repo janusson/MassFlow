@@ -1,6 +1,11 @@
 # Installation
 
-MassFlow supports **CPython 3.13 on Linux and macOS**. Its core installation includes scientific Python libraries and the transitive requirements of `matchms`, including RDKit. A core install is not RDKit-free.
+This candidate targets **CPython 3.13 on Linux x86_64 and macOS arm64**. Its core installation includes scientific Python libraries and the transitive requirements of `matchms`, including RDKit. A core install is not RDKit-free.
+
+Linux arm64 ML installation is not qualified: the current locked PyTorch CUDA
+dependency set includes a platform-incompatible `nvidia-cusparselt-cu13` wheel.
+The failure is retained in qualification evidence; do not claim Linux arm64
+all-extras support.
 
 ---
 
