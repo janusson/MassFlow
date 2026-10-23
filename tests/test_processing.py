@@ -148,10 +148,10 @@ def test_batch_precursor_coercion_rejects_overflow_and_non_scalar_values():
     assert np.isnan(processing._coerce_batch_precursor_mz([]))
 
 
-def test_process_spectra_batch_mz_filter_excludes_missing_precursor(
+def test_fragment_window_preserves_missing_precursor(
     processing_config,
 ):
-    """The opt-in precursor window excludes unknown masses, not valid spectra."""
+    """A fragment window retains valid peaks without inventing a precursor mass."""
     spectra = [
         Spectrum(
             mz=np.array([100.0], dtype=np.float64),
@@ -172,8 +172,9 @@ def test_process_spectra_batch_mz_filter_excludes_missing_precursor(
 
     results = processing.process_spectra_batch(spectra, processing_config)
 
-    assert [result.get("id") for result in results] == ["valid"]
-    assert results[0].get("precursor_mz") == 250.123456789
+    assert [result.get("id") for result in results] == ["missing", "valid"]
+    assert results[0].get("precursor_mz") is None
+    assert results[1].get("precursor_mz") == 250.123456789
 
 
 @pytest.fixture

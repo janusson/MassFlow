@@ -474,6 +474,9 @@ def run_cli(config: Path, run_dir: Path) -> dict[str, Any]:
         timeout=14400,
     )
     wall_time_seconds = time.perf_counter() - started
+    run_dir.mkdir(parents=True, exist_ok=True)
+    (run_dir / "cli-stdout.log").write_text(proc.stdout)
+    (run_dir / "cli-stderr.log").write_text(proc.stderr)
     csvs = sorted(run_dir.rglob("*_results.csv")) if run_dir.exists() else []
     return {
         "exit_code": proc.returncode,

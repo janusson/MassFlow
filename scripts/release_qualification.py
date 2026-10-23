@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 import tomllib
 import zipfile
@@ -110,7 +111,7 @@ def artifact_contents(artifact: Path, version: str) -> dict[str, Any]:
 
 def qualify_artifacts(out: Path, version: str) -> dict[str, Any]:
     """Build once and test core and all-extras wheel/sdist installs outside source."""
-    run(["uv", "build", "--out-dir", str(out / "dist")], out / "build.log")
+    run(["uv", "build", "--verbose", "--out-dir", str(out / "dist")], out / "build.log")
     constraints = out / "constraints.txt"
     run(
         [
@@ -134,53 +135,73 @@ def qualify_artifacts(out: Path, version: str) -> dict[str, Any]:
         for profile in ("core", "all"):
             target = out / "installed" / artifact.name / profile
             target.mkdir(parents=True)
-            interpreter = target / "venv" / "bin" / "python"
-            run(
-                ["uv", "venv", "--python", "3.13", str(target / "venv")],
-                target / "venv.log",
-            )
-            package = str(artifact) + (
-                "[chem,ml,hnsw,watch,tui]" if profile == "all" else ""
-            )
-            run(
-                [
-                    "uv",
-                    "pip",
-                    "install",
-                    "--python",
-                    str(interpreter),
-                    "-c",
-                    str(constraints),
-                    package,
-                ],
-                target / "install.log",
-            )
-            run(
-                ["uv", "pip", "check", "--python", str(interpreter)],
-                target / "dependencies.log",
-            )
-            # Copy the smoke checker out as well; no source directory is on sys.path.
-            shutil.copy2(
-                ROOT / "scripts" / "release_smoke.py", target / "release_smoke.py"
-            )
-            env = os.environ.copy()
-            env.pop("PYTHONPATH", None)
-            with (target / "smoke.log").open("w") as log:
-                process = subprocess.run(
-                    [str(interpreter), "-I", "release_smoke.py", version, profile],
-                    cwd=target,
-                    env=env,
-                    stdout=log,
-                    stderr=subprocess.STDOUT,
-                    check=False,
+            with tempfile.TemporaryDirectory(prefix="massflow-installed-") as scratch:
+                interpreter = Path(scratch) / "venv" / "bin" / "python"
+                run(
+                    ["uv", "venv", "--python", "3.13", str(Path(scratch) / "venv")],
+                    target / "venv.log",
                 )
-            if process.returncode:
-                raise RuntimeError(f"installed artifact smoke failed: {target}")
-            info[profile] = json.loads((target / "installed.json").read_text())
+                package = str(artifact) + (
+                    "[chem,ml,hnsw,watch,tui]" if profile == "all" else ""
+                )
+                run(
+                    [
+                        "uv",
+                        "pip",
+                        "install",
+                        "--python",
+                        str(interpreter),
+                        "-c",
+                        str(constraints),
+                        package,
+                    ],
+                    target / "install.log",
+                )
+                run(
+                    ["uv", "pip", "check", "--python", str(interpreter)],
+                    target / "dependencies.log",
+                )
+                # Copy the smoke checker out as well; no source directory is on sys.path.
+                shutil.copy2(
+                    ROOT / "scripts" / "release_smoke.py", target / "release_smoke.py"
+                )
+                env = os.environ.copy()
+                env.pop("PYTHONPATH", None)
+                with (target / "smoke.log").open("w") as log:
+                    process = subprocess.run(
+                        [str(interpreter), "-I", "release_smoke.py", version, profile],
+                        cwd=target,
+                        env=env,
+                        stdout=log,
+                        stderr=subprocess.STDOUT,
+                        check=False,
+                    )
+                if process.returncode:
+                    raise RuntimeError(f"installed artifact smoke failed: {target}")
+                info[profile] = json.loads((target / "installed.json").read_text())
         result[artifact.name] = info
     if len(result) != 2:
         raise ValueError("exactly one wheel and sdist required")
     return result
+
+
+def compare_platform_records(
+    records: list[dict[str, Any]], candidate: str, version: str
+) -> None:
+    """Require successful Linux/macOS results for the identical artifact bytes."""
+    if len(records) != 2 or {r.get("system") for r in records} != {"Darwin", "Linux"}:
+        raise ValueError("Linux and macOS qualification records are required")
+    for record in records:
+        if record.get("candidate_sha") != candidate or record.get("version") != version:
+            raise ValueError("candidate SHA/version differs across platform records")
+        if record.get("status") != "platform_checks_passed_awaiting_human_review":
+            raise ValueError("platform qualification is incomplete or failed")
+    identities = [
+        {name: info["sha256"] for name, info in r.get("artifacts", {}).items()}
+        for r in records
+    ]
+    if len(identities[0]) != 2 or identities[0] != identities[1]:
+        raise ValueError("platform records qualify different artifact bytes")
 
 
 def main() -> int:
@@ -212,8 +233,10 @@ def main() -> int:
         "candidate_sha": actual,
         "version": version,
         "platform": platform.platform(),
+        "system": platform.system(),
         "architecture": platform.machine(),
         "python": sys.version,
+        "uv": subprocess.check_output(["uv", "--version"], text=True).strip(),
         "started_at": time.time(),
         "status": "failed",
         "publication_approved": False,

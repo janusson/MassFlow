@@ -42,3 +42,26 @@ def test_bundle_refuses_path_escape(tmp_path: Path, name: str) -> None:
         unpack_benchmark(
             archive, hashlib.sha256(archive.read_bytes()).hexdigest(), tmp_path / "data"
         )
+
+
+def test_platform_evidence_must_qualify_identical_bytes() -> None:
+    from scripts.release_qualification import compare_platform_records
+
+    artifacts = {
+        "candidate.whl": {"sha256": "a" * 64},
+        "candidate.tar.gz": {"sha256": "b" * 64},
+    }
+    records = [
+        {
+            "system": system,
+            "candidate_sha": "c" * 40,
+            "version": "1.0.0rc1",
+            "status": "platform_checks_passed_awaiting_human_review",
+            "artifacts": artifacts,
+        }
+        for system in ("Darwin", "Linux")
+    ]
+    compare_platform_records(records, "c" * 40, "1.0.0rc1")
+    records[1] = {**records[1], "artifacts": {"candidate.whl": {"sha256": "d" * 64}}}
+    with pytest.raises(ValueError, match="artifact"):
+        compare_platform_records(records, "c" * 40, "1.0.0rc1")

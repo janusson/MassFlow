@@ -71,3 +71,31 @@ jobs:
           name: qualification-${{ matrix.os }}-${{ inputs.candidate_sha }}
           path: ${{ runner.temp }}/qualification
           if-no-files-found: error
+
+  compare-platform-evidence:
+    needs: qualification
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.candidate_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: qualification-*-${{ inputs.candidate_sha }}
+          path: platform-evidence
+      - name: Require both platforms to qualify the same artifact bytes
+        env:
+          CANDIDATE_SHA: ${{ inputs.candidate_sha }}
+          CANDIDATE_VERSION: ${{ inputs.version }}
+        run: |
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          from scripts.release_qualification import compare_platform_records
+          records = [json.loads(p.read_text()) for p in Path('platform-evidence').glob('*/qualification.json')]
+          compare_platform_records(records, os.environ['CANDIDATE_SHA'], os.environ['CANDIDATE_VERSION'])
+          PY
