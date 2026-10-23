@@ -54,6 +54,7 @@ def test_platform_evidence_must_qualify_identical_bytes() -> None:
     records = [
         {
             "system": system,
+            "architecture": "arm64" if system == "Darwin" else "x86_64",
             "candidate_sha": "c" * 40,
             "version": "1.0.0rc1",
             "status": "platform_checks_passed_awaiting_human_review",
@@ -64,4 +65,15 @@ def test_platform_evidence_must_qualify_identical_bytes() -> None:
     compare_platform_records(records, "c" * 40, "1.0.0rc1")
     records[1] = {**records[1], "artifacts": {"candidate.whl": {"sha256": "d" * 64}}}
     with pytest.raises(ValueError, match="artifact"):
+        compare_platform_records(records, "c" * 40, "1.0.0rc1")
+
+
+def test_platform_comparison_rejects_unqualified_architecture() -> None:
+    from scripts.release_qualification import compare_platform_records
+
+    records = [
+        {"system": "Darwin", "architecture": "arm64"},
+        {"system": "Linux", "architecture": "aarch64"},
+    ]
+    with pytest.raises(ValueError, match="x86_64"):
         compare_platform_records(records, "c" * 40, "1.0.0rc1")

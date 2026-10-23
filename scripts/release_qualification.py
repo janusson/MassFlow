@@ -189,8 +189,12 @@ def compare_platform_records(
     records: list[dict[str, Any]], candidate: str, version: str
 ) -> None:
     """Require successful Linux/macOS results for the identical artifact bytes."""
-    if len(records) != 2 or {r.get("system") for r in records} != {"Darwin", "Linux"}:
-        raise ValueError("Linux and macOS qualification records are required")
+    if len(records) != 2 or {
+        (r.get("system"), r.get("architecture")) for r in records
+    } != {("Darwin", "arm64"), ("Linux", "x86_64")}:
+        raise ValueError(
+            "Linux x86_64 and macOS arm64 qualification records are required"
+        )
     for record in records:
         if record.get("candidate_sha") != candidate or record.get("version") != version:
             raise ValueError("candidate SHA/version differs across platform records")
