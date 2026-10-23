@@ -314,3 +314,37 @@ def test_legacy_cache_cannot_bypass_charge_validation(
     assert reused_spec == spec
     assert reused_count == 1
     assert metadata_path.stat().st_mtime_ns == first_mtime_ns
+
+
+@pytest.mark.parametrize("charge", [0.5, 1.5, -1.5, "1.5", "0.5", "1.0000000000000001"])
+def test_fractional_charge_is_not_truncated_or_treated_as_missing(
+    charge: object,
+) -> None:
+    from pyteomics.mass import calculate_mass
+    from MassFlow.processing import physical_integrity_reason
+    from MassFlow.cheminformatics import compute_adduct_offset
+
+    offset = compute_adduct_offset("[M+H]+")
+    assert offset is not None
+    spectrum = Spectrum(
+        mz=np.array([42.0, 83.0, 138.0], dtype=np.float64),
+        intensities=np.ones(3, dtype=np.float64),
+        metadata={
+            "formula": "C8H10N4O2",
+            "adduct": "[M+H]+",
+            "charge": charge,
+            "precursor_mz": calculate_mass(formula="C8H10N4O2") + offset,
+        },
+        metadata_harmonization=False,
+    )
+    assert physical_integrity_reason(spectrum) is not None
+    reasons: list[str] = []
+    assert (
+        process_spectra_batch(
+            [spectrum],
+            ProcessingConfig(min_peaks=3, noise_threshold=0.0),
+            rejection_reporter=reasons.append,
+        )
+        == []
+    )
+    assert len(reasons) == 1

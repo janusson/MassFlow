@@ -54,9 +54,9 @@ from MassFlow.storage import SpectralStore, create_spectral_store
 logger = logging.getLogger(__name__)
 
 # Increment whenever processing semantics change independently of configuration.
-# Revision 4 combines charge/adduct consistency, fragment-only m/z windows,
-# and per-acquisition library identity. Invalidate independent revisions 1-3.
-PROCESSING_SEMANTICS_REVISION = 4
+# Revision 5 also rejects fractional charge metadata before integer coercion.
+# Includes charge/adduct consistency, fragment windows and acquisition identity.
+PROCESSING_SEMANTICS_REVISION = 5
 
 # Extension of MassFlow-native stores (opened directly by workers).
 _STORE_EXTENSIONS = {".db", ".sqlite", ".zarr"}

@@ -86,9 +86,10 @@ No job in this repository promotes a candidate automatically.
 
 ## Migration and rollback
 
-Combined processing revision **4** covers charge/adduct consistency,
-fragment-only m/z windows and per-acquisition record identity. Managed prepared
-caches from independent revisions 1–3 rebuild without mixing old/new records.
+Combined processing revision **5** covers charge/adduct consistency,
+fragment-only m/z windows, per-acquisition record identity and rejection of
+fractional charge metadata before integer conversion. Managed prepared
+caches from independent revisions 1–4 rebuild without mixing old/new records.
 External persistent `.db`, `.sqlite` and `.zarr` inputs are preserved; rebuild
 from raw sources into a new path and inspect before switching `library_path`.
 Building into an existing store appends and is not a repair procedure.

@@ -12,6 +12,8 @@ It is designed to fail fast on invalid data while logging detailed diagnostics.
 
 from __future__ import annotations
 
+from decimal import Decimal, InvalidOperation
+
 import logging
 from typing import Any, Callable, Iterable, Iterator, List, Optional, Tuple
 
@@ -112,6 +114,26 @@ def _short_exception_message(exc: Exception) -> str:
     return text[:200] or exc.__class__.__name__
 
 
+def _coerce_integral_charge(value: Any) -> Optional[int]:
+    """Preserve unknown charge and reject explicit fractional/non-finite charge."""
+    if isinstance(value, (list, tuple)) and value:
+        value = value[0]
+    elif hasattr(value, "__iter__") and not isinstance(value, (str, bytes)):
+        try:
+            value = next(iter(value))
+        except (StopIteration, TypeError):
+            value = None
+    if value in (None, 0, "", "0"):
+        return None
+    try:
+        numeric = Decimal(str(value))
+        if not numeric.is_finite() or numeric != numeric.to_integral_value():
+            raise ValueError(f"non-integral or non-finite charge metadata ({value!r})")
+        return int(numeric)
+    except (InvalidOperation, TypeError, OverflowError) as error:
+        raise ValueError(f"malformed charge metadata ({value!r})") from error
+
+
 def physical_integrity_reason(spectrum: Spectrum) -> Optional[str]:
     """Verdict of the strict 5 ppm physical-integrity gate for one spectrum.
 
@@ -203,20 +225,10 @@ def physical_integrity_reason(spectrum: Spectrum) -> Optional[str]:
     # gate), which disables the strict mass check per the model contract.
     # Normalize container-style charge values (mzML/MGF loaders can produce
     # lists/iterables) the same way the batch metadata extraction does.
-    charge_raw = spectrum.get("charge")
-    if isinstance(charge_raw, (list, tuple)) and len(charge_raw) > 0:
-        charge_raw = charge_raw[0]
-    elif hasattr(charge_raw, "__iter__") and not isinstance(charge_raw, (str, bytes)):
-        try:
-            charge_raw = next(iter(charge_raw))
-        except (StopIteration, TypeError):
-            charge_raw = None
-    charge: Optional[int] = None
-    if charge_raw not in (None, 0, "", "0"):
-        try:
-            charge = int(charge_raw)
-        except (TypeError, ValueError):
-            charge = None
+    try:
+        charge = _coerce_integral_charge(spectrum.get("charge"))
+    except ValueError as error:
+        return f"spectrum {spec_id}: {error}"
 
     # ionmode participates in the model via adduct imputation and the strict
     # positive/negative/neutral literal. An unparseable value means "unknown
@@ -606,6 +618,23 @@ def process_spectra_batch(
     processed_batch = []
     for idx in valid_indices:
         spec = spectra[idx]
+        # Capture malformed declared charge before matchms can truncate it.
+        original_charge_error: Optional[str] = None
+        try:
+            _coerce_integral_charge(spec.get("charge"))
+        except ValueError as error:
+            original_charge_error = str(error)
+        if original_charge_error and any(
+            _clean_optional_str(spec.get(field))
+            for field in ("formula", "smiles", "inchi")
+        ):
+            reason = f"spectrum {_spectrum_identifier(spec)}: {original_charge_error}"
+            quarantine_logger.warning(
+                "Quarantined Spectrum | Source: processing gate | Reason: %s", reason
+            )
+            if rejection_reporter is not None:
+                rejection_reporter(reason)
+            continue
 
         try:
             # Apply standard matchms metadata repairs
@@ -630,6 +659,13 @@ def process_spectra_batch(
         # m/z contradicts the declared chemistry must never enter the search
         # pool (mirrors the streaming ingestion gate).
         physics_reason = physical_integrity_reason(spec)
+        if original_charge_error and any(
+            _clean_optional_str(spec.get(field))
+            for field in ("formula", "smiles", "inchi")
+        ):
+            physics_reason = (
+                f"spectrum {_spectrum_identifier(spec)}: {original_charge_error}"
+            )
         if physics_reason is not None:
             quarantine_logger.warning(
                 "Quarantined Spectrum | Source: processing gate | "
