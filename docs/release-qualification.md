@@ -32,6 +32,15 @@ checks their metadata/licenses/tutorial content; installs core and all extras
 from each artifact in separate clean environments outside the checkout; runs
 init/tutorial/annotate/db workflows; and records the actual dependency graph.
 
+The ML extra pins Spec2Vec to upstream compatibility revision
+`9943ea151ce4629e97e924288a9a80cbab095d9e` (immutable archive and lock hash).
+The released 0.9.1 package imports the removed `matchms.Spikes` type; this
+upstream revision imports `matchms.Fragments`. Its production diff from the
+release changes only those type references and a redundant assignment.
+This is a dependency import compatibility correction; classical scoring and
+benchmark thresholds are unchanged. The optional regression constructs a real
+SpectrumDocument and verifies its peak tokens and float64 arrays.
+
 Core means no extras requested. It includes RDKit transitively through matchms.
 It does not mean RDKit-free. Formula-based fallback and optional-import behavior
 remain exercised by the source tests. Other extras are tested by actual package

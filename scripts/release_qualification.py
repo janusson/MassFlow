@@ -318,6 +318,16 @@ def main() -> int:
         evidence["configuration_hashes"] = {
             p.name: sha256(p) for p in workdir.glob("config_*.yaml")
         }
+        final_sha = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
+        ).strip()
+        dirty = subprocess.check_output(
+            ["git", "status", "--porcelain"], cwd=ROOT, text=True
+        ).strip()
+        if final_sha != actual or dirty:
+            raise ValueError(
+                "candidate changed during qualification; all results require a fresh run"
+            )
         evidence["status"] = "platform_checks_passed_awaiting_human_review"
     except Exception as error:
         evidence["error"] = str(error)

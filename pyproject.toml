@@ -41,7 +41,7 @@ chem = [
 ml = [
     "torch>=2.0.0",
     "gensim>=4.3.0",
-    "spec2vec>=0.8.0",
+    "spec2vec @ https://github.com/iomega/spec2vec/archive/9943ea151ce4629e97e924288a9a80cbab095d9e.tar.gz",
     "ms2deepscore>=1.0.0",
 ]
 hnsw = [
@@ -68,6 +68,9 @@ packages = ["src/MassFlow"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "scripts/generate_tutorial_data.py" = "MassFlow/_tutorial_generator.py"
+
+[tool.hatch.metadata]
+allow-direct-references = true
 
 [build-system]
 requires = ["hatchling"]

@@ -739,7 +739,7 @@ requires-dist = [
     { name = "rich", specifier = ">=15.0.0" },
     { name = "scikit-learn", specifier = ">=1.8.0" },
     { name = "scipy", specifier = ">=1.16.3" },
-    { name = "spec2vec", marker = "extra == 'ml'", specifier = ">=0.8.0" },
+    { name = "spec2vec", marker = "extra == 'ml'", url = "https://github.com/iomega/spec2vec/archive/9943ea151ce4629e97e924288a9a80cbab095d9e.tar.gz" },
     { name = "textual", marker = "extra == 'tui'", specifier = ">=8.0.0" },
     { name = "torch", marker = "extra == 'ml'", specifier = ">=2.0.0" },
     { name = "typer", specifier = ">=0.25.1" },
@@ -1827,15 +1827,19 @@ wheels = [
 [[package]]
 name = "spec2vec"
 version = "0.9.1"
-source = { registry = "https://pypi.org/simple" }
+source = { url = "https://github.com/iomega/spec2vec/archive/9943ea151ce4629e97e924288a9a80cbab095d9e.tar.gz" }
 dependencies = [
     { name = "gensim" },
     { name = "matchms" },
     { name = "tqdm" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/55/5e/b0d35662de62229cc69191ad1b48a05a23b15a364d81eb7d4df334bbc258/spec2vec-0.9.1.tar.gz", hash = "sha256:ddf69abd6d9585841ba5f480f3fc04170dcc11d8905359c5cff269c1db8772f1", size = 25407, upload-time = "2025-11-06T16:38:59.344Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/6d/f5/ec26ab3244e33419946b8ed89f353dd6358ad02813c878099dc1202b77e5/spec2vec-0.9.1-py3-none-any.whl", hash = "sha256:545ad0df20069aa290f239d49d8c73fc257571667468aeab62f7470710b91e6a", size = 25882, upload-time = "2025-11-06T16:38:58.362Z" },
+sdist = { hash = "sha256:075fe2fc5715068bb5466aedae5eecc5cd544ef48e0c3e768d4fc541a032242d" }
+
+[package.metadata]
+requires-dist = [
+    { name = "gensim", specifier = ">=4.4.0,<5.0.0" },
+    { name = "matchms", specifier = ">=0.27.0" },
+    { name = "tqdm", specifier = ">=4.66.5,<5.0.0" },
 ]
 
 [[package]]

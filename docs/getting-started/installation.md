@@ -48,6 +48,11 @@ uv sync --extra tui
 
 (Zarr needs no extra: it is always installed as a core dependency.)
 
+The ML extra uses an immutable upstream Spec2Vec archive because its released
+0.9.1 distribution imports the removed `matchms.Spikes` class. The archive URL
+and SHA-256 are pinned in the candidate metadata and lockfile. Installing that
+extra therefore also needs HTTPS access to GitHub.
+
 Extras can be combined, e.g. `uv sync --extra ml --extra hnsw`. The equivalent `pip` syntax is `pip install -e ".[ml,hnsw]"`.
 
 You can now run MassFlow commands natively via `uv run`:
