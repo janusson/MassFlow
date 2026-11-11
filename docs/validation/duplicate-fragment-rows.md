@@ -82,13 +82,15 @@ now aggregate the reasons:
 - The managed prepared-cache build behind `massflow annotate` logs
   `Quarantined N reference spectra during raw ingestion of <path>: <reason (xN)>`
   and records the per-reason counts under `raw_ingestion_rejections` in the
-  `library_builds.details` provenance row.
+  `library_builds.details` provenance row for SQLite-backed stores.
 - `massflow db build` emits the same summary and records the same provenance
-  field.
+  field when the backend supports it. Pure Zarr retains the log, without
+  SQLite build history.
 
-Query files already report `spectra_rejected` and the rejection reason in the
-per-file sidecar, and an all-rejected file fails explicitly. These counts are
-ingestion evidence, not an identification or calibrated-FDR result.
+Successful mixed query files report the `spectra_rejected` count in the
+sidecar and the reasons in the quarantine log. An all-rejected file fails
+explicitly with reasons in the failure sidecar. These counts are ingestion
+evidence, not an identification or calibrated-FDR result.
 
 ## Reproduction and qualification
 
