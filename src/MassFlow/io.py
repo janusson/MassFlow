@@ -238,10 +238,27 @@ class RawRejectionLedger:
     def record(self, event: RejectionEvent) -> None:
         """Append one rejection; materialize the ledger only when needed."""
         if self._handle is None:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            self._handle = self.path.open("w", encoding="utf-8")
+            self._handle = self._open_new_ledger()
         self._handle.write(json.dumps(event.as_dict(), sort_keys=True) + "\n")
         self.count += 1
+
+    def _open_new_ledger(self) -> TextIO:
+        """Allocate a ledger without replacing one linked by an earlier report."""
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        requested_path = self.path
+        candidate_path = requested_path
+        collision_index = 1
+        while True:
+            try:
+                handle = candidate_path.open("x", encoding="utf-8")
+            except FileExistsError:
+                candidate_path = requested_path.with_stem(
+                    f"{requested_path.stem}_{collision_index}"
+                )
+                collision_index += 1
+            else:
+                self.path = candidate_path
+                return handle
 
     def close(self) -> None:
         """Close the output handle, if any."""

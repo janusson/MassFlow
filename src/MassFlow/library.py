@@ -54,13 +54,11 @@ from MassFlow.storage import SpectralStore, create_spectral_store
 
 logger = logging.getLogger(__name__)
 
-# Revision 6 adds the strict raw-ingestion policy that quarantines spectra with
-# exact duplicate fragment m/z rows, to revision 5 (canonical retention-time
-# seconds and source-unit evidence) and revision 4 (missing precursors,
-# fragment-only m/z windows, charge/adduct consistency, and acquisition-record
-# identity). A stricter reader must not reuse spectra accepted by an older
-# ingestion policy, so this union invalidates all earlier prepared caches.
-PROCESSING_SEMANTICS_REVISION = 6
+# Revision 7 rebuilds managed caches whose quarantine counts used free-text
+# keys. It retains revision 6's exact duplicate fragment quarantine, revision
+# 5's retention-time semantics, and revision 4's missing-precursor, fragment
+# window, charge/adduct and acquisition-record policies.
+PROCESSING_SEMANTICS_REVISION = 7
 
 # Extension of MassFlow-native stores (opened directly by workers).
 _STORE_EXTENSIONS = {".db", ".sqlite", ".zarr"}

@@ -21,7 +21,6 @@ from matchms import Spectrum
 from matchms.exporting import save_as_mgf, save_as_msp
 from pyteomics import mass
 
-from MassFlow import library
 from MassFlow.config import InputConfig, MassFlowConfig, ProjectConfig, SimilarityConfig
 from MassFlow.io import _validate_spectra_iterator, load_spectra
 from MassFlow.library import open_library, prepare_library
@@ -237,11 +236,10 @@ def test_legacy_cache_rebuilt_under_strict_row_validation(
     finally:
         legacy_store.close()
     source_stat = library_path.stat()
-    # Simulate a cache written under the previous ingestion policy: the
-    # fingerprint is the current revision minus one, so only the revision bump
-    # (5 -> 6) can force the rebuild this test requires.
+    # Simulate revision 5, the last raw-ingestion policy that accepted duplicate
+    # rows. Keep this historical revision fixed as later policies are added.
     legacy_payload = {
-        "processing_semantics_revision": library.PROCESSING_SEMANTICS_REVISION - 1,
+        "processing_semantics_revision": 5,
         "processing": config.processing.model_dump(mode="json"),
     }
     legacy_metadata = {

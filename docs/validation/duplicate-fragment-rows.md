@@ -82,9 +82,9 @@ now aggregate the reasons:
 - The managed prepared-cache build behind `massflow annotate` logs
   `Quarantined N reference spectra during raw ingestion of <path>: <reason (xN)>`
   and records the per-reason counts under `raw_ingestion_rejections` in the
-  `library_builds.details` provenance row.
+  `library_builds.details` provenance row for SQLite-backed stores.
 - `massflow db build` emits the same summary and records the same provenance
-  field.
+  field when the backend supports it.
 
 With the stacked issue #132 provenance follow-up, mixed query files export
 `spectra_rejected`, stable `raw_input_rejections.reason_counts`, and a

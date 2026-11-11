@@ -15,6 +15,7 @@ import pytest
 import yaml
 from matchms import Spectrum
 
+from MassFlow import library as library_module
 from MassFlow.config import (
     InputConfig,
     MassFlowConfig,
@@ -258,3 +259,84 @@ def test_reference_rejection_counts_survive_query_report_export(
     }
     assert report["spectra_rejected"] == 0
     assert "raw_input_rejections" not in report
+
+
+def test_revision_six_managed_cache_refreshes_reference_rejection_categories(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A cache built by #136 must not preserve arbitrary values as category keys."""
+    query = tmp_path / "query.mgf"
+    reference = tmp_path / "reference.mgf"
+    _write_mgf(query, [("query", "195.088")])
+    _write_mgf(reference, [("reference", "195.088"), ("bad-1", "-1"), ("bad-2", "-2")])
+    config = _config(tmp_path, query, reference)
+    output_directory = config.output_directory
+    output_directory.mkdir()
+    # Recreate #136's fingerprint and its free-text count keys. The real raw
+    # reader, cache builder and SQLite storage still write the legacy fixture.
+    with monkeypatch.context() as legacy:
+        legacy.setattr(library_module, "PROCESSING_SEMANTICS_REVISION", 6)
+        legacy.setattr(
+            library_module, "raw_rejection_category", lambda event: event.detail
+        )
+        _, count = library_module.prepare_library(config, output_directory)
+    assert count == 1
+
+    result = run_annotation_pipeline(config)[0]
+    assert result.status in {"success", "degraded"}
+    report = yaml.safe_load(
+        (output_directory / "query_results.report.yaml").read_text()
+    )
+    assert report["library"]["store"]["spectrum_count"] == 1
+    assert report["library"]["build"]["raw_ingestion_rejections"] == {
+        "precursor_non_positive": 2
+    }
+
+
+def test_interrupted_scan_reports_rejections_observed_before_parser_error(
+    tmp_path: Path,
+) -> None:
+    """A parser error after a rejection preserves the count and partial ledger."""
+    query = tmp_path / "interrupted.mgf"
+    reference = tmp_path / "reference.mgf"
+    _write_mgf(
+        query, [("valid", "195.088"), ("missing", None), ("parser-error", "broken")]
+    )
+    _write_mgf(reference, [("reference", "195.088")])
+    config = _config(tmp_path, query, reference)
+
+    result = run_annotation_pipeline(config)[0]
+    assert result.status == "failed"
+    report, ledger = _read_report_and_ledger(
+        config.output_directory / "interrupted_failed.report.yaml"
+    )
+    assert report["raw_input_rejections"]["input_scan_complete"] is False
+    assert report["raw_input_rejections"]["reason_counts"] == {"precursor_missing": 1}
+    assert [row["source_ordinal"] for row in ledger] == [1]
+    assert report["spectra_loaded"] == 1
+    assert report["spectra_rejected"] == len(ledger) == 1
+    assert report["results_csv"] is None
+    assert not (config.output_directory / "interrupted_results.csv").exists()
+
+
+def test_same_stem_queries_preserve_both_report_ledgers(tmp_path: Path) -> None:
+    """A later annotation must not overwrite the ledger an earlier YAML links to."""
+    reference = tmp_path / "reference.mgf"
+    _write_mgf(reference, [("reference", "195.088")])
+    for folder, invalid in (("first", None), ("second", "0")):
+        query = tmp_path / folder / "query.mgf"
+        query.parent.mkdir()
+        _write_mgf(query, [("valid", "195.088"), ("invalid", invalid)])
+        result = run_annotation_pipeline(_config(tmp_path, query, reference))[0]
+        assert result.status in {"success", "degraded"}
+
+    output_directory = tmp_path / "results"
+    first, _ = _read_report_and_ledger(output_directory / "query_results.report.yaml")
+    second, _ = _read_report_and_ledger(
+        output_directory / "query_1_results.report.yaml"
+    )
+    first_raw = first["raw_input_rejections"]
+    second_raw = second["raw_input_rejections"]
+    assert first_raw["ledger_path"] != second_raw["ledger_path"]
+    assert first_raw["reason_counts"] == {"precursor_missing": 1}
+    assert second_raw["reason_counts"] == {"precursor_non_positive": 1}

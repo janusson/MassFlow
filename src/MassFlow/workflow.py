@@ -678,6 +678,12 @@ def _process_single_file(
                 )
                 raw_input_scan_complete = True
         finally:
+            # Preserve observed counts if the parser or processor stops early.
+            # A completed scan can also count processing drops inferred below.
+            result.spectra_loaded = validated_queries.count
+            result.spectra_rejected = (
+                rejection_collector.count + physics_collector.count
+            )
             # Include records for both successful mixed files and failed files.
             if raw_ledger.count:
                 result.raw_input_rejections = {
@@ -689,9 +695,8 @@ def _process_single_file(
                     "ledger_path": str(raw_ledger.path),
                 }
 
-        n_validated = validated_queries.count
+        n_validated = result.spectra_loaded
         n_processing_drops = max(n_validated - len(query_spectra), 0)
-        result.spectra_loaded = n_validated
         result.spectra_rejected = rejection_collector.count + n_processing_drops
         if result.retrieval_diagnostics is not None and rejection_summary is not None:
             known_processing_rejections = sum(
