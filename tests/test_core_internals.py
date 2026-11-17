@@ -298,19 +298,32 @@ class TestProcessSpectraBatch:
 
     def test_batch_filters_by_precursor_range(self):
         s = Spectrum(
-            mz=np.array([100.0], dtype=np.float64),
-            intensities=np.array([1.0], dtype=np.float64),
-            metadata={"id": "out_of_range", "precursor_mz": 2000.0, "charge": 1},
+            mz=np.array([50.0, 100.0, 200.0, 500.0, 2000.0], dtype=np.float64),
+            intensities=np.array([10.0, 50.0, 100.0, 80.0, 5.0], dtype=np.float64),
+            metadata={
+                "id": "out_of_range_precursor",
+                "precursor_mz": 2000.0,
+                "charge": 1,
+            },
         )
-        # The precursor m/z window only applies when filter_by_mz is on.
-        cfg = config.ProcessingConfig(mz_max=1000.0, min_peaks=1, filter_by_mz=True)
+        # filter_by_mz controls fragment peak truncation (peak_processing),
+        # NOT a precursor m/z gate. The spectrum should be kept, and only
+        # out-of-range fragment peaks should be removed.
+        cfg = config.ProcessingConfig(
+            mz_max=1000.0, min_peaks=1, filter_by_mz=True, noise_threshold=0.0
+        )
         result = processing.process_spectra_batch([s], cfg)
-        assert len(result) == 0
+        assert len(result) == 1
+        # Fragment at 2000.0 should be truncated, others kept
+        assert np.allclose(result[0].peaks.mz, [50.0, 100.0, 200.0, 500.0])
 
-        # With the toggle off the spectrum is kept (documented semantics).
-        cfg_off = config.ProcessingConfig(mz_max=1000.0, min_peaks=1)
+        # With the toggle off, the spectrum is kept with all peaks intact.
+        cfg_off = config.ProcessingConfig(
+            mz_max=1000.0, min_peaks=1, noise_threshold=0.0
+        )
         result_off = processing.process_spectra_batch([s], cfg_off)
         assert len(result_off) == 1
+        assert np.allclose(result_off[0].peaks.mz, [50.0, 100.0, 200.0, 500.0, 2000.0])
 
     def test_batch_filters_by_peak_count(self):
         s = Spectrum(

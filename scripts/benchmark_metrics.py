@@ -1,31 +1,31 @@
 #!/usr/bin/env python3
-"""Baseline accuracy benchmark + independent FDR calibration audit for MassFlow.
+"""Synthetic benchmark + target-decoy procedure audit for MassFlow.
 
 Fills two gaps in the repository:
 
-1. **No classifier metrics exist anywhere in the repo.** ``scripts/benchmark_*.py``
-   measure wall-clock and memory only, and ``tests/scientific_validation/`` is a
-   known-answer suite over 6 hand-built spectra with no labelled false negatives
-   (so recall is not computable there). This script generates a *labelled*
-   synthetic benchmark whose hard case is isomer/analogue separation — several
-   compounds share a precursor m/z, so the MS1 prefilter cannot separate them and
-   only MS2 decides — runs the real ``massflow annotate`` CLI over it, and reports
-   top-1 accuracy plus Precision / Recall / weighted F1 (sklearn, support-weighted).
+1. **Synthetic retrieval behavior.** This script generates a labelled synthetic
+   benchmark whose hard case is isomer/analogue separation — several compounds
+   share a precursor m/z, so the MS1 prefilter cannot separate them and only MS2
+   decides — runs the real ``massflow annotate`` CLI over it, and reports
+   top-1 and classification metrics for that synthetic fixture.
 
-2. **The shipped ground-truth fixture cannot exercise FDR.** Its decoy null is
-   empty (``n_decoy_competitions: 0``, ``degraded_mode_flags: ['decoy_null_empty',
-   'fdr_uncalibrated']``), so every p-value is 1.0 by contract. This script
-   maximises decoy competitiveness (permissive gates + dense spectra, per
-   ``docs/user-guide/scoring_logic.md`` §5.1) to obtain a **populated decoy null**
-   and then audits the q/p mathematics three independent ways:
+2. **Target-decoy procedure behavior.** The shipped ground-truth fixture has an
+   empty decoy null (``n_decoy_competitions: 0``,
+   ``degraded_mode_flags: ['decoy_null_empty', 'fdr_uncalibrated']``), so its
+   q/FDR output is an uncalibrated rank bound. This script uses permissive gates
+   and dense synthetic spectra (per ``docs/user-guide/scoring_logic.md`` §5.1)
+   to obtain a **populated synthetic decoy null** and audit the q/p mathematics
+   three independent ways:
 
    a. **Formula re-derivation** — every per-query q/p from the real engine is
       recomputed with a from-scratch transcription of the documented formula and
       diffed against ``MassFlow.similarity.calibrate_query_level_fdr``.
    b. **Invariant checks** — monotone closure, decoy-first ties, the ``+1``
       pseudo-count, the empty-null ``1/N`` rank bound, and empty-target behaviour.
-   c. **Monte-Carlo conservativeness** — exchangeable null target/decoy scores;
-      proves the estimator controls FDR at its nominal level (observed FDP <= alpha).
+   c. **Monte-Carlo behavior under a simulated null** — exchangeable null
+      target/decoy scores characterize this implementation under that assumed
+      simulation. They do not calibrate the real-corpus decoy null or establish
+      empirical error control for an unknown sample.
 
 Usage
 -----
@@ -765,12 +765,13 @@ def audit_invariants() -> dict[str, Any]:
 def conservativeness_study(
     replicates: int = 400, n_null: int = 500, n_signal: int = 100, seed: int = 7
 ) -> dict[str, Any]:
-    """Monte-Carlo check that the TDC estimator controls FDR at its nominal level.
+    """Summarize simulated FDP under an assumed exchangeable target-decoy null.
 
-    Under the null a query's best target score and best decoy score are
-    **exchangeable** (both from F). Signal queries draw their target score from a
-    stochastically larger G. Exchangeability is the estimator's only assumption,
-    so the study tests it rather than assuming it.
+    Under the simulation, a null query's best target and decoy scores are drawn
+    independently from the same distribution. Signal queries draw their target
+    scores from a stochastically larger distribution. The results characterize
+    this implementation under those assumptions; they do not calibrate a
+    real-corpus decoy null or establish empirical FDR control.
     """
     from MassFlow.similarity import calculate_fdr
 
@@ -826,7 +827,7 @@ def conservativeness_study(
                 "max_observed_fdp": None,
                 "nominal_alpha": a,
                 "fraction_of_replicates_with_fdp_le_alpha": None,
-                "fdr_controlled_on_average": None,
+                "simulated_mean_fdp_le_alpha": None,
                 "note": (
                     "no query was accepted at this threshold in any replicate — "
                     "with this signal/null mix the smallest attainable q-value "
@@ -844,7 +845,7 @@ def conservativeness_study(
             "fraction_of_replicates_with_fdp_le_alpha": (
                 covered[a] / replicates if replicates else float("nan")
             ),
-            "fdr_controlled_on_average": bool(statistics.fmean(vals) <= a),
+            "simulated_mean_fdp_le_alpha": bool(statistics.fmean(vals) <= a),
         }
     return out
 
@@ -881,7 +882,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     report: dict[str, Any] = {}
 
     print("=" * 80)
-    print("MassFlow baseline accuracy benchmark + FDR calibration audit")
+    print("MassFlow synthetic retrieval benchmark + target-decoy procedure audit")
     print("=" * 80)
 
     if not args.keep and args.workdir.exists():
@@ -1073,7 +1074,7 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     # ---- Part B: FDR audit -------------------------------------------------
     print("\n" + "=" * 80)
-    print("FDR target-decoy calibration audit")
+    print("FDR target-decoy procedure audit (synthetic fixture)")
     print("=" * 80)
 
     report["invariants"] = audit_invariants()
@@ -1126,7 +1127,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         report["conservativeness"] = conservativeness_study(replicates=args.replicates)
         hdr = (
             f"\n{'alpha':>6} {'mean FDP':>9} {'median':>8} {'p95':>8} "
-            f"{'max':>8} {'reps FDP<=a':>12} {'controlled':>11}"
+            f"{'max':>8} {'reps FDP<=a':>12} {'mean<=alpha':>12}"
         )
         print(hdr)
         print("-" * len(hdr))
@@ -1141,16 +1142,20 @@ def main(argv: Optional[list[str]] = None) -> int:
             mx_s = f"{mx:.4f}" if mx is not None else "n/a"
             fr = d["fraction_of_replicates_with_fdp_le_alpha"]
             fr_s = f"{fr:.3f}" if fr is not None else "n/a"
-            ctrl = d["fdr_controlled_on_average"]
-            ctrl_s = str(ctrl) if ctrl is not None else "n/a"
+            simulated_mean_below_alpha = d["simulated_mean_fdp_le_alpha"]
+            simulated_mean_below_alpha_text = (
+                str(simulated_mean_below_alpha)
+                if simulated_mean_below_alpha is not None
+                else "n/a"
+            )
             print(
                 f"{d['nominal_alpha']:>6.2f} {mean_s:>9} {med_s:>8} {p95_s:>8} "
-                f"{mx_s:>8} {fr_s:>12} {ctrl_s:>11}"
+                f"{mx_s:>8} {fr_s:>12} {simulated_mean_below_alpha_text:>12}"
             )
         print(
-            "\n  'controlled' = mean observed false-discovery proportion across "
-            "replicates <= nominal alpha (the FDR guarantee is on the mean, not "
-            "per replicate)."
+            "\n  'mean<=alpha' reports whether the simulated mean FDP is at or "
+            "below nominal alpha under this synthetic null; it is not a "
+            "real-data FDR guarantee."
         )
 
     out_path = args.workdir / "report.json"

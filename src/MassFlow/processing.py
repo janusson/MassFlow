@@ -558,19 +558,16 @@ def process_spectra_batch(
     # Apply batch-level metadata filters, gated on the same documented
     # toggles as the per-spectrum path (peak_processing):
     #   - filter_min_peaks controls the minimum-peak-count rejection;
-    #   - filter_by_mz controls the precursor m/z window.
+    #   - filter_by_mz controls fragment peak truncation (in peak_processing),
+    #     NOT a precursor m/z filter. The batch path must not filter on precursor.
     # Without this gating, the batch path silently dropped spectra even when
     # the toggles were disabled (a configuration that said "do not filter"
     # filtered anyway).
-    mz_min = getattr(config, "mz_min", 0.0)
-    mz_max = getattr(config, "mz_max", 1000.0)
     min_peaks = getattr(config, "min_peaks", 1)
 
     batch_filters = []
-    if getattr(config, "filter_by_mz", False):
-        batch_filters.append(
-            (pl.col("precursor_mz") >= mz_min) & (pl.col("precursor_mz") <= mz_max)
-        )
+    # filter_by_mz controls fragment peak truncation in peak_processing,
+    # not a batch-level precursor gate. Do not filter on precursor m/z here.
     if getattr(config, "filter_min_peaks", False):
         batch_filters.append(pl.col("peak_count") >= min_peaks)
 

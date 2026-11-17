@@ -284,15 +284,31 @@ def open_library(
     return RawFileLibraryStore(spec.path, processing_config)
 
 
+# Processing semantics revision: incremented when the *meaning* of a
+# ProcessingConfig value changes (e.g. filter_by_mz now means fragment
+# truncation, not precursor filter). Not a Git SHA or package version.
+_PROCESSING_SEMANTICS_REVISION = 2
+
+
 def processing_fingerprint(processing_config: ProcessingConfig) -> str:
     """Stable fingerprint of the processing pipeline (cache invalidation).
 
-    SHA-256 over the canonical JSON of the processing configuration. This is
-    the same fingerprint recorded in library-build provenance rows so that
-    ``db inspect`` history can be correlated with the annotated-store cache.
+    SHA-256 over the canonical JSON of the processing configuration plus a
+    stable semantics revision. This is the same fingerprint recorded in
+    library-build provenance rows so that ``db inspect`` history can be
+    correlated with the annotated-store cache.
+
+    The semantics revision ensures that a change in the *interpretation* of
+    configuration values (e.g. filter_by_mz now means fragment truncation,
+    not precursor filter) invalidates old caches even if the config JSON is
+    identical.
     """
+    payload = {
+        "config": processing_config.model_dump(),
+        "semantics_revision": _PROCESSING_SEMANTICS_REVISION,
+    }
     return hashlib.sha256(
-        processing_config.model_dump_json().encode("utf-8")
+        json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
 
 

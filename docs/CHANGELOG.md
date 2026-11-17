@@ -5,6 +5,7 @@ All notable changes to MassFlow will be documented in this file.
 ## [Unreleased]
 ### Added
 
+- **Benchmark reporting contract:** the real-corpus benchmark now reports selected, preprocessing-rejected, searched, called, true-in-candidate, and correct-top-1 query counts with explicit denominators; it removes weighted classification metrics built from synthetic `WRONG:<reference>` labels. Schema-v2 reports hash the normalized inputs, record platform/git provenance and wall time, reject stale prepared data, and support same-dataset paired comparisons that flag simultaneous MS1/MS2 tolerance changes as descriptive. The new benchmark guide documents retrieval-versus-identification scope and the limits of empty and populated decoy-null claims. Tests: `tests/test_benchmark_reporting.py`.
 - Added `massflow annotate --build-library-store` to prepare or reuse the configured SQLite/hybrid/Zarr reference store without scoring queries, using the existing strict physical-integrity gate and build provenance. See [CLI reference](api/cli.md).
 - **`massflow tutorial` CLI command:** First-class command that generates a self-contained synthetic dataset (reference library, experimental queries, and pre-configured YAML) for instant local evaluation. No external files required.
 - **Enhanced tutorial generator:** `scripts/generate_tutorial_data.py` now prints formatted next-steps with the exact `db build` and `annotate` commands to run after generation.
