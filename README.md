@@ -28,6 +28,29 @@ identification validation or calibrated FDR. Those are deferred scientific
 research goals, not prerequisites for publishing this exploratory
 candidate-retrieval toolkit.
 
+## 📊 Measured results
+
+One frozen run on public spectral data, so retrieval behaviour can be judged on numbers rather than adjectives. The full record — cohort selection, parameters, artifact hashes and failures — is in [`benchmarks/massbank-v1/RESULTS.md`](benchmarks/massbank-v1/RESULTS.md).
+
+**Cohort.** 100 attempted queries from a MassBank-derived archive, 99 eligible after one similarity-screened query was excluded; four arms (present-only and mixed present/absent, each with cosine and modified cosine); 6,345–6,917 references after the minimum-peak filter. Truth is the depositor-declared full InChIKey, not independently authenticated identity. Positive ESI [M+H]+ only.
+
+| Arm | Top-1 | Top-5 | Absent truth given some candidate |
+| --- | --- | --- | --- |
+| Present · cosine | 52/99 (52.5%) | 53/99 (53.5%) | — |
+| Present · modified cosine | 27/99 (27.3%) | 46/99 (46.5%) | — |
+| Mixed · cosine | 26/49 (53.1%) | 27/49 (55.1%) | 2/50 |
+| Mixed · modified cosine | 16/49 (32.7%) | 21/49 (42.9%) | 46/50 |
+
+**Runtime.** About 14.8 s, 33.6 s, 10.8 s and 39.4 s per arm on macOS arm64 / Python 3.13, peak process RSS ~405–621 MB. Single machine, tests running concurrently: execution observations, not a controlled benchmark.
+
+**What this does not show.**
+
+- No arm supports a calibrated FDR. Surviving decoys were 0–1 per arm, so the confidence state is `unavailable` for both cosine arms and `estimated_uncalibrated` for both modified-cosine arms. The wrong-top-one fractions at the legacy q ≤ 0.05 diagnostic (5.5%, 70.7%, 10.3%, 82.4%) are observed false-discovery proportions in this frozen labelled cohort — descriptive, not a population error rate, and not a threshold to tune against.
+- Modified cosine scores badly on an exact-structure endpoint because it admits precursor-shifted analogues: scientifically useful matches that are still wrong as an identity.
+- One cohort, one instrument class (LC-ESI-QTOF), positive mode. No estimate of a general instrument, polarity or adduct effect follows from it.
+
+The next steps this run requires are listed in the benchmark document. None of them are done.
+
 ---
 
 ## 🚀 Quick Start

@@ -50,7 +50,7 @@ MassFlow is designed specifically for domain experts (Analytical Chemists, Metab
 
 1. **Stop writing ad-hoc scripts:** No more copy-pasting code from old projects. Keep all your noise thresholds and match tolerances in one easy-to-read, version-controlled YAML file.
 2. **Use open formats directly:** Stop worrying about converters. Feed your `mzML`, `mzXML`, `MGF`, and `MSP` files directly into the pipeline, or use our `massflow convert` wrapper for vendor files.
-3. **Say goodbye to memory crashes:** Instead of loading massive 10GB reference libraries into RAM every time, use MassFlow to compress them into lightning-fast local SQLite databases.
+3. **Keep large libraries off the heap:** instead of loading a 10 GB reference library into RAM on every run, build a local SQLite database once and query it from disk. Library-build and query speed are not benchmarked here; the retrieval numbers that are measured are in [`benchmarks/massbank-v1/RESULTS.md`](https://github.com/janusson/MassFlow/blob/main/benchmarks/massbank-v1/RESULTS.md).
 4. **Protect your science:** We strictly enforce scientific constraints. MassFlow physically validates precursor masses against their theoretical exact mass and adduct to within a strict 5.0 ppm tolerance, preventing impossible matches.
 5. **Easy Excel-ready exports:** Review your final annotations via standard, clean CSV files. We even provide a "receipt" alongside every CSV so you know exactly which settings produced it for your paper.
 
