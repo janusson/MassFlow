@@ -231,3 +231,60 @@ def test_missing_precursor_fails_safely(caplog: pytest.LogCaptureFixture) -> Non
 
     # Verify we didn't crash — reaching here means success.
     assert True
+
+
+# ---------------------------------------------------------------------------
+# Test 4 — MS1 prefilter analytical bounds (Silent False Negative)
+# ---------------------------------------------------------------------------
+
+
+def test_ms1_prefilter_asymmetric_upper_bound() -> None:
+    """
+    Demonstrate that the MS1 prefilter uses exact analytical bounds for PPM
+    rather than a symmetric approximation.
+
+    A symmetric approximation uses (Q + Q * ppm/1e6).
+    The exact upper bound is Q / (1 - ppm/1e6).
+    Since Q / (1 - ppm/1e6) > Q * (1 + ppm/1e6), a symmetric approximation
+    falsely rejects references in the gap between them.
+    """
+    Q = 1000.0
+    PPM = 100.0
+
+    code_upper = Q * (1 + PPM / 1e6)  # 1000.1
+    true_upper = Q / (1 - PPM / 1e6)  # 1000.100010001...
+
+    # Place a reference exactly halfway between the old code's upper bound
+    # and the true mathematical upper bound.
+    R = (code_upper + true_upper) / 2  # 1000.100005
+
+    # Verify the mass error is mathematically valid (<= 100 ppm)
+    error_ppm = abs(Q - R) / R * 1e6
+    assert error_ppm <= PPM, "Test setup error: mass error exceeds PPM"
+
+    ref = _spectrum(precursor_mz=R, mz=[100.0], intensities=[1.0], spec_id="ref_gap")
+    query = _spectrum(
+        precursor_mz=Q, mz=[100.0], intensities=[1.0], spec_id="query_gap"
+    )
+
+    config = SimilarityConfig(
+        algorithm="cosine",
+        ms2_tolerance=0.02,
+        ms1_tolerance=0.0,
+        resolution_ppm=PPM,
+        min_score=0.0,
+        min_matched_peaks=0,
+    )
+    engine = SimilarityEngine(config)
+
+    results = engine.search(
+        query_spectra=[query],
+        reference_spectra=[ref],
+        min_score=0.0,
+        include_decoys=False,
+    )
+
+    assert len(results) == 1, (
+        "Silent scientific failure: MS1 prefilter asymmetric approximation "
+        "falsely rejected a valid candidate on the upper boundary."
+    )

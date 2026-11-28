@@ -854,13 +854,20 @@ def _ms1_prefilter_pairs(
     for query_idx in np.flatnonzero(query_valid):
         query_mz = float(query_mzs[query_idx])
         if resolution_ppm is not None:
-            # Use the query m/z as the reference for the ppm -> Da conversion.
-            half_window = resolution_ppm * query_mz / 1e6
+            # Exact analytical bounds for |Q - R| / R * 1e6 <= PPM
+            # R must be in [ Q / (1 + PPM/1e6), Q / (1 - PPM/1e6) ]
+            lower_bound = query_mz / (1.0 + resolution_ppm / 1e6)
+            upper_bound = query_mz / (1.0 - resolution_ppm / 1e6)
+            start_idx = np.searchsorted(ref_sorted_mzs, lower_bound, side="left")
+            end_idx = np.searchsorted(ref_sorted_mzs, upper_bound, side="right")
         else:
             half_window = ms1_tolerance
-
-        start_idx = np.searchsorted(ref_sorted_mzs, query_mz - half_window, side="left")
-        end_idx = np.searchsorted(ref_sorted_mzs, query_mz + half_window, side="right")
+            start_idx = np.searchsorted(
+                ref_sorted_mzs, query_mz - half_window, side="left"
+            )
+            end_idx = np.searchsorted(
+                ref_sorted_mzs, query_mz + half_window, side="right"
+            )
         candidates = ref_sorted_indices[start_idx:end_idx]
         rows.extend(int(index) for index in candidates)
         cols.extend([int(query_idx)] * len(candidates))
@@ -890,10 +897,9 @@ def _ms1_prefilter(
 ) -> tuple[np.ndarray, ...]:
     """Perform MS1 precursor m/z pre-filtering using Da tolerance or optionally PPM resolution.
 
-    For PPM mode, the half-window is computed as ``resolution_ppm * query_mz / 1e6``
-    (i.e., using the query m/z as the denominator). This matches the pre-filter gate
-    documented by ``calculate_mass_error_ppm`` to within second-order error for
-    typical sub-100-ppm tolerances.
+    For PPM mode, the bounds are computed analytically as ``query_mz / (1 +/- resolution_ppm/1e6)``.
+    This exactly matches the precursor gate defined by ``calculate_mass_error_ppm``,
+    eliminating false-negative rejections caused by second-order asymmetric approximations.
     """
     ref_mzs_raw: list[Optional[float]] = [s.get("precursor_mz") for s in all_references]  # type: ignore[assignment]
     query_mzs_raw: list[Optional[float]] = [
