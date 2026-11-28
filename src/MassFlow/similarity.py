@@ -857,7 +857,27 @@ def _ms1_prefilter_pairs(
             # Exact analytical bounds for |Q - R| / R * 1e6 <= PPM
             # R must be in [ Q / (1 + PPM/1e6), Q / (1 - PPM/1e6) ]
             lower_bound = query_mz / (1.0 + resolution_ppm / 1e6)
-            upper_bound = query_mz / (1.0 - resolution_ppm / 1e6)
+
+            if resolution_ppm >= 1e6:
+                upper_bound = np.inf
+            else:
+                upper_bound = query_mz / (1.0 - resolution_ppm / 1e6)
+
+            # floating-point outward rounding: guarantee superset by verifying
+            # against the authoritative downstream predicate.
+            # Stop if lower_bound reaches 0.0 (non-physical).
+            while (
+                lower_bound > 0.0
+                and abs(query_mz - lower_bound) / lower_bound * 1e6 <= resolution_ppm
+            ):
+                lower_bound = float(np.nextafter(lower_bound, -np.inf))
+
+            while (
+                np.isfinite(upper_bound)
+                and abs(query_mz - upper_bound) / upper_bound * 1e6 <= resolution_ppm
+            ):
+                upper_bound = float(np.nextafter(upper_bound, np.inf))
+
             start_idx = np.searchsorted(ref_sorted_mzs, lower_bound, side="left")
             end_idx = np.searchsorted(ref_sorted_mzs, upper_bound, side="right")
         else:
