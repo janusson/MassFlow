@@ -158,7 +158,7 @@ class SpectrumMetadata(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     spectrum_id: str
-    precursor_mz: float = Field(..., gt=0)
+    precursor_mz: float = Field(..., gt=0, allow_inf_nan=False)
     retention_time: Optional[float] = Field(None, ge=0, description="RT in seconds")
     charge: Optional[int] = Field(None, description="Ion charge state (e.g., 1, -1, 2)")
     ion_mode: Optional[Literal["positive", "negative", "neutral"]] = None

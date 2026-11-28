@@ -77,7 +77,7 @@ def _precursor_is_missing(precursor_mz: Optional[float]) -> bool:
     if precursor_mz is None:
         return True
     try:
-        return bool(np.isnan(float(precursor_mz)))
+        return bool(not np.isfinite(float(precursor_mz)))
     except (ValueError, TypeError):
         return True
 

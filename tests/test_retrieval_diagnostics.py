@@ -284,6 +284,45 @@ def test_typed_rejection_events_are_bounded_and_preserve_details(
     assert events[0].stage is DiagnosticStage.INPUT_VALIDATION
     assert events[0].detail == "Missing precursor_mz"
 
+    for precursor_mz, expected_reason, expected_detail_prefix in (
+        (float("nan"), DiagnosticReason.PRECURSOR_NONFINITE, "Non-finite precursor_mz"),
+        (float("inf"), DiagnosticReason.PRECURSOR_NONFINITE, "Non-finite precursor_mz"),
+        (
+            float("-inf"),
+            DiagnosticReason.PRECURSOR_NONFINITE,
+            "Non-finite precursor_mz",
+        ),
+        (0.0, DiagnosticReason.PRECURSOR_NONPOSITIVE, "Non-positive precursor_mz"),
+        (-1.0, DiagnosticReason.PRECURSOR_NONPOSITIVE, "Non-positive precursor_mz"),
+        (
+            "not-a-number",
+            DiagnosticReason.PRECURSOR_NONNUMERIC,
+            "Non-numeric precursor_mz",
+        ),
+    ):
+        spectrum = Spectrum(
+            mz=np.asarray([100.0, 150.0], dtype=np.float64),
+            intensities=np.asarray([1.0, 2.0], dtype=np.float64),
+            metadata={
+                "id": f"bad-{expected_reason.value}",
+                "precursor_mz": precursor_mz,
+            },
+            metadata_harmonization=False,
+        )
+        bad_events: list[RejectionEvent] = []
+        accepted = list(
+            io._validate_spectra_iterator(
+                [spectrum],
+                tmp_path / "input.msp",
+                diagnostic_reporter=bad_events.append,
+            )
+        )
+        assert accepted == []
+        assert bad_events[0].reason is expected_reason
+        assert bad_events[0].stage is DiagnosticStage.INPUT_VALIDATION
+        assert bad_events[0].detail.startswith(expected_detail_prefix)
+        assert bad_events[0].spectrum_id == f"bad-{expected_reason.value}"
+
     too_few_peaks = _spectrum("short", 200.0, (100.0, 150.0))
     processing_events: list[RejectionEvent] = []
     processed = list(

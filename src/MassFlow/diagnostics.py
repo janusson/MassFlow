@@ -12,6 +12,9 @@ class DiagnosticReason(StrEnum):
 
     INPUT_INVALID = "input_invalid"
     PRECURSOR_MISSING = "precursor_missing"
+    PRECURSOR_NONFINITE = "precursor_nonfinite"
+    PRECURSOR_NONPOSITIVE = "precursor_nonpositive"
+    PRECURSOR_NONNUMERIC = "precursor_nonnumeric"
     PHYSICAL_INTEGRITY_REJECTED = "physical_integrity_rejected"
     INSUFFICIENT_PEAKS = "insufficient_peaks"
     PROCESSING_REJECTED_UNKNOWN = "processing_rejected_unknown"

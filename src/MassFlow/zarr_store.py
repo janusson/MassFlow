@@ -1128,7 +1128,7 @@ class ZarrSpectralStore(SpectralStore):
             values = np.empty(n, dtype=dtype)
             for i, entry in enumerate(entries):
                 raw = entry.get(field)
-                if raw is None or (isinstance(raw, float) and np.isnan(raw)):
+                if raw is None or (isinstance(raw, float) and not np.isfinite(raw)):
                     values[i] = 0 if dtype.kind in ("i", "u") else np.nan
                 else:
                     values[i] = dtype.type(raw)
@@ -1681,7 +1681,8 @@ class ZarrSpectralStore(SpectralStore):
         if "compound_name" not in metadata and entry.get("name"):
             metadata["compound_name"] = entry["name"]
         if entry.get("precursor_mz") is not None and not (
-            isinstance(entry["precursor_mz"], float) and np.isnan(entry["precursor_mz"])
+            isinstance(entry["precursor_mz"], float)
+            and not np.isfinite(entry["precursor_mz"])
         ):
             metadata["precursor_mz"] = entry["precursor_mz"]
         if entry.get("charge"):
@@ -1875,7 +1876,7 @@ class ZarrSpectralStore(SpectralStore):
         def loader() -> np.ndarray:
             mg = self._metadata_group_ro()
             pmz_arr = mg["precursor_mz"]
-            valid = pmz_arr[~np.isnan(pmz_arr[:])]
+            valid = pmz_arr[np.isfinite(pmz_arr[:])]
             if valid.size == 0:
                 return np.array([0.0, 0.0], dtype=np.float64)
             return np.array(

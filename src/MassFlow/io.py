@@ -298,12 +298,15 @@ def _validate_spectra_iterator(
                 if not np.isfinite(precursor_value):
                     is_valid = False
                     rejection_reason = f"Non-finite precursor_mz: {precursor_mz}"
+                    diagnostic_reason = DiagnosticReason.PRECURSOR_NONFINITE
                 elif precursor_value <= 0:
                     is_valid = False
                     rejection_reason = f"Non-positive precursor_mz: {precursor_mz}"
+                    diagnostic_reason = DiagnosticReason.PRECURSOR_NONPOSITIVE
             except (ValueError, TypeError):
                 is_valid = False
                 rejection_reason = f"Non-numeric precursor_mz: {precursor_mz}"
+                diagnostic_reason = DiagnosticReason.PRECURSOR_NONNUMERIC
 
         # 2. Peaks Check
         if is_valid:
