@@ -33,7 +33,7 @@ An adduct is required for the precursor-mass comparison: it may be declared expl
 
 ### Applying validation changes to stored libraries
 
-Managed prepared caches are fingerprinted with canonical processing configuration plus processing-semantics revision 4, which covers missing-precursor normalization, fragment-only m/z windows, charge/adduct consistency, and source-record identity. Older managed caches rebuild once from raw sources using staged replacement. A raw library with contradictory structural metadata aborts preparation with the rejection reason.
+Managed prepared caches are fingerprinted with canonical processing configuration plus processing-semantics revision 7, which covers missing-precursor normalization, fragment-only m/z windows, charge/adduct consistency, source-record identity, canonical retention-time seconds, duplicate-fragment quarantine, and mzML native IDs/scan polarity. Older managed caches rebuild once from raw sources using staged replacement. A raw library with contradictory structural metadata aborts preparation with the rejection reason.
 
 User-supplied `.db`, `.sqlite`, and `.zarr` libraries are used directly and are not revalidated or rewritten automatically. Rebuild from the original raw sources with `massflow db build` into a **new output path that does not already exist**: the command appends to an existing store, so reusing the old output preserves invalid entries. Inspect the new store and review quarantine messages/counts, then update `input.library_path` to the new store. See the [charge/adduct experiment](../validation/2026-10-17-charge-adduct-consistency.md) for evidence and limitations.
 

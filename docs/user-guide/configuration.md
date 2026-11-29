@@ -199,9 +199,10 @@ relying on retention-time filtering. A unit lost before storage cannot be recove
 from its plain numeric value. Retention-time comparison also requires comparable
 chromatographic methods; matching numeric units does not establish method transfer.
 
-The combined stabilization and retention-time implementation uses processing
-semantics revision 5. It includes the precursor, fragment-window, charge/adduct,
-and record-identity corrections from revision 4 plus canonical seconds and
-source-unit evidence. Managed caches from either predecessor rebuild once; the
+The current implementation uses processing-semantics revision 7. It includes
+the precursor, fragment-window, charge/adduct, and record-identity corrections
+from revision 4, canonical seconds and source-unit evidence (revision 5),
+duplicate-fragment quarantine (revision 6), and mzML native IDs and scan
+polarity (revision 7). Managed caches from any predecessor rebuild once; the
 next unchanged run reuses the replacement. Explicit persistent stores retain
 the manual-rebuild requirement above.

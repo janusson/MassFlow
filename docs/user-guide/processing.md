@@ -134,9 +134,12 @@ algorithm change alters processing even if the configuration stays identical;
 it is independent of package versions and Git SHAs. It is also recorded in
 library-build provenance.
 
-The integrated candidate uses processing-semantics revision 4. It covers
+The current candidate uses processing-semantics revision 7. Revision 4 covers
 missing-precursor normalization, fragment-only m/z windows, charge/adduct
-consistency and per-acquisition source identity. Earlier config-only and
+consistency and per-acquisition source identity; revision 5 adds canonical
+retention-time seconds and source-unit evidence; revision 6 quarantines spectra
+with exact duplicate fragment m/z rows; revision 7 keeps mzML native spectrum IDs
+and positive/negative scan polarity. Earlier config-only and
 standalone revisions invalidate managed SQLite, Zarr and hybrid caches built
 from raw files. Staged replacement rebuilds without mixing old/new rows, then
 reuses a compatible rebuilt cache.

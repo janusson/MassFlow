@@ -17,6 +17,25 @@ Unreleased section and current documentation take precedence.
 - **Dependency provenance resolution (#147):** Fixed `_dependency_versions()` in `MassFlow.workflow` using `packaging.requirements.Requirement` so `run_provenance.json` records resolved package names and installed versions without PEP 508 constraint strings, and updated `AGENTS.md` `massflow db inspect`/`merge` examples.
 - **Benchmark accounting & identity separation (#144, #145):** Aligned preprocessing rejection accounting across benchmark reporting/corpus runs and separated `INCHIKEY`-based connectivity matching from exact-reference fallback (`identity_metric_levels`) without label leakage.
 - **Build/CI alignment (#148):** Updated `Makefile` targets (`lock-check`, `test-core`, `test-scientific`, `test-optional`, `--cov-report=xml`) to match CI workflows.
+- **Non-finite precursor hardening (`90335f3`):** `SpectrumMetadata.precursor_mz` rejects `inf`/`NaN`, and the acceleration, Zarr and diagnostics boundaries reject or categorise non-finite precursor m/z.
+
+### Fixed — query input fidelity (release verification)
+
+- **mzML scan polarity was discarded:** the matchms mzML importer ignores the
+  `positive scan`/`negative scan` terms, so a negative-mode MS2 spectrum without a
+  signed `charge state` reached the polarity gate as polarity-unknown and could be
+  paired with positive-mode `[M+H]+` references (reproduced as a cosine 1.0
+  cross-polarity candidate). MassFlow now records the scan term as `ionmode`, which
+  takes precedence over an unsigned charge state; the declared charge is unchanged.
+- **mzML native spectrum IDs were discarded:** query results now carry the mzML
+  `spectrum/@id` (e.g. `... scan=17`) as `query_id`.
+- **Fallback query labels shifted after a rejection:** unlabelled queries were
+  numbered after quarantine, so one rejected spectrum gave every later query the
+  ordinal of a different source record. `<stem>_query_<n>` now uses the source
+  ordinal recorded before validation.
+- Processing-semantics revision 7: managed caches prepared from mzML under the old
+  reader rebuild once. Explicit persistent stores built from mzML are not rewritten;
+  rebuild them from the raw source into a new destination.
 
 ### Removed
 

@@ -1,0 +1,277 @@
+"""Query-input fidelity: mzML identity/polarity and stable query labels.
+
+Regression tests for two defects found during 0.1.0a1 release verification:
+
+1. ``matchms.importing.load_from_mzml`` discards the mandatory mzML spectrum
+   ``id`` (native ID) and the ``positive scan``/``negative scan`` polarity term.
+   A negative-mode mzML query without a signed charge state therefore reached
+   the polarity gate with unknown polarity and could be matched to a
+   positive-mode ``[M+H]+`` reference -- a physically impossible pairing.
+2. Fallback query labels (``<stem>_query_<n>``) were numbered *after*
+   validation and processing drops, so one rejected spectrum relabelled every
+   later query with the ordinal of a different source spectrum.
+
+The mzML documents below are real, minimal PSI-MS mzML records (64-bit,
+uncompressed binary arrays) parsed by the production loader; nothing is mocked.
+"""
+
+from __future__ import annotations
+
+import base64
+import csv
+import struct
+from pathlib import Path
+from typing import Optional
+
+import numpy as np
+import pytest
+from matchms import Spectrum
+from matchms.exporting import save_as_mgf, save_as_msp
+from pyteomics.mass import calculate_mass
+
+from MassFlow import io, processing
+from MassFlow.cheminformatics import compute_adduct_offset
+from MassFlow.config import (
+    InputConfig,
+    MassFlowConfig,
+    ProcessingConfig,
+    ProjectConfig,
+    SimilarityConfig,
+)
+from MassFlow.similarity import SimilarityEngine
+from MassFlow.workflow import run_annotation_pipeline
+
+pytestmark = [pytest.mark.core, pytest.mark.scientific]
+
+# Caffeine (C8H10N4O2) [M+H]+ from pyteomics, plus its common fragment ions.
+_PROTON_OFFSET = compute_adduct_offset("[M+H]+")
+assert _PROTON_OFFSET is not None
+CAFFEINE_MH_MZ = calculate_mass(formula="C8H10N4O2") + _PROTON_OFFSET
+CAFFEINE_FRAGMENTS = [
+    (42.0344, 150.0),
+    (83.0608, 420.0),
+    (110.0717, 850.0),
+    (138.0662, 999.0),
+]
+
+
+def _binary_array(values: list[float], accession: str, name: str) -> str:
+    """Encode one little-endian 64-bit uncompressed mzML binary array."""
+    encoded = base64.b64encode(struct.pack(f"<{len(values)}d", *values)).decode()
+    return (
+        f'<binaryDataArray encodedLength="{len(encoded)}">'
+        '<cvParam cvRef="MS" accession="MS:1000523" name="64-bit float" value=""/>'
+        '<cvParam cvRef="MS" accession="MS:1000576" name="no compression" value=""/>'
+        f'<cvParam cvRef="MS" accession="{accession}" name="{name}" value=""/>'
+        f"<binary>{encoded}</binary></binaryDataArray>"
+    )
+
+
+def _mzml_spectrum(
+    index: int,
+    native_id: str,
+    *,
+    polarity: Optional[str],
+    charge: Optional[int],
+    ms_level: int = 2,
+    peaks: Optional[list[tuple[float, float]]] = None,
+    precursor_mz: float = CAFFEINE_MH_MZ,
+) -> str:
+    """Render one mzML spectrum element with the requested polarity/charge terms."""
+    peak_list = CAFFEINE_FRAGMENTS if peaks is None else peaks
+    mz_values = [mz for mz, _ in peak_list]
+    intensity_values = [intensity for _, intensity in peak_list]
+    polarity_term = {
+        None: "",
+        "positive": '<cvParam cvRef="MS" accession="MS:1000130" name="positive scan" value=""/>',
+        "negative": '<cvParam cvRef="MS" accession="MS:1000129" name="negative scan" value=""/>',
+    }[polarity]
+    charge_term = (
+        ""
+        if charge is None
+        else f'<cvParam cvRef="MS" accession="MS:1000041" name="charge state" value="{charge}"/>'
+    )
+    precursor = (
+        ""
+        if ms_level == 1
+        else (
+            '<precursorList count="1"><precursor><selectedIonList count="1"><selectedIon>'
+            f'<cvParam cvRef="MS" accession="MS:1000744" name="selected ion m/z" value="{precursor_mz!r}"/>'
+            f"{charge_term}</selectedIon></selectedIonList></precursor></precursorList>"
+        )
+    )
+    return (
+        f'<spectrum index="{index}" id="{native_id}" defaultArrayLength="{len(mz_values)}">'
+        f'<cvParam cvRef="MS" accession="MS:1000511" name="ms level" value="{ms_level}"/>'
+        f"{polarity_term}"
+        '<scanList count="1"><scan>'
+        f'<cvParam cvRef="MS" accession="MS:1000016" name="scan start time" value="{1.0 + index}" '
+        'unitCvRef="UO" unitAccession="UO:0000031" unitName="minute"/>'
+        "</scan></scanList>"
+        f"{precursor}"
+        '<binaryDataArrayList count="2">'
+        f"{_binary_array(mz_values, 'MS:1000514', 'm/z array')}"
+        f"{_binary_array(intensity_values, 'MS:1000515', 'intensity array')}"
+        "</binaryDataArrayList></spectrum>"
+    )
+
+
+def _write_mzml(path: Path, spectra: list[str]) -> None:
+    """Write a minimal mzML run containing the rendered spectra."""
+    path.write_text(
+        '<?xml version="1.0" encoding="utf-8"?>'
+        '<mzML xmlns="http://psi.hupo.org/ms/mzml" version="1.1.0"><run id="run">'
+        f'<spectrumList count="{len(spectra)}">{"".join(spectra)}</spectrumList>'
+        "</run></mzML>"
+    )
+
+
+def _positive_caffeine_reference() -> Spectrum:
+    """A positive-mode caffeine [M+H]+ library record."""
+    return Spectrum(
+        mz=np.array([mz for mz, _ in CAFFEINE_FRAGMENTS], dtype=np.float64),
+        intensities=np.array([i for _, i in CAFFEINE_FRAGMENTS], dtype=np.float64),
+        metadata={
+            "id": "REF_CAFFEINE_POS",
+            "compound_name": "caffeine",
+            "formula": "C8H10N4O2",
+            "precursor_mz": CAFFEINE_MH_MZ,
+            "adduct": "[M+H]+",
+            "charge": 1,
+            "ionmode": "positive",
+        },
+    )
+
+
+def test_mzml_loader_preserves_native_id_and_scan_polarity(tmp_path: Path) -> None:
+    """Native IDs and scan polarity survive import; MS1 spectra are not queries."""
+    path = tmp_path / "run.mzML"
+    _write_mzml(
+        path,
+        [
+            _mzml_spectrum(0, "scan=1", polarity="positive", charge=None, ms_level=1),
+            _mzml_spectrum(1, "scan=2", polarity="positive", charge=1),
+            _mzml_spectrum(2, "scan=3", polarity="negative", charge=None),
+            _mzml_spectrum(3, "scan=4", polarity=None, charge=None),
+            # Unsorted peaks: the importer keeps matchms' m/z sort contract.
+            _mzml_spectrum(
+                4,
+                "scan=5",
+                polarity="positive",
+                charge=1,
+                peaks=list(reversed(CAFFEINE_FRAGMENTS)),
+            ),
+        ],
+    )
+
+    spectra = list(io.load_spectra(path))
+
+    assert [s.get("id") for s in spectra] == ["scan=2", "scan=3", "scan=4", "scan=5"]
+    assert [s.get("ionmode") for s in spectra] == [
+        "positive",
+        "negative",
+        None,
+        "positive",
+    ]
+    # The declared charge state is retained exactly as written (not re-signed).
+    assert [s.get("charge") for s in spectra] == [1, None, None, 1]
+    for spectrum in spectra:
+        assert spectrum.peaks.mz.dtype == np.float64
+        assert spectrum.peaks.intensities.dtype == np.float64
+        assert np.all(np.diff(spectrum.peaks.mz) > 0)
+        assert spectrum.get("precursor_mz") == pytest.approx(CAFFEINE_MH_MZ, abs=0)
+    np.testing.assert_array_equal(spectra[3].peaks.mz, spectra[0].peaks.mz)
+
+
+@pytest.mark.parametrize(
+    "polarity,charge,expected_hits",
+    [
+        ("positive", 1, 1),  # positive control
+        ("negative", None, 0),  # no charge state: polarity only from the scan term
+        ("negative", 1, 0),  # unsigned charge state must not override scan polarity
+        (None, None, 1),  # genuinely unknown polarity keeps the open gate
+    ],
+)
+def test_mzml_scan_polarity_blocks_cross_polarity_candidates(
+    tmp_path: Path, polarity: Optional[str], charge: Optional[int], expected_hits: int
+) -> None:
+    """A negative-scan query cannot be matched to a positive [M+H]+ reference.
+
+    The query peaks are identical to the reference, so only the polarity gate
+    can prevent the (physically impossible) cosine = 1.0 candidate.
+    """
+    path = tmp_path / "query.mzML"
+    _write_mzml(path, [_mzml_spectrum(0, "scan=7", polarity=polarity, charge=charge)])
+    processing_config = ProcessingConfig(min_peaks=1, noise_threshold=0.0)
+    queries = list(processing.process_spectra(io.load_spectra(path), processing_config))
+    references = list(
+        processing.process_spectra([_positive_caffeine_reference()], processing_config)
+    )
+    assert len(queries) == 1 and len(references) == 1
+
+    engine = SimilarityEngine(
+        SimilarityConfig(
+            algorithm="cosine",
+            ms1_tolerance=0.02,
+            ms2_tolerance=0.02,
+            min_score=0.7,
+            min_matched_peaks=3,
+        )
+    )
+    results = engine.search(
+        query_spectra=queries,
+        reference_spectra=references,
+        min_score=0.7,
+        include_decoys=False,
+    )
+
+    assert len(results) == expected_hits
+    if expected_hits:
+        assert results[0]["query_id"] == "scan=7"
+        assert float(results[0]["score"]) == pytest.approx(1.0, abs=1e-9)
+
+
+def _caffeine_query(name: str, peaks: list[tuple[float, float]]) -> Spectrum:
+    """An unlabelled MGF query (no ``id``), so the workflow assigns its label."""
+    return Spectrum(
+        mz=np.array([mz for mz, _ in peaks], dtype=np.float64),
+        intensities=np.array([i for _, i in peaks], dtype=np.float64),
+        metadata={"title": name, "precursor_mz": CAFFEINE_MH_MZ, "charge": 1},
+    )
+
+
+def test_rejected_query_does_not_relabel_later_queries(tmp_path: Path) -> None:
+    """Fallback labels use the source ordinal, not the post-rejection position."""
+    duplicated = sorted(CAFFEINE_FRAGMENTS + [CAFFEINE_FRAGMENTS[1]])
+    query_path = tmp_path / "queries.mgf"
+    library_path = tmp_path / "library.msp"
+    output_dir = tmp_path / "results"
+    # Source ordinal 0 carries an exact duplicate fragment row and is
+    # quarantined at ingestion; ordinal 1 is a valid caffeine query.
+    save_as_mgf(
+        [
+            _caffeine_query("rejected_duplicate_rows", duplicated),
+            _caffeine_query("valid_caffeine", CAFFEINE_FRAGMENTS),
+        ],
+        str(query_path),
+    )
+    save_as_msp([_positive_caffeine_reference()], str(library_path))
+
+    config = MassFlowConfig(
+        project=ProjectConfig(output_directory=output_dir),
+        input=InputConfig(
+            input_path=query_path, library_path=library_path, format="mgf"
+        ),
+        similarity=SimilarityConfig(
+            min_score=0.7, min_matched_peaks=3, fdr_threshold=1.0
+        ),
+        processing=ProcessingConfig(min_peaks=1, noise_threshold=0.0),
+    )
+    run_annotation_pipeline(config)
+
+    with open(output_dir / "queries_results.csv", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    hits = [row for row in rows if row.get("reference_name")]
+    assert len(hits) == 1
+    assert hits[0]["query_id"] == "queries_query_1"
+    assert hits[0]["reference_name"] == "caffeine"

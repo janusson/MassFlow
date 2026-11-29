@@ -707,12 +707,16 @@ def _process_single_file(
             logger.error("Failed to process %s: %s", query_file, result.fatal_errors[0])
             return result
 
-        # Ensure unique IDs for nodes
+        # Ensure unique IDs for nodes. An unlabelled query is named by its
+        # loader ordinal (recorded before validation), so quarantined records
+        # cannot shift later labels onto a different source spectrum.
         seen_ids = set()
         for i, q in enumerate(query_spectra):
             base_id = q.get("id")
             if base_id is None:
-                new_id = f"{query_file.stem}_query_{i}"
+                source_index = q.get("massflow_source_index")
+                ordinal = source_index if isinstance(source_index, int) else i
+                new_id = f"{query_file.stem}_query_{ordinal}"
             else:
                 new_id = str(base_id)
                 counter = 1
