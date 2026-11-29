@@ -153,11 +153,11 @@ uv sync --extra hnsw   # Experimental approximate candidate indexing
 uv sync --extra chem   # MassFlow direct chemistry APIs (RDKit is already transitive in core)
 ```
 
-Only the core install is release-qualified. Optional extras (`ml`, `hnsw`, `watch`, `tui`, `chem`) are experimental/optional and are not exercised by the 0.1.0 release qualification. `uv sync --all-extras` is a developer convenience, not a support claim.
+Only the core install is release-qualified. Optional extras (`ml`, `hnsw`, `watch`, `tui`, `chem`) are experimental/optional and are not exercised by the 0.1.0a1 release qualification. `uv sync --all-extras` is a developer convenience, not a support claim.
 
 ## Proposed 1.0 scope
 
-See the [release-scope decision and go/no-go gates](docs/release/1.0-readiness.md). The current package remains 0.1.0; no official 1.0 release is approved by this document.
+See the [release-scope decision and go/no-go gates](docs/release/1.0-readiness.md). The current package is the exploratory pre-release 0.1.0a1; no official 1.0 release is approved by this document.
 
 ## License
 MIT. See [LICENSE](LICENSE).

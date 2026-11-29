@@ -69,7 +69,7 @@ uv sync --extra tui
 (Zarr needs no extra: it is always installed as a core dependency.)
 
 Only the default/core install is release-qualified. Optional extras are
-experimental/optional and are not exercised by the 0.1.0 release qualification;
+experimental/optional and are not exercised by the 0.1.0a1 release qualification;
 `ml` and `hnsw` in particular are unqualified backends.
 
 Extras can be combined, e.g. `uv sync --extra ml --extra hnsw`. The equivalent `pip` syntax is `pip install -e ".[ml,hnsw]"`.
