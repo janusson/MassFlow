@@ -97,13 +97,16 @@ dev = [
 ignore_missing_imports = true
 plugins = ["pydantic.mypy"]
 # Exclude root-level scratch scripts and generated MkDocs output
-exclude = ["repro_isotope\\.py", "^site/"]
+# Verbatim as-run release-verification probes are evidence, not product code.
+exclude = ["repro_isotope\\.py", "^site/", "^docs/validation/release-0\\.1\\.0a1/probes/"]
 
 [tool.ruff]
 # Generated protobuf/gRPC stubs are not linted.
 extend-exclude = [
     "src/MassFlow/streaming/generated",
     "src/MassFlow/generated",
+    # Verbatim as-run release-verification probes (evidence, kept unedited).
+    "docs/validation/release-0.1.0a1/probes",
 ]
 
 [tool.pytest.ini_options]
