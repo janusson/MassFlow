@@ -192,3 +192,31 @@ license = {text = "MIT"}
 ## 8. GO / NO-GO
 
 **Publication is pending.** Record the exact merged SHA, hosted CI, qualification run URL, artifact hashes, and provenance. Complete owner setup and record explicit approval before tagging or publishing. Keep the release claim limited to exploratory candidate retrieval.
+
+---
+
+## 9. Release-convergence verification addendum (2026-11-29)
+
+Verification of the `0.1.0a1` candidate assembled as `main@90335f3` + PR #149
+(version bump) + PR #150 (README/docstring claim corrections), on branch
+`claude/charming-thompson-mwwpck`. No PR was merged, no tag created, nothing published.
+
+**Defects found and fixed on this branch (each with regression tests):**
+
+- mzML scan polarity (`positive scan`/`negative scan`) and native spectrum IDs were
+  discarded by the matchms importer; a negative-scan query without a signed charge
+  matched a positive `[M+H]+` reference (cosine 1.0). Fixed in `io.py`;
+  processing-semantics revision 7. Tests: `tests/test_query_input_provenance.py`.
+- Fallback query labels were numbered after quarantine, relabelling later queries
+  with another record's ordinal. Fixed (source ordinal). Same test file.
+- `massflow init` template (`noise_threshold: 1000` absolute) on 999-scaled data
+  emptied every spectrum and produced an all-`Unknown` run with no warning. Now
+  warned, flagged `empty_query_spectra_after_processing`, and recorded in build
+  provenance; the empty-spectrum policy is unchanged.
+  Tests: `tests/test_empty_spectra_observability.py`.
+- An unpinned `pip install` resolved matchms 1.0.0 and every `annotate` run failed.
+  Core requirement is now `matchms>=0.27.0,<1.0`; no locked version changed.
+
+**Not re-run here:** the frozen MassBank diagnostic (§4.4). Its source archive
+could not be fetched from this verification environment, so the refresh that §4.4
+requires for alpha qualification is still outstanding.
