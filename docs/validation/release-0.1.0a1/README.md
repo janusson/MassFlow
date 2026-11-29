@@ -54,7 +54,7 @@ Expected on the verified candidate (`499bb20` and later):
 - `run_probe2`: query `... scan=102` matches Eawag valsartan (cosine 1.0, Annotation_Status `Uncalibrated`); the negative-scan queries `scan=103` and `scan=104` have no candidate; the rejected `scan=101` does not lend its label.
 - `run_default`: cross-laboratory Athens valsartan has no candidate at `min_score` 0.7. The independently computed greedy cosine for this pair is 0.128569 over 12 matched peaks (QTOF ramp CE vs Orbitrap CID 35 %).
 - `run_gt_template` (the archived **old** template: explicit `filter_by_intensity: true`, `noise_threshold: 1000`) yields no candidates on the 999-scaled ground-truth data. From `afca2fb` onward the file is reported `degraded` with `empty_query_spectra_after_processing` and a warning, instead of completing silently. `run_gt_default` (model defaults, no intensity filter) yields 9 candidate rows. The current `massflow init` template no longer enables absolute intensity filtering.
-- `zero_gate_leak.py`: cosine must list only `ref_in_window` in both Da and ppm mode. `modified_cosine` has no MS1 window by design.
+- `zero_gate_leak.py`: before the integration, cosine also listed `ref_far_250Da` (score 0.0, 0 matched peaks) in both modes. After #152 (`a293d1a`) only the ppm mode was fixed. From `f2f72a5` onward, cosine lists only `ref_in_window` in both Da and ppm mode. `modified_cosine` has no MS1 window by design and still lists both.
 
 Unpinned-install check (outside the repository):
 
