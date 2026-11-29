@@ -46,6 +46,20 @@ Unreleased section and current documentation take precedence.
   `references=` keyword, so every `massflow annotate` run failed. The core
   requirement is now `matchms>=0.27.0,<1.0` (locked 0.33.1; 0.34.0 also verified
   end to end in a fresh unpinned environment).
+- **`massflow init` template disables absolute intensity filtering:** the generated
+  template now sets `filter_by_intensity: false`, matching the model default.
+  Explicitly configured filtering and the empty-spectrum warnings are unchanged.
+- **MS1 ppm prefilter eligibility (#152, independently reviewed `ea64a55`):** the ppm
+  window uses the reference-relative predicate
+  `abs(query_mz - reference_mz) / reference_mz * 1e6 <= resolution_ppm`, with
+  conservative float64 interval retrieval. Unscored cells cannot become results when
+  both gates are disabled.
+- **Da-window eligibility at zero gates:** with `min_score=0` and
+  `min_matched_peaks=0`, cosine returned references outside the default Da window
+  (`ms1_tolerance`) as score-0 candidates. The #152 eligibility mask now applies to
+  the Da window too. The inclusive `query_mz +/- ms1_tolerance` policy is unchanged.
+  This reverses the previously documented "preserved for compatibility"
+  unattributable-row behaviour.
 - Processing-semantics revision 7: managed caches prepared from mzML under the old
   reader rebuild once. Explicit persistent stores built from mzML are not rewritten;
   rebuild them from the raw source into a new destination.

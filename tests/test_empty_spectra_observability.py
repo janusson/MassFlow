@@ -166,3 +166,45 @@ def test_db_build_reports_reference_spectra_emptied_by_processing(
     finally:
         database.close()
     assert builds[-1]["details"] == {"empty_references_after_processing": 1}
+
+
+def test_init_template_keeps_evidence_on_999_scaled_data(tmp_path: Path) -> None:
+    """The generated ``massflow init`` template no longer empties 999-scaled data.
+
+    This is the original failure: template plus 999-scaled MSP library and
+    queries gave an all-``Unknown`` run. The template now leaves absolute
+    intensity filtering off (the model default), so the caffeine query matches.
+    """
+    from typer.testing import CliRunner
+
+    from MassFlow import cli
+
+    template_path = tmp_path / "massflow_config.yaml"
+    result = CliRunner().invoke(cli.app, ["init", "--output", str(template_path)])
+    assert result.exit_code == 0, result.output
+
+    query_path = tmp_path / "queries.msp"
+    library_path = tmp_path / "library.msp"
+    output_dir = tmp_path / "results"
+    save_as_msp([_caffeine("Q_caffeine")], str(query_path))
+    save_as_msp([_caffeine("REF_caffeine")], str(library_path))
+    raw_config = yaml.safe_load(template_path.read_text())
+    raw_config["project"]["output_directory"] = str(output_dir)
+    raw_config["input"].update(
+        {
+            "input_path": str(query_path),
+            "library_path": str(library_path),
+            "format": "msp",
+        }
+    )
+    config = MassFlowConfig(**raw_config)
+    assert config.processing.filter_by_intensity is False
+    run_annotation_pipeline(config)
+
+    with open(output_dir / "queries_results.csv", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    report = yaml.safe_load((output_dir / "queries_results.report.yaml").read_text())
+    hits = [row for row in rows if row.get("reference_name")]
+    assert len(hits) == 1
+    assert float(hits[0]["score"]) == pytest.approx(1.0, abs=1e-9)
+    assert "empty_query_spectra_after_processing" not in report["degraded_mode_flags"]

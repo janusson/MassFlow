@@ -128,6 +128,13 @@ def test_run_init_success(tmp_path):
         # Verify the generated template is a valid MassFlowConfig
         config = MassFlowConfig.from_yaml(output_file)
         assert config.project.name == "My_MassFlow_Analysis"
+        # Absolute intensity filtering stays off, matching the model default:
+        # an absolute noise_threshold empties 999-scaled spectra.
+        assert config.processing.filter_by_intensity is False
+        assert (
+            config.processing.filter_by_intensity
+            == type(config.processing)().filter_by_intensity
+        )
 
 
 def test_run_init_exists_no_force(tmp_path):

@@ -188,7 +188,11 @@ input:
 
 processing:
   clean_metadata: true
-  filter_by_intensity: true
+  # Absolute intensity filtering is off, as in the model defaults.
+  # noise_threshold is in the data's own intensity units: libraries scaled
+  # to a maximum of 999 or 100 lose every peak at 1000. Enable it only after
+  # checking the intensity scale of both queries and library.
+  filter_by_intensity: false
   noise_threshold: 1000.0
   reduce_to_top_n_peaks: true
   n_max: 100

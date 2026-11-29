@@ -66,7 +66,7 @@ processing:
   noise_threshold: 1000.0
 ```
 *   `filter_by_intensity`: Master toggle for noise removal.
-*   `noise_threshold`: The absolute minimum intensity a peak must have to be retained. (If set to `0.0`, MassFlow will fall back to checking the `min_intensity` field).
+*   `noise_threshold`: The absolute minimum intensity a peak must have to be retained. (If set to `0.0`, MassFlow will fall back to checking the `min_intensity` field). The value is in the data's own intensity units, and it is applied before normalization to both queries and library. A library scaled to a maximum of 999 or 100 loses every peak at `1000`. Intensity filtering is off by default and in the `massflow init` template. If enabling it leaves spectra with no peaks, MassFlow warns, flags the file `empty_query_spectra_after_processing`, and records `empty_references_after_processing` in library-build provenance.
 
 ### 2. Minimum Peak Count
 

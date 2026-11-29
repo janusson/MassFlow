@@ -55,8 +55,8 @@ Controls how spectra are cleaned and filtered *before* they are scored. See the 
 ```yaml
 processing:
   clean_metadata: true
-  filter_by_intensity: true
-  noise_threshold: 1000.0
+  filter_by_intensity: true   # off by default and in the `massflow init` template
+  noise_threshold: 1000.0     # absolute: set it against your data's intensity scale
   min_intensity: 0.0
   filter_min_peaks: true
   min_peaks: 5
