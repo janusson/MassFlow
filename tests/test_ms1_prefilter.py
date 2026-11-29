@@ -224,3 +224,20 @@ def test_ms1_prefilter_boundary_conditions():
     matched_ref_indices = {r for r, c in pairs if c == 0}
     # Matches r1 and r2, but not r3 and r4
     assert matched_ref_indices == {0, 1}
+
+
+def test_ms1_prefilter_ppm_asymmetric_upper_bound():
+    """A valid reference in the gap between symmetric and exact upper bounds
+    must be retained by the prefilter."""
+    Q = 1000.0
+    PPM = 100.0
+    code_upper = Q * (1.0 + PPM / 1e6)
+    true_upper = Q / (1.0 - PPM / 1e6)
+    R = (code_upper + true_upper) / 2.0
+
+    refs = [make_mock_spectrum("r_gap", R)]
+    queries = [make_mock_spectrum("q_gap", Q)]
+
+    rows, cols = _ms1_prefilter(refs, queries, ms1_tolerance=0.0, resolution_ppm=PPM)
+    pairs = list(zip(rows.tolist(), cols.tolist()))
+    assert (0, 0) in pairs, "valid candidate falsely rejected by MS1 prefilter"

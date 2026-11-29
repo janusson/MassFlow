@@ -854,13 +854,39 @@ def _ms1_prefilter_pairs(
     for query_idx in np.flatnonzero(query_valid):
         query_mz = float(query_mzs[query_idx])
         if resolution_ppm is not None:
-            # Use the query m/z as the reference for the ppm -> Da conversion.
-            half_window = resolution_ppm * query_mz / 1e6
+            # Exact analytical bounds for |query - ref| / ref * 1e6 <= PPM.
+            # ref must lie in [query / (1 + PPM/1e6), query / (1 - PPM/1e6)].
+            lower_bound = query_mz / (1.0 + resolution_ppm / 1e6)
+
+            if resolution_ppm >= 1e6:
+                upper_bound = np.inf
+            else:
+                upper_bound = query_mz / (1.0 - resolution_ppm / 1e6)
+
+            # Outward floating-point rounding: guarantee a superset of the
+            # authoritative downstream predicate (calculate_mass_error_ppm).
+            while (
+                lower_bound > 0.0
+                and abs(query_mz - lower_bound) / lower_bound * 1e6 <= resolution_ppm
+            ):
+                lower_bound = float(np.nextafter(lower_bound, -np.inf))
+
+            while (
+                np.isfinite(upper_bound)
+                and abs(query_mz - upper_bound) / upper_bound * 1e6 <= resolution_ppm
+            ):
+                upper_bound = float(np.nextafter(upper_bound, np.inf))
+
+            start_idx = np.searchsorted(ref_sorted_mzs, lower_bound, side="left")
+            end_idx = np.searchsorted(ref_sorted_mzs, upper_bound, side="right")
         else:
             half_window = ms1_tolerance
-
-        start_idx = np.searchsorted(ref_sorted_mzs, query_mz - half_window, side="left")
-        end_idx = np.searchsorted(ref_sorted_mzs, query_mz + half_window, side="right")
+            start_idx = np.searchsorted(
+                ref_sorted_mzs, query_mz - half_window, side="left"
+            )
+            end_idx = np.searchsorted(
+                ref_sorted_mzs, query_mz + half_window, side="right"
+            )
         candidates = ref_sorted_indices[start_idx:end_idx]
         rows.extend(int(index) for index in candidates)
         cols.extend([int(query_idx)] * len(candidates))
@@ -890,10 +916,11 @@ def _ms1_prefilter(
 ) -> tuple[np.ndarray, ...]:
     """Perform MS1 precursor m/z pre-filtering using Da tolerance or optionally PPM resolution.
 
-    For PPM mode, the half-window is computed as ``resolution_ppm * query_mz / 1e6``
-    (i.e., using the query m/z as the denominator). This matches the pre-filter gate
-    documented by ``calculate_mass_error_ppm`` to within second-order error for
-    typical sub-100-ppm tolerances.
+    For PPM mode, the bounds are computed analytically as
+    ``query_mz / (1 +/- resolution_ppm/1e6)``. This exactly matches the precursor
+    gate defined by ``calculate_mass_error_ppm`` (which uses the reference m/z
+    as denominator), eliminating false-negative rejections caused by the former
+    symmetric approximation.
     """
     ref_mzs_raw: list[Optional[float]] = [s.get("precursor_mz") for s in all_references]  # type: ignore[assignment]
     query_mzs_raw: list[Optional[float]] = [
