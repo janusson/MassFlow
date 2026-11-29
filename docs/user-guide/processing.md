@@ -40,6 +40,14 @@ processing:
   mode: "positive"
 ```
 
+!!! warning "`mode` overrides declared polarity"
+    `mode` overwrites `ionmode` on **every** processed spectrum — query spectra and
+    reference-library spectra alike — and the polarity gate uses that value. Set it
+    only when every query and library spectrum truly shares that polarity. A
+    reference whose declared adduct contradicts the injected mode is excluded, and
+    library entries without an adduct take the injected polarity whatever they were
+    acquired in.
+
 ---
 
 ## Peak Processing
