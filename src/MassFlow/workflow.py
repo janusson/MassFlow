@@ -715,8 +715,8 @@ def _process_single_file(
         if empty_query_count:
             empty_warning = (
                 f"{empty_query_count} of {len(query_spectra)} query spectra have no "
-                "fragment peaks left after peak processing; they cannot produce "
-                "spectral evidence and are reported without candidates. Check "
+                "fragment peaks left after peak processing; no fragment can match, "
+                "so they carry no spectral evidence for any candidate. Check "
                 "noise_threshold/min_intensity against the file's intensity scale "
                 "and the configured m/z window."
             )
