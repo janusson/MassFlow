@@ -821,6 +821,33 @@ def _ms1_reference_missing_mask(ref_mzs: np.ndarray, missing: np.ndarray) -> np.
     return missing | (np.isfinite(ref_mzs) & (ref_mzs <= 0.0))
 
 
+def _ms1_ppm_bounds(
+    query_mzs: np.ndarray, resolution_ppm: float
+) -> tuple[np.ndarray, np.ndarray]:
+    """Enclose the float64 PPM predicate's accepted positive reference masses."""
+    if resolution_ppm == 0.0:
+        return query_mzs, query_mzs
+
+    # Under round-to-nearest, each of subtraction, division and multiplication
+    # can round down by at most unit roundoff (half of eps). Subnormal differences
+    # of two float64 masses are exact. For distinct positive float64 masses the
+    # relative difference is at least 2**-53, so division cannot underflow.
+    # A finite accepted result thus bounds the real relative error by
+    # (resolution_ppm / 1e6) / (1 - eps/2)**3. Inflate outward before solving.
+    roundoff_margin = 1.0 + 4.0 * np.finfo(np.float64).eps
+    with np.errstate(over="ignore", under="ignore"):
+        ratio = np.nextafter(resolution_ppm / 1e6, np.inf)
+        ratio = np.nextafter(ratio * roundoff_margin, np.inf)
+        lower_denominator = np.nextafter(1.0 + ratio, np.inf)
+        lower = np.nextafter(query_mzs / lower_denominator, -np.inf)
+        if ratio >= 1.0:
+            upper = np.full_like(query_mzs, np.inf)
+        else:
+            upper_denominator = np.nextafter(1.0 - ratio, -np.inf)
+            upper = np.nextafter(query_mzs / upper_denominator, np.inf)
+    return lower, upper
+
+
 def _ms1_prefilter_pairs(
     ref_mzs: np.ndarray,
     ref_missing: np.ndarray,
@@ -846,24 +873,40 @@ def _ms1_prefilter_pairs(
     ref_sorted_indices = ref_valid_indices[order]
     ref_sorted_mzs = ref_mzs[ref_sorted_indices]
 
-    # Use binary search for O(Q * log(R)) complexity, avoiding O(R * Q) dense
-    # arrays. Both Da and PPM paths share this logic, differing only in the
-    # half-window size computed per query.
+    valid_query_indices = np.flatnonzero(query_valid)
+    # A negative or NaN tolerance passes no known-mass pair under <=.
+    if resolution_ppm is not None and not resolution_ppm >= 0.0:
+        valid_query_indices = valid_query_indices[:0]
+    valid_query_mzs = query_mzs[valid_query_indices]
+
+    if resolution_ppm is None:
+        with np.errstate(over="ignore", invalid="ignore"):
+            lower = valid_query_mzs - ms1_tolerance
+            upper = valid_query_mzs + ms1_tolerance
+    elif valid_query_indices.size:
+        lower, upper = _ms1_ppm_bounds(valid_query_mzs, resolution_ppm)
+    else:
+        lower = upper = valid_query_mzs
+
+    starts = np.searchsorted(ref_sorted_mzs, lower, side="left")
+    ends = np.searchsorted(ref_sorted_mzs, upper, side="right")
     rows: List[int] = []
     cols: List[int] = []
-    for query_idx in np.flatnonzero(query_valid):
-        query_mz = float(query_mzs[query_idx])
-        if resolution_ppm is not None:
-            # Use the query m/z as the reference for the ppm -> Da conversion.
-            half_window = resolution_ppm * query_mz / 1e6
-        else:
-            half_window = ms1_tolerance
-
-        start_idx = np.searchsorted(ref_sorted_mzs, query_mz - half_window, side="left")
-        end_idx = np.searchsorted(ref_sorted_mzs, query_mz + half_window, side="right")
-        candidates = ref_sorted_indices[start_idx:end_idx]
-        rows.extend(int(index) for index in candidates)
-        cols.extend([int(query_idx)] * len(candidates))
+    with np.errstate(over="ignore", under="ignore"):
+        for query_idx, query_mz, start, end in zip(
+            valid_query_indices, valid_query_mzs, starts, ends
+        ):
+            if start >= end:
+                continue
+            candidates = ref_sorted_indices[start:end]
+            if resolution_ppm is not None and resolution_ppm > 0.0:
+                candidate_mzs = ref_sorted_mzs[start:end]
+                # Same operation order as calculate_mass_error_ppm. Overflow
+                # produces +inf, which fails any finite tolerance.
+                errors_ppm = np.abs(query_mz - candidate_mzs) / candidate_mzs * 1e6
+                candidates = candidates[errors_ppm <= resolution_ppm]
+            rows.extend(candidates.tolist())
+            cols.extend([int(query_idx)] * len(candidates))
 
     n_queries = int(query_mzs.size)
     n_references = int(ref_mzs.size)
@@ -890,10 +933,8 @@ def _ms1_prefilter(
 ) -> tuple[np.ndarray, ...]:
     """Perform MS1 precursor m/z pre-filtering using Da tolerance or optionally PPM resolution.
 
-    For PPM mode, the half-window is computed as ``resolution_ppm * query_mz / 1e6``
-    (i.e., using the query m/z as the denominator). This matches the pre-filter gate
-    documented by ``calculate_mass_error_ppm`` to within second-order error for
-    typical sub-100-ppm tolerances.
+    PPM mode retrieves a conservative interval and applies the reference-relative
+    float64 mass error predicate before fragment scoring.
     """
     ref_mzs_raw: list[Optional[float]] = [s.get("precursor_mz") for s in all_references]  # type: ignore[assignment]
     query_mzs_raw: list[Optional[float]] = [
@@ -1764,6 +1805,7 @@ class SimilarityEngine:
         prefilter_pair_rows: np.ndarray | None = None
         prefilter_pair_cols: np.ndarray | None = None
         candidate_generation = "full_scoring"
+        ppm_eligible: np.ndarray | None = None
 
         # ------------------------------------------------------------------
         # Candidate generation & scoring
@@ -1852,6 +1894,15 @@ class SimilarityEngine:
             prefilter_pair_rows = np.asarray(idx_row, dtype=np.intp)
             prefilter_pair_cols = np.asarray(idx_col, dtype=np.intp)
             candidate_generation = "ms1_precursor_window"
+
+            if (
+                res_ppm is not None
+                and cutoff <= 0.0
+                and self.config.min_matched_peaks <= 0
+            ):
+                # Zero-filled, unscored cells would pass both disabled gates.
+                ppm_eligible = np.zeros((len(all_references), n_queries), dtype=bool)
+                ppm_eligible[idx_row, idx_col] = True
 
             if len(idx_row) > 0:
                 sparse_results = self.similarity_function.sparse_array(
@@ -2067,6 +2118,8 @@ class SimilarityEngine:
 
             # 1. Score threshold mask
             mask = query_scores >= cutoff
+            if ppm_eligible is not None:
+                mask &= ppm_eligible[:, i]
 
             # 2. Match count threshold mask (if applicable)
             if self.config.min_matched_peaks > 0:
