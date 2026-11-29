@@ -42,3 +42,27 @@ def test_github_release_prerelease_flag(
         capture_output=True,
     )
     assert ("--prerelease" in result.stdout.splitlines()) is expected_prerelease
+
+
+def test_core_matchms_requirement_excludes_untested_major() -> None:
+    """An unpinned install must not resolve matchms 1.x.
+
+    Release verification of 0.1.0a1 found that a plain ``pip install`` of the
+    wheel resolved matchms 1.0.0, whose ``calculate_scores`` no longer accepts
+    ``references=``; every ``massflow annotate`` run then failed. The lock pins
+    0.33.x, so only an unpinned (PyPI-style) install exposed it.
+    """
+    import tomllib
+
+    from packaging.requirements import Requirement
+
+    pyproject = tomllib.loads(
+        (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text()
+    )
+    matchms = next(
+        Requirement(text)
+        for text in pyproject["project"]["dependencies"]
+        if Requirement(text).name == "matchms"
+    )
+    assert "0.33.1" in matchms.specifier
+    assert "1.0.0" not in matchms.specifier

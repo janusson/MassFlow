@@ -41,6 +41,11 @@ Unreleased section and current documentation take precedence.
   `empty_query_spectra_after_processing` degraded flag, and `annotate`/`db build`
   warn about zero-peak references and record `empty_references_after_processing`
   in the library-build provenance.
+- **Unpinned installs resolved an incompatible matchms:** `pip install` of the wheel
+  without the lockfile resolved matchms 1.0.0, whose `calculate_scores` rejects the
+  `references=` keyword, so every `massflow annotate` run failed. The core
+  requirement is now `matchms>=0.27.0,<1.0` (locked 0.33.1; 0.34.0 also verified
+  end to end in a fresh unpinned environment).
 - Processing-semantics revision 7: managed caches prepared from mzML under the old
   reader rebuild once. Explicit persistent stores built from mzML are not rewritten;
   rebuild them from the raw source into a new destination.
