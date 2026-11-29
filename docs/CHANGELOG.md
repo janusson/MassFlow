@@ -33,6 +33,14 @@ Unreleased section and current documentation take precedence.
   numbered after quarantine, so one rejected spectrum gave every later query the
   ordinal of a different source record. `<stem>_query_<n>` now uses the source
   ordinal recorded before validation.
+- **Spectra emptied by peak processing were silent:** with the `massflow init`
+  template (`filter_by_intensity: true`, absolute `noise_threshold: 1000`) and data
+  scaled to a maximum intensity of 999, every fragment peak was removed and every
+  query was reported `Unknown` with no warning. The empty-spectrum policy is
+  unchanged, but zero-peak queries now add a warning and the
+  `empty_query_spectra_after_processing` degraded flag, and `annotate`/`db build`
+  warn about zero-peak references and record `empty_references_after_processing`
+  in the library-build provenance.
 - Processing-semantics revision 7: managed caches prepared from mzML under the old
   reader rebuild once. Explicit persistent stores built from mzML are not rewritten;
   rebuild them from the raw source into a new destination.

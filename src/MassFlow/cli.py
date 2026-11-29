@@ -441,7 +441,13 @@ def run_db_build(
         )
         cleaned_spectra = processing.process_spectra(raw_spectra, cfg.processing)
 
-        added = store.add_spectra(cleaned_spectra, category=category)
+        from MassFlow.library import EmptyPeakCounter, log_empty_reference_spectra
+
+        empty_counter = EmptyPeakCounter()
+        added = store.add_spectra(
+            empty_counter.wrap(cleaned_spectra), category=category
+        )
+        log_empty_reference_spectra(empty_counter.count, added, Path(input))
         if ingestion_rejections:
             from MassFlow.library import summarize_rejection_reasons
 
@@ -474,9 +480,19 @@ def run_db_build(
             processing_fingerprint=processing_fingerprint(cfg.processing),
             config_digest_sha256=normalized["config_digest_sha256"],
             details=(
-                {"raw_ingestion_rejections": dict(ingestion_rejections)}
-                if ingestion_rejections
-                else None
+                {
+                    **(
+                        {"raw_ingestion_rejections": dict(ingestion_rejections)}
+                        if ingestion_rejections
+                        else {}
+                    ),
+                    **(
+                        {"empty_references_after_processing": empty_counter.count}
+                        if empty_counter.count
+                        else {}
+                    ),
+                }
+                or None
             ),
         )
         store.close()

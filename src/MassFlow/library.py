@@ -42,7 +42,7 @@ import logging
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterator, Literal, Optional
+from typing import Any, Iterable, Iterator, Literal, Optional
 
 import numpy as np
 from matchms import Spectrum
@@ -359,6 +359,65 @@ def summarize_rejection_reasons(rejections: dict[str, int], limit: int = 3) -> s
     return rendered
 
 
+class EmptyPeakCounter:
+    """Count spectra that reach storage with no fragment peaks.
+
+    Empty spectra survive processing by documented policy (see the processing
+    guide); this observer only makes the loss of spectral evidence visible.
+
+    Examples
+    --------
+    >>> counter = EmptyPeakCounter()
+    >>> stored = list(counter.wrap(iter([])))
+    >>> counter.count
+    0
+    """
+
+    def __init__(self) -> None:
+        self.count = 0
+
+    def wrap(self, spectra: Iterable[Optional[Spectrum]]) -> Iterator[Spectrum]:
+        """Yield spectra unchanged, counting those whose peak list is empty."""
+        # One check per spectrum record, not a loop over peak arrays.
+        for spectrum in spectra:
+            if spectrum is None:
+                continue
+            if spectrum.peaks.mz.size == 0:
+                self.count += 1
+            yield spectrum
+
+
+def log_empty_reference_spectra(
+    empty_count: int, total_count: int, source: Path
+) -> None:
+    """Warn when stored reference spectra have no fragment peaks left.
+
+    Parameters
+    ----------
+    empty_count : int
+        Number of stored reference spectra with an empty peak list.
+    total_count : int
+        Number of reference spectra stored.
+    source : Path
+        Raw library file the spectra were processed from.
+
+    Examples
+    --------
+    >>> log_empty_reference_spectra(0, 10, Path("library.msp"))  # no warning
+    """
+    if not empty_count:
+        return
+    logger.warning(
+        "%d of %d reference spectra have no fragment peaks left after peak "
+        "processing of %s; they cannot match any query. Check "
+        "noise_threshold/min_intensity against the library's intensity scale "
+        "and the configured m/z window.",
+        empty_count,
+        total_count,
+        source,
+    )
+
+
 def _store_is_fresh(
     store_path: Path,
     source_path: Path,
@@ -448,10 +507,13 @@ def _build_prepared_library_store(
             processed = processing.process_spectra(
                 raw, config.processing, rejection_reporter=_collect_physics_rejection
             )
-            count = store.add_spectra(processed, category="library")
+            empty_counter = EmptyPeakCounter()
+            count = store.add_spectra(empty_counter.wrap(processed), category="library")
         except Exception:
             store.close()
             raise
+        empty_reference_count = empty_counter.count
+        log_empty_reference_spectra(empty_reference_count, count, library_path)
         if ingestion_rejections:
             logger.warning(
                 "Quarantined %d reference spectra during raw ingestion of %s: %s",
@@ -484,6 +546,8 @@ def _build_prepared_library_store(
         build_details: dict[str, Any] = {"annotate_prepared_store": True}
         if ingestion_rejections:
             build_details["raw_ingestion_rejections"] = dict(ingestion_rejections)
+        if empty_reference_count:
+            build_details["empty_references_after_processing"] = empty_reference_count
         build_id = record_library_build_provenance(
             store,
             logger_tag=f"annotate library store {store_path}",

@@ -708,6 +708,22 @@ def _process_single_file(
             logger.error("Failed to process %s: %s", query_file, result.fatal_errors[0])
             return result
 
+        # Empty spectra survive processing by documented policy, but a query
+        # with no fragment peaks cannot produce spectral evidence. Make the
+        # loss explicit so an all-"Unknown" file is not read as "no match".
+        empty_query_count = sum(1 for q in query_spectra if q.peaks.mz.size == 0)
+        if empty_query_count:
+            empty_warning = (
+                f"{empty_query_count} of {len(query_spectra)} query spectra have no "
+                "fragment peaks left after peak processing; they cannot produce "
+                "spectral evidence and are reported without candidates. Check "
+                "noise_threshold/min_intensity against the file's intensity scale "
+                "and the configured m/z window."
+            )
+            logger.warning(empty_warning)
+            result.warnings.append(empty_warning)
+            result.degraded_mode_flags.append("empty_query_spectra_after_processing")
+
         # Ensure unique IDs for nodes. An unlabelled query is named by its
         # loader ordinal (recorded before validation), so quarantined records
         # cannot shift later labels onto a different source spectrum.
