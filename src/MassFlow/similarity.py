@@ -1628,6 +1628,10 @@ class SimilarityEngine:
             If the configured algorithm is not supported.
         """
         self.config = config
+        # Meta-engines (consensus, cascade) consume a 0.0 row for a cosine pair
+        # outside a Da MS1 window as a pinned "MS1-gated" sentinel. Only they
+        # set this; user-facing searches never return unscored rows.
+        self.emit_da_ms1_gate_sentinels: bool = False
 
         self.similarity_function: Any
         if self.config.algorithm == "cosine":
@@ -1895,10 +1899,15 @@ class SimilarityEngine:
             prefilter_pair_cols = np.asarray(idx_col, dtype=np.intp)
             candidate_generation = "ms1_precursor_window"
 
-            if cutoff <= 0.0 and self.config.min_matched_peaks <= 0:
+            if (
+                cutoff <= 0.0
+                and self.config.min_matched_peaks <= 0
+                and (res_ppm is not None or not self.emit_da_ms1_gate_sentinels)
+            ):
                 # Zero-filled, unscored cells would pass both disabled gates.
-                # This applies to the Da window (ms1_tolerance) exactly as to
-                # resolution_ppm: only MS1-eligible pairs may become results.
+                # resolution_ppm always masks (PR #152). The Da window
+                # (ms1_tolerance) masks too, except for meta-engine sub-engines
+                # that opt in to the documented MS1-gate sentinel row.
                 prefilter_eligible = np.zeros(
                     (len(all_references), n_queries), dtype=bool
                 )
@@ -2676,6 +2685,10 @@ class ConsensusEngine(_MLEngineBase):
 
             try:
                 engine = get_similarity_engine(sub_cfg)
+                if isinstance(engine, SimilarityEngine):
+                    # Consensus scores an MS1-gated cosine pair as 0.0
+                    # (tests/test_scientific_validation.py pins this contract).
+                    engine.emit_da_ms1_gate_sentinels = True
                 self._sub_engines[algo] = engine
                 self._sub_weights[algo] = weight
             except Exception:
@@ -3025,6 +3038,10 @@ class CascadeEngine(_MLEngineBase):
 
             try:
                 engine = get_similarity_engine(sub_cfg)
+                if isinstance(engine, SimilarityEngine):
+                    # Cascade stage 1 passes MS1-gated pairs as 0.0 sentinels
+                    # (tests/test_scientific_validation.py pins this contract).
+                    engine.emit_da_ms1_gate_sentinels = True
                 self._stages.append((algo, engine))
             except Exception:
                 logger.warning(

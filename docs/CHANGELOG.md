@@ -59,7 +59,10 @@ Unreleased section and current documentation take precedence.
   (`ms1_tolerance`) as score-0 candidates. The #152 eligibility mask now applies to
   the Da window too. The inclusive `query_mz +/- ms1_tolerance` policy is unchanged.
   This reverses the previously documented "preserved for compatibility"
-  unattributable-row behaviour.
+  unattributable-row behaviour for user-facing searches. Four known-answer tests
+  that read the unscored 0.0 cell as a cosine score were updated. The experimental
+  `consensus`/`cascade` engines keep their pinned Da-mode MS1-gate sentinel through
+  an internal sub-engine opt-in; their golden outputs are unchanged.
 - Processing-semantics revision 7: managed caches prepared from mzML under the old
   reader rebuild once. Explicit persistent stores built from mzML are not rewritten;
   rebuild them from the raw source into a new destination.

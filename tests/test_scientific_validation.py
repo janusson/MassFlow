@@ -356,15 +356,17 @@ class TestKnownAnswerScores:
         self, spectra, q_perfect
     ) -> None:
         """Identical fragments 10 Da outside the MS1 window: cosine gates the
-        pair (0.0), modified cosine still matches in the exact frame."""
+        pair (no row, even at zero gates), modified cosine still matches in the
+        exact frame. The user-facing 0.0 sentinel row was removed in the 0.1.0a1
+        integration; consensus/cascade sub-engines keep it (see
+        TestEngineContrasts)."""
         ref = next(
             s
             for s in spectra["references"]
             if s.get("id") == "REF_CAFFEINE_PRECURSOR_VIOLATION"
         )
         cosine = self._search("cosine", q_perfect, ref)
-        assert cosine[0]["score"] == pytest.approx(0.0, abs=1e-12)
-        assert cosine[0]["matched_peaks"] == 0
+        assert cosine == []
         modified = self._search("modified_cosine", q_perfect, ref)
         assert modified[0]["score"] == pytest.approx(1.0, abs=1e-12)
         assert modified[0]["matched_peaks"] == 4
@@ -404,7 +406,7 @@ class TestKnownAnswerScores:
             s for s in spectra["queries"] if s.get("id") == "Q_CAFFEINE_SHIFTED"
         )
         cosine = self._search("cosine", query, ref_caffeine)
-        assert cosine[0]["score"] == pytest.approx(0.0, abs=1e-12)
+        assert cosine == []
         modified = self._search("modified_cosine", query, ref_caffeine)
         assert len(modified) == 1
         assert modified[0]["score"] == pytest.approx(1.0, abs=1e-12)

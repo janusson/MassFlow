@@ -90,7 +90,13 @@ def test_perfect_match() -> None:
 # Test 2: Disjoint peak sets → cosine score must be exactly 0.0
 # ---------------------------------------------------------------------------
 def test_orthogonal_miss() -> None:
-    """Reference [100,200] vs Query [300,400] → cosine=0.0000."""
+    """Reference [100,200] vs Query [300,400] → cosine=0.0000.
+
+    Both precursors sit at 250.0 so the pair is inside the MS1 window and the
+    cosine is actually computed (0 matched peaks). Before the 0.1.0a1
+    integration this test used a 350.0 query precursor and read the
+    zero-filled, *unscored* cell of a prefilter-rejected pair as the score.
+    """
     ref = _make_spectrum(
         precursor_mz=250.0,
         mz=[100.0, 200.0],
@@ -98,7 +104,7 @@ def test_orthogonal_miss() -> None:
         spec_id="ref_ortho",
     )
     query = _make_spectrum(
-        precursor_mz=350.0,
+        precursor_mz=250.0,
         mz=[300.0, 400.0],
         intensities=[1.0, 1.0],
         spec_id="query_ortho",
@@ -175,8 +181,8 @@ def test_exact_shift() -> None:
 
     # --- Standard cosine ---
     # Precursors differ by 16 Da (≫ 0.02 tolerance), so the MS1 pre-filter
-    # produces zero (row, col) pairs. The entire scores array remains zero →
-    # cosine score is 0.0.
+    # produces zero (row, col) pairs and cosine never scores the pair. Even
+    # with both gates at zero, no unscored row may be returned.
     cosine_config = SimilarityConfig(
         algorithm="cosine",
         ms2_tolerance=0.02,
@@ -184,8 +190,26 @@ def test_exact_shift() -> None:
         min_matched_peaks=0,
     )
     cosine_engine = SimilarityEngine(cosine_config)
+    cosine_results = cosine_engine.search(
+        query_spectra=[query],
+        reference_spectra=[ref],
+        min_score=0.0,
+        include_decoys=False,
+    )
+    assert cosine_results == [], "MS1-gated pair must not appear as a cosine hit"
 
-    cosine_score = _single_hit_score(cosine_engine, query, ref)
+    # With a window wide enough to admit the pair, the computed cosine is 0.0:
+    # the fragments 100 and 116 do not overlap within 0.02 Da.
+    wide_cosine_engine = SimilarityEngine(
+        SimilarityConfig(
+            algorithm="cosine",
+            ms1_tolerance=20.0,
+            ms2_tolerance=0.02,
+            min_score=0.0,
+            min_matched_peaks=0,
+        )
+    )
+    cosine_score = _single_hit_score(wide_cosine_engine, query, ref)
     assert math.isclose(cosine_score, 0.0, abs_tol=1e-9), (
         f"Exact-shift cosine expected 0.0000, got {cosine_score}"
     )
