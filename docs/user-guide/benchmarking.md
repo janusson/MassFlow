@@ -183,13 +183,15 @@ quarantines them, while `source_metadata_audit.source_ion_conflict_audit`
 records every flagged discrepancy. In `exclude` mode, conflicting raw records
 are filtered out before corpus sampling.
 
-When a search configuration allows zero-score/zero-match rows (`min_score <= 0`
-and `min_matched_peaks == 0`), the legacy sparse-cosine output can contain a
-zero-valued row for a pair that was not submitted to scoring. The diagnostic
-marks such stage arithmetic with `stage_accounting_consistent: false` and
-`unattributable_pairs`; it does not invent a score- or prefilter-rejection
-cause. This edge behavior is preserved for compatibility, and is not exercised
-by the cross-instrument benchmark's `0.4` score / 3 matched-peak gates.
+When a search configuration disables both gates (`min_score <= 0` and
+`min_matched_peaks == 0`), sparse-cosine results are restricted to the pairs the
+MS1 precursor window (Da `ms1_tolerance` or `resolution_ppm`) submitted to
+scoring. A prefilter-rejected pair is counted under `prefilter_rejected` and
+never returned. Before the 0.1.0a1 integration, such a pair could appear as a
+zero-valued row and was reported as `unattributable_pairs` with
+`stage_accounting_consistent: false`. Those diagnostics remain the guard for any
+future unscored row. The cross-instrument benchmark's `0.4` score / 3
+matched-peak gates never exercised this case.
 
 Each pair-stage class also includes `score_distribution`, a fixed 0.1-wide
 histogram of finite scores submitted to scoring and before the configured score

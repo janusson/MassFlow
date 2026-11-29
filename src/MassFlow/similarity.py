@@ -1805,7 +1805,7 @@ class SimilarityEngine:
         prefilter_pair_rows: np.ndarray | None = None
         prefilter_pair_cols: np.ndarray | None = None
         candidate_generation = "full_scoring"
-        ppm_eligible: np.ndarray | None = None
+        prefilter_eligible: np.ndarray | None = None
 
         # ------------------------------------------------------------------
         # Candidate generation & scoring
@@ -1895,14 +1895,14 @@ class SimilarityEngine:
             prefilter_pair_cols = np.asarray(idx_col, dtype=np.intp)
             candidate_generation = "ms1_precursor_window"
 
-            if (
-                res_ppm is not None
-                and cutoff <= 0.0
-                and self.config.min_matched_peaks <= 0
-            ):
+            if cutoff <= 0.0 and self.config.min_matched_peaks <= 0:
                 # Zero-filled, unscored cells would pass both disabled gates.
-                ppm_eligible = np.zeros((len(all_references), n_queries), dtype=bool)
-                ppm_eligible[idx_row, idx_col] = True
+                # This applies to the Da window (ms1_tolerance) exactly as to
+                # resolution_ppm: only MS1-eligible pairs may become results.
+                prefilter_eligible = np.zeros(
+                    (len(all_references), n_queries), dtype=bool
+                )
+                prefilter_eligible[idx_row, idx_col] = True
 
             if len(idx_row) > 0:
                 sparse_results = self.similarity_function.sparse_array(
@@ -2118,8 +2118,8 @@ class SimilarityEngine:
 
             # 1. Score threshold mask
             mask = query_scores >= cutoff
-            if ppm_eligible is not None:
-                mask &= ppm_eligible[:, i]
+            if prefilter_eligible is not None:
+                mask &= prefilter_eligible[:, i]
 
             # 2. Match count threshold mask (if applicable)
             if self.config.min_matched_peaks > 0:

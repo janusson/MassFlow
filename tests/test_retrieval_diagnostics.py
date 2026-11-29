@@ -414,6 +414,12 @@ def test_json_diagnostic_sidecar_rejects_nonfinite_values(tmp_path: Path) -> Non
 
 
 def test_zero_score_and_zero_match_threshold_still_respects_ms1_prefilter() -> None:
+    """A prefilter-rejected pair is never returned, even with both gates at zero.
+
+    Until the 0.1.0a1 integration this test pinned the legacy behaviour (the
+    zero-filled, unscored cell was returned and flagged ``unattributable``).
+    The out-of-window reference is now excluded and attributed to the prefilter.
+    """
     engine = SimilarityEngine(
         _cosine_config(
             min_score=0.0,
@@ -427,15 +433,17 @@ def test_zero_score_and_zero_match_threshold_still_respects_ms1_prefilter() -> N
         include_decoys=False,
     )
 
-    assert len(results) == 1
-    assert results[0]["score"] == 0.0
+    assert results == []
     query_funnel = engine.retrieval_diagnostics["queries"]["query"]
     assert query_funnel["target"]["prefilter_pairs"] == 0
-    assert query_funnel["target"]["eligible_before_top_n"] == 1
-    assert query_funnel["target"]["unattributable_pairs"] == 1
-    assert query_funnel["target"]["stage_accounting_consistent"] is False
-    assert query_funnel["target"]["rejection_counts"] == {}
-    assert query_funnel["terminal_outcome"] == DiagnosticReason.CANDIDATE_RETURNED.value
+    assert query_funnel["target"]["eligible_before_top_n"] == 0
+    assert query_funnel["target"]["unattributable_pairs"] == 0
+    assert query_funnel["target"]["stage_accounting_consistent"] is True
+    assert query_funnel["target"]["rejection_counts"] == {"prefilter_rejected": 1}
+    assert (
+        query_funnel["terminal_outcome"]
+        == DiagnosticReason.NO_PRECURSOR_CANDIDATES.value
+    )
 
 
 def test_annotation_pipeline_exports_query_funnel_and_confidence_state(
