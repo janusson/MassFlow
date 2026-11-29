@@ -229,9 +229,16 @@ MassBank benchmark; no publish, tag or merge yet.
   The requirement is now `matchms>=0.27.0,<1.0`; no locked version changed.
 - Da-window zero-gate leak: with `min_score=0` and `min_matched_peaks=0`, cosine
   returned references outside `ms1_tolerance` as score-0 rows. #152's mask now also
-  covers the Da window. This reverses the previously documented "preserved for
-  compatibility" behaviour. Tests: `tests/test_da_window_zero_gate_eligibility.py`
-  and the updated `tests/test_retrieval_diagnostics.py`.
+  covers the Da window for user-facing searches. This reverses the previously
+  documented "preserved for compatibility" behaviour. Four known-answer tests
+  (`test_mathematical_proof.py` ×2, `test_scientific_validation.py` ×2) that read
+  the unscored 0.0 cell as a cosine score were updated. The experimental
+  consensus/cascade engines keep their pinned Da-mode MS1-gate sentinel through an
+  internal sub-engine opt-in (`emit_da_ms1_gate_sentinels`); their golden outputs
+  are unchanged. In ppm mode, #152 already removed the sentinel for them.
+  **Flagged for independent review** as a stable-contract change.
+  Tests: `tests/test_da_window_zero_gate_eligibility.py`, the updated
+  `tests/test_retrieval_diagnostics.py`.
 
 **Independent review requested for the mzML reader replacement**
 (`io._mzml_spectra_with_native_identity`). Areas:
