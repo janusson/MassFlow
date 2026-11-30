@@ -76,6 +76,27 @@ python3.13 -m venv /tmp/mf-unpinned && /tmp/mf-unpinned/bin/pip install dist/mas
   excerpts in `logs/evidence-summary.txt` are kept. Rerun the gates to regenerate.
 - **Unpinned-resolution state.** The matchms 1.0.0 resolution depends on the
   PyPI index at that time (2026-11-29). The versions observed are recorded above.
-- **Frozen MassBank diagnostic.** It was **not run**: the source archive could
-  not be fetched from the verification environment. There is no
-  candidate-specific benchmark evidence to recover.
+- **Frozen MassBank diagnostic.** It could not be run on 2026-11-29. On
+  2026-11-30 the pinned archive was reproduced byte-identically from git (see
+  `RELEASE_READINESS.md` §9), and the benchmark was run on `6b59fab`, `100516e`
+  and the final `c32a4fe`. The full run directories (about 145 MB each) stay
+  outside Git under `$HOME/.cache/massflow-validation/runs/`. Only per-arm
+  outcomes, metrics and an artifact hash index for `c32a4fe` are committed, in
+  `benchmark/run-c32a4fe/`.
+
+## Final-candidate evidence (c32a4fe, 2026-11-30)
+
+| Path | What it is |
+| --- | --- |
+| `benchmark/compare_frozen.py` | Per-query comparator: run directory vs `benchmarks/massbank-v1/measured-2026-10-22`. |
+| `benchmark/comparison-c32a4fe.json` | Its output: zero per-query differences on all four arms. |
+| `benchmark/run-c32a4fe/` | Per-arm outcomes and metrics, `leakage.json`, and the SHA-256 index of every non-native run artifact. |
+| `benchmark/eligibility_overhead.py` and `eligibility-overhead-results.txt` | Zero-gate mask runtime and memory, candidate vs `main`. |
+| `logs/c32a4fe/gates.txt` | Static, full, core, scientific, unpinned installed-package, and installed-wheel workflow results. |
+| `logs/c32a4fe/*-freeze.txt`, `SHA256SUMS` | Resolved dependency versions (lock-pinned and unpinned) and the wheel/sdist checksums. |
+
+Re-run the comparison:
+
+```bash
+python3 -I docs/validation/release-0.1.0a1/benchmark/compare_frozen.py "$HOME/.cache/massflow-validation/runs/<run>" benchmarks/massbank-v1/measured-2026-10-22 /tmp/comparison.json
+```

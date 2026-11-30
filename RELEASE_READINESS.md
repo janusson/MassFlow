@@ -323,7 +323,41 @@ The runner re-verifies the SHA-256 before parsing. The run uses the unchanged
 manifest and parameter pins (see the command in `benchmarks/massbank-v1/README.md`).
 Per-query comparison: `docs/validation/release-0.1.0a1/benchmark/compare_frozen.py`.
 
-**Result on the final candidate:** pending at this commit; recorded in the follow-up evidence commit.
+**Result on the final candidate `c32a4fe` (clean tree; matchms 0.33.1, numpy
+2.2.6, pyteomics 4.7.5; 172 s):** it reproduces the frozen table exactly, with
+**zero per-query differences** in state, call, top-1 correctness, true-structure
+rank, top structure, distinct structures and best score (|Δ| ≤ 2.2e-16) on all
+four arms. The same zero-difference result was obtained on `6b59fab` and `100516e`.
+
+| Arm | Exact top-1 | Exact top-5 | Candidate calls | Absent-truth calls |
+| --- | --- | --- | --- | --- |
+| Present cosine | 52/99 | 53/99 | 55 | — |
+| Present modified cosine | 27/99 | 46/99 | 92 | — |
+| Mixed cosine | 26/49 | 27/49 | 29 | 2/50 |
+| Mixed modified cosine | 16/49 | 21/49 | 91 | 46/50 |
+
+Accounting is unchanged: 100 attempted, 8 minimum-peak drops, 1 prespecified
+leakage exclusion, 92 scored. Confidence remains uncalibrated: cosine
+`unavailable` (0 decoy competitions), modified cosine `estimated_uncalibrated`.
+This is descriptive cohort evidence with depositor labels, not identification
+validation. Evidence: `docs/validation/release-0.1.0a1/benchmark/run-c32a4fe/`
+(per-arm outcomes and metrics, an artifact SHA-256 index, `leakage.json`) and
+`comparison-c32a4fe.json`.
+
+**Final gates on `c32a4fe` (Linux x86_64, Python 3.13.18):**
+
+- Full suite: 1872 passed, 7 skipped (4 need ML extras; 3 need a minimal-DB
+  fixture that is never generated, also skipped in CI); 84.06 % coverage.
+- Core: 412 passed. Scientific: 484 passed.
+- ruff, format, mypy, `uv lock --check` and strict MkDocs are clean.
+- Wheel `8c2d7777…1614` and sdist `0dff67ed…ee13` built.
+- Installed outside the repository, lock-pinned and unpinned (matchms 0.34.0,
+  numpy 2.5.5, polars 2.2.0, pyteomics 5.0.2): `pip check` clean, and the evidence
+  workflows give identical outcomes in both. The unpinned installed package passes
+  741 core/scientific tests.
+- Hosted CI: see PR #153.
+
+Details: `docs/validation/release-0.1.0a1/logs/c32a4fe/`.
 
 **Remaining qualification gates:** hosted CI on the final head, a `release.yml`
 qualify run on the exact merged SHA, then the owner steps in §5 and §7 (PyPI
