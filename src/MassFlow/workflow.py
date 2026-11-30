@@ -708,6 +708,20 @@ def _process_single_file(
             logger.error("Failed to process %s: %s", query_file, result.fatal_errors[0])
             return result
 
+        # A partial processing drop must be as explicit as a total one: the
+        # report's spectra_rejected count alone does not say that configured
+        # filters, rather than input validation, removed searchable spectra.
+        if n_processing_drops:
+            processing_drop_warning = (
+                f"{n_processing_drops} of {n_validated} validated query spectra "
+                "were dropped by processing (configured peak filters, metadata "
+                "processing or the strict 5 ppm physical-integrity gate) and were "
+                "not searched; they are counted in spectra_rejected together with "
+                f"{rejection_collector.count} input-validation rejection(s)."
+            )
+            logger.warning(processing_drop_warning)
+            result.warnings.append(processing_drop_warning)
+
         # Empty spectra survive processing by documented policy, but a query
         # with no fragment peaks cannot produce spectral evidence. Make the
         # loss explicit so an all-"Unknown" file is not read as "no match".
