@@ -362,6 +362,56 @@ def build_processing_revision(build: dict[str, Any]) -> Optional[int]:
     return None
 
 
+def store_processing_revision(store_path: Path) -> Optional[int]:
+    """Return the oldest processing-semantics revision recorded for a store.
+
+    Every build row counts, so a new build appended to an old store does not
+    hide its older records. A ``db merge`` row contributes the revisions it
+    recorded for each input database.
+
+    Parameters
+    ----------
+    store_path : Path
+        Explicit SQLite store (``.db``/``.sqlite``).
+
+    Returns
+    -------
+    int or None
+        The oldest attributable revision, or None when the store has no build
+        provenance or any build (or merge input) cannot be attributed.
+
+    Examples
+    --------
+    >>> # store_processing_revision(Path("library.db"))
+    """
+    from MassFlow.database import SpectralDatabase
+
+    database = SpectralDatabase(store_path)
+    try:
+        builds = database.get_library_builds(limit=100_000)
+    finally:
+        database.close()
+    revisions: list[Optional[int]] = []
+    for build in builds:
+        details = build.get("details")
+        merged_sources = (
+            details.get("merged_sources") if isinstance(details, dict) else None
+        )
+        if isinstance(merged_sources, list):
+            for source in merged_sources:
+                value = (
+                    source.get("processing_semantics_revision")
+                    if isinstance(source, dict)
+                    else None
+                )
+                revisions.append(value if isinstance(value, int) else None)
+        else:
+            revisions.append(build_processing_revision(build))
+    if not revisions or any(revision is None for revision in revisions):
+        return None
+    return min(revision for revision in revisions if revision is not None)
+
+
 def _warn_if_store_predates_current_semantics(store_path: Path) -> None:
     """Log a warning when an explicit store was built under older semantics.
 
@@ -372,17 +422,10 @@ def _warn_if_store_predates_current_semantics(store_path: Path) -> None:
     if store_path.suffix.lower() not in {".db", ".sqlite"}:
         return
     try:
-        from MassFlow.database import SpectralDatabase
-
-        database = SpectralDatabase(store_path)
-        try:
-            builds = database.get_library_builds(limit=1)
-        finally:
-            database.close()
+        revision = store_processing_revision(store_path)
     except Exception:  # provenance is advisory; never block a run on it
         logger.debug("Could not read build provenance of %s", store_path, exc_info=True)
         return
-    revision = build_processing_revision(builds[0]) if builds else None
     if revision == PROCESSING_SEMANTICS_REVISION:
         return
     described = (
@@ -391,11 +434,12 @@ def _warn_if_store_predates_current_semantics(store_path: Path) -> None:
         else "an unrecorded or unknown processing-semantics revision"
     )
     logger.warning(
-        "Library store %s was built under %s (current revision %d) and is not "
-        "reprocessed. Rebuild it from its raw source into a new destination before "
-        "relying on polarity filtering or record provenance: before revision 7, "
-        "mzML-derived records lack scan polarity and native IDs, and an unsigned "
-        "charge state could label a negative-mode spectrum positive.",
+        "Library store %s contains records built under %s (current revision %d) "
+        "and is not reprocessed. Rebuild it from its raw source into a new "
+        "destination before relying on polarity filtering or record provenance: "
+        "before revision 7, mzML-derived records lack scan polarity and native "
+        "IDs, and an unsigned charge state could label a negative-mode spectrum "
+        "positive.",
         store_path,
         described,
         PROCESSING_SEMANTICS_REVISION,

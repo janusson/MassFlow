@@ -265,8 +265,10 @@ are distinct states.
   - Below 0.33.1, `sparse_array(progress_bar=...)` fails and psims (needed by
     pyteomics >= 5 for mzML) is absent.
   - No locked version changed.
-- **Explicit `.db`/`.sqlite` stores** built under an earlier processing-semantics
-  revision, or with no build provenance, now produce a warning naming the revision.
+- **Explicit `.db`/`.sqlite` stores** holding records built under an earlier
+  processing-semantics revision, or with no attributable build provenance, now
+  produce a warning naming the oldest revision. `db merge` records each input's
+  revision; re-review findings A and B were fixed with tests.
   Pre-revision-7 mzML stores may hold negative-mode records labelled positive and
   must be rebuilt.
 - **Decoy diagnostics** count only scored decoy pairs.

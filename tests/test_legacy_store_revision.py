@@ -110,3 +110,107 @@ def test_current_revision_store_is_silent(
     with caplog.at_level(logging.WARNING, logger="MassFlow.library"):
         _prepare(tmp_path, store)
     assert "processing-semantics revision" not in caplog.text
+
+
+def test_appended_current_build_does_not_hide_older_records(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """The oldest build row decides: appending a new build keeps the warning."""
+    store = tmp_path / "appended.db"
+    _store_with_build(store, revision=6)
+    database = SpectralDatabase(store)
+    try:
+        record_library_build_provenance(
+            database,
+            logger_tag="test",
+            spectrum_count=1,
+            category="library",
+            storage_backend="sqlite",
+            processing_config=ProcessingConfig().model_dump(mode="json"),
+            processing_fingerprint=library.processing_fingerprint(ProcessingConfig()),
+        )
+    finally:
+        database.close()
+    assert library.store_processing_revision(store) == 6
+    with caplog.at_level(logging.WARNING, logger="MassFlow.library"):
+        _prepare(tmp_path, store)
+    assert "processing-semantics revision 6" in caplog.text
+
+
+def test_merge_of_current_stores_is_attributed_and_silent(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """``db merge`` records input revisions, so a merged store is not 'unknown'."""
+    from typer.testing import CliRunner
+
+    from MassFlow import cli
+
+    inputs = []
+    for name in ("a", "b"):
+        path = tmp_path / f"{name}.db"
+        _store_with_build(path, revision=library.PROCESSING_SEMANTICS_REVISION)
+        inputs.append(path)
+    merged = tmp_path / "merged.db"
+    result = CliRunner().invoke(
+        cli.app,
+        [
+            "db",
+            "merge",
+            "--inputs",
+            str(inputs[0]),
+            "--inputs",
+            str(inputs[1]),
+            "--output",
+            str(merged),
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert library.store_processing_revision(merged) == (
+        library.PROCESSING_SEMANTICS_REVISION
+    )
+    # The CLI's logging setup clears root handlers; re-attach pytest's capture
+    # so the assertions below cannot pass vacuously.
+    logging.getLogger().addHandler(caplog.handler)
+    with caplog.at_level(logging.WARNING, logger="MassFlow.library"):
+        _prepare(tmp_path, merged)
+    assert "processing-semantics revision" not in caplog.text
+    # Positive control for the capture itself: the same check on a legacy store.
+    legacy = tmp_path / "legacy_control.db"
+    _store_with_build(legacy, revision=6)
+    with caplog.at_level(logging.WARNING, logger="MassFlow.library"):
+        _prepare(tmp_path, legacy)
+    assert "processing-semantics revision 6" in caplog.text
+
+
+def test_merge_with_a_legacy_input_warns(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    from typer.testing import CliRunner
+
+    from MassFlow import cli
+
+    current, legacy = tmp_path / "current.db", tmp_path / "legacy.db"
+    _store_with_build(current, revision=library.PROCESSING_SEMANTICS_REVISION)
+    _store_with_build(legacy, revision=6)
+    merged = tmp_path / "merged.db"
+    result = CliRunner().invoke(
+        cli.app,
+        [
+            "db",
+            "merge",
+            "--inputs",
+            str(current),
+            "--inputs",
+            str(legacy),
+            "--output",
+            str(merged),
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert library.store_processing_revision(merged) == 6
+    # The CLI's logging setup clears root handlers; re-attach pytest's capture
+    # so the assertions below cannot pass vacuously.
+    logging.getLogger().addHandler(caplog.handler)
+    with caplog.at_level(logging.WARNING, logger="MassFlow.library"):
+        _prepare(tmp_path, merged)
+    assert "processing-semantics revision 6" in caplog.text

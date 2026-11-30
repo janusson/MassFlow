@@ -731,6 +731,19 @@ def run_db_inspect(
         raise typer.Exit(1)
 
 
+def _input_revision(input_path: Path, backend: str) -> Optional[int]:
+    """Oldest processing-semantics revision of a merge input, or None if unknown."""
+    if backend != "sqlite":
+        return None
+    try:
+        from MassFlow.library import store_processing_revision
+
+        return store_processing_revision(input_path)
+    except Exception:  # provenance is advisory; an unreadable input stays unknown
+        logger.debug("Could not read build provenance of %s", input_path, exc_info=True)
+        return None
+
+
 @db_app.command("merge")
 def run_db_merge(
     inputs: List[str] = typer.Option(
@@ -800,6 +813,9 @@ def run_db_merge(
                             "path": str(in_path),
                             "backend": in_backend,
                             "spectra_added": added,
+                            "processing_semantics_revision": _input_revision(
+                                in_path, in_backend
+                            ),
                         }
                     )
                     if added == 0:
@@ -832,6 +848,9 @@ def run_db_merge(
                     "path": str(in_path),
                     "backend": in_backend,
                     "spectra_added": added,
+                    "processing_semantics_revision": _input_revision(
+                        in_path, in_backend
+                    ),
                 }
             )
 

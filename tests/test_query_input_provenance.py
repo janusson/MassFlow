@@ -371,3 +371,32 @@ def test_mzml_native_ids_do_not_collide_as_library_record_ids(tmp_path: Path) ->
     assert len(hits) == 1
     assert hits[0]["query_id"] == "scan=9"
     assert float(hits[0]["score"]) == pytest.approx(1.0, abs=1e-9)
+
+
+def test_fallback_label_colliding_with_a_real_id_is_deduplicated(
+    tmp_path: Path,
+) -> None:
+    """A real ID equal to a fallback label must not merge two queries' rows."""
+    query_path = tmp_path / "queries.mgf"
+    library_path = tmp_path / "library.msp"
+    output_dir = tmp_path / "results"
+    labelled = _caffeine_query("labelled", CAFFEINE_FRAGMENTS)
+    labelled.set("id", "queries_query_1")  # equals ordinal 1's fallback label
+    save_as_mgf(
+        [labelled, _caffeine_query("unlabelled", CAFFEINE_FRAGMENTS)], str(query_path)
+    )
+    save_as_msp([_positive_caffeine_reference()], str(library_path))
+    config = MassFlowConfig(
+        project=ProjectConfig(output_directory=output_dir),
+        input=InputConfig(
+            input_path=query_path, library_path=library_path, format="mgf"
+        ),
+        similarity=SimilarityConfig(
+            min_score=0.7, min_matched_peaks=3, fdr_threshold=1.0
+        ),
+        processing=ProcessingConfig(min_peaks=1, noise_threshold=0.0),
+    )
+    run_annotation_pipeline(config)
+    with open(output_dir / "queries_results.csv", newline="") as handle:
+        query_ids = sorted({row["query_id"] for row in csv.DictReader(handle)})
+    assert query_ids == ["queries_query_1", "queries_query_1_1"]

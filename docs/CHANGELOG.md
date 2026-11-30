@@ -35,9 +35,12 @@ Unreleased section and current documentation take precedence.
   acquisitions; it keeps the generated content/ordinal ID and stores the native ID
   as the original ID, so merged mzML libraries stay unique.
 - **Explicit stores built under older semantics are flagged:** `annotate` warns
-  when an explicit `.db`/`.sqlite` library was built under an earlier
-  processing-semantics revision, which is recovered from its recorded fingerprint,
-  or when the store has no build provenance. A store built from mzML before
+  when an explicit `.db`/`.sqlite` library contains records built under an earlier
+  processing-semantics revision, or when the store has no attributable build
+  provenance. The revision is recovered from each build's recorded fingerprint,
+  and the oldest build counts, so appending a new build does not hide older
+  records. `db merge` now records each input's revision, so merged stores are
+  attributed correctly. A store built from mzML before
   revision 7 may hold negative-mode records labelled positive; rebuild it from the
   raw source into a new destination.
 - **mzML native spectrum IDs were discarded:** query results now carry the mzML
