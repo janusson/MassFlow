@@ -72,6 +72,8 @@ def assert_csv_rows_equivalent(actual_path: Path, expected_path: Path) -> None:
         expected_rows = list(expected_reader)
 
     additive_columns = {
+        "query_source_id",
+        "query_source_index",
         "query_retention_time_seconds",
         "query_retention_time_unit",
         "query_retention_time_source",

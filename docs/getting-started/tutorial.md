@@ -32,28 +32,28 @@ MassFlow is controlled by a single, readable text file. This means you can share
 Let's generate your default settings:
 
 ```shell title="Terminal"
-uv run massflow init
+uv run massflow init --output my_config.yaml
 ```
 
 !!! success "Output"
-    `[INFO] Initialized new MassFlow configuration at: massflow_config.yaml`
+    `[INFO] Initialized new MassFlow configuration at: my_config.yaml`
 
 ---
 
 ## 3. Point MassFlow to Your Data
 
-Open that new `massflow_config.yaml` file in any simple text editor (like Notepad, TextEdit, or VS Code).
+Open that new `my_config.yaml` file in any simple text editor (like Notepad, TextEdit, or VS Code).
 
 Don't worry about all the advanced math settings at the bottom yet! For now, just look at the `input` section near the top. Change the paths so they point to where your actual files are saved on your computer:
 
-```yaml title="massflow_config.yaml"
+```yaml title="my_config.yaml"
 project:
   name: "My_First_Annotation"
   output_directory: "results"
 
 input:
   # Change these to match your actual files!
-  file_path: "path/to/your/experiment.mzML"
+  input_path: "path/to/your/experiment.mzML"
   library_path: "path/to/your/library.msp"
   format: "mzml"
 
@@ -69,7 +69,7 @@ Save the file and close your editor.
 Now, tell MassFlow to start the analysis using the settings you just saved:
 
 ```shell title="Terminal"
-uv run massflow annotate --config massflow_config.yaml
+uv run massflow annotate --config my_config.yaml
 ```
 
 **What is MassFlow doing right now?**
@@ -79,7 +79,7 @@ uv run massflow annotate --config massflow_config.yaml
 
 !!! success "Expected Terminal Output"
     ```text
-    [INFO] Loading configuration from massflow_config.yaml
+    [INFO] Loading configuration from my_config.yaml
     [INFO] Processing reference library: path/to/your/library.msp
     [INFO] Processing experimental file: path/to/your/experiment.mzML
     [INFO] Running Cosine similarity search...
