@@ -728,7 +728,7 @@ requires-dist = [
     { name = "grpcio", specifier = ">=1.60.0" },
     { name = "hnswlib", marker = "extra == 'hnsw'", specifier = ">=0.8.0" },
     { name = "lxml" },
-    { name = "matchms", specifier = ">=0.27.0,<1.0" },
+    { name = "matchms", specifier = ">=0.33.1,<1.0" },
     { name = "ms2deepscore", marker = "extra == 'ml'", specifier = ">=1.0.0" },
     { name = "numpy", specifier = ">=1.26.4" },
     { name = "packaging", specifier = ">=26.0" },

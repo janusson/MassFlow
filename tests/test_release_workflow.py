@@ -66,3 +66,7 @@ def test_core_matchms_requirement_excludes_untested_major() -> None:
     )
     assert "0.33.1" in matchms.specifier
     assert "1.0.0" not in matchms.specifier
+    # Below 0.33.1 the cosine path's sparse_array(progress_bar=...) call fails
+    # (0.30.0 observed in independent review) and psims is not pulled in.
+    assert "0.33.0" not in matchms.specifier
+    assert "0.30.0" not in matchms.specifier

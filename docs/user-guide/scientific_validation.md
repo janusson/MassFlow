@@ -14,7 +14,7 @@ The suite (`tests/test_scientific_validation.py`, fixtures in
 | --- | --- |
 | Perfect spectral match | cosine / modified-cosine score = 1.0, all peaks matched, `Matched` status |
 | Near match | hand-computed cosine (3 of 4 fragments), matched-peak count, ranking |
-| Precursor-mass violation | cosine MS1 gate (0.0 sentinel); modified cosine still matches in the exact frame |
+| Precursor-mass violation | cosine MS1 gate (pair never scored, no row); modified cosine still matches in the exact frame |
 | Adduct violation | `[M-H]-` vs `[M+H]+` rejected by both engines |
 | Missing precursor (query) | rejected by the I/O validation layer, counted in `spectra_rejected`, never silently analyzed |
 | Missing RT (query) | bypasses the RT filter when it is configured |

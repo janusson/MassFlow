@@ -173,7 +173,8 @@ def test_mzml_loader_preserves_native_id_and_scan_polarity(tmp_path: Path) -> No
         None,
         "positive",
     ]
-    # The declared charge state is retained exactly as written (not re-signed).
+    # The reader keeps the declared charge state exactly as written; metadata
+    # cleaning (matchms correct_charge) re-signs it later, during processing.
     assert [s.get("charge") for s in spectra] == [1, None, None, 1]
     for spectrum in spectra:
         assert spectrum.peaks.mz.dtype == np.float64
@@ -275,3 +276,98 @@ def test_rejected_query_does_not_relabel_later_queries(tmp_path: Path) -> None:
     assert len(hits) == 1
     assert hits[0]["query_id"] == "queries_query_1"
     assert hits[0]["reference_name"] == "caffeine"
+
+
+def test_mzml_native_ids_do_not_collide_as_library_record_ids(tmp_path: Path) -> None:
+    """Native IDs are unique only within one run; library records stay globally unique.
+
+    Two acquisitions both contain ``controllerType=0 controllerNumber=1 scan=1``.
+    Building each into a store and merging them must not create duplicate record
+    IDs (which made ``annotate`` fail). The native ID is kept as the record's
+    original ID for traceability.
+    """
+    from typer.testing import CliRunner
+
+    from MassFlow import cli
+    from MassFlow.database import SpectralDatabase
+
+    native_id = "controllerType=0 controllerNumber=1 scan=1"
+    other_peaks = [(55.0, 300.0), (77.0, 999.0), (91.0, 500.0), (105.0, 200.0)]
+    library_a, library_b = tmp_path / "libA.mzML", tmp_path / "libB.mzML"
+    _write_mzml(
+        library_a, [_mzml_spectrum(0, native_id, polarity="positive", charge=1)]
+    )
+    _write_mzml(
+        library_b,
+        [
+            _mzml_spectrum(
+                0, native_id, polarity="positive", charge=1, peaks=other_peaks
+            )
+        ],
+    )
+    query_path = tmp_path / "query.mzML"
+    _write_mzml(
+        query_path, [_mzml_spectrum(0, "scan=9", polarity="positive", charge=1)]
+    )
+    merged = tmp_path / "merged.db"
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(
+        "project:\n"
+        f"  output_directory: {tmp_path / 'results'}\n"
+        "input:\n"
+        f"  input_path: {query_path}\n"
+        f"  library_path: {merged}\n"
+        "  format: mzml\n"
+        "processing:\n  min_peaks: 1\n"
+        "similarity:\n  min_score: 0.5\n  min_matched_peaks: 2\n  fdr_threshold: 1.0\n"
+    )
+    runner = CliRunner()
+    for source in (library_a, library_b):
+        result = runner.invoke(
+            cli.app,
+            [
+                "db",
+                "build",
+                "--input",
+                str(source),
+                "--output",
+                str(source.with_suffix(".db")),
+                "--config",
+                str(config_path),
+                "--category",
+                "library",
+            ],
+        )
+        assert result.exit_code == 0, result.output
+    result = runner.invoke(
+        cli.app,
+        [
+            "db",
+            "merge",
+            "--inputs",
+            str(library_a.with_suffix(".db")),
+            "--inputs",
+            str(library_b.with_suffix(".db")),
+            "--output",
+            str(merged),
+        ],
+    )
+    assert result.exit_code == 0, result.output
+
+    database = SpectralDatabase(merged)
+    try:
+        records = list(database.get_spectra())
+    finally:
+        database.close()
+    record_ids = [str(record.get("id")) for record in records]
+    assert len(record_ids) == len(set(record_ids)) == 2
+    assert all(rid.startswith("massflow:sha256:") for rid in record_ids)
+    assert {record.get("massflow_original_id") for record in records} == {native_id}
+
+    run_annotation_pipeline(MassFlowConfig.from_yaml(config_path))
+    with open(tmp_path / "results" / "query_results.csv", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    hits = [row for row in rows if row.get("reference_name")]
+    assert len(hits) == 1
+    assert hits[0]["query_id"] == "scan=9"
+    assert float(hits[0]["score"]) == pytest.approx(1.0, abs=1e-9)

@@ -75,7 +75,7 @@
       },
       "warnings": [
         "Small reference library (7 spectra): target-decoy FDR calibration is unvalidated; inspect surviving decoy counts and confidence_state. Library size alone establishes no error bound.",
-        "No decoy hits survived scoring; q-values are uncalibrated (legacy 1/N rank diagnostic). FDR claims are not supported for this file. Decoys were generated and scored (42 decoy pairs); the best decoy score was 0.0000, below the configured gates \u2014 no decoy-based false-positive estimate is possible at this configuration."
+        "No decoy hits survived scoring; q-values are uncalibrated (legacy 1/N rank diagnostic). FDR claims are not supported for this file. Decoys were generated and scored (30 decoy pairs); the best decoy score was 0.0000, below the configured gates \u2014 no decoy-based false-positive estimate is possible at this configuration."
       ],
       "degraded_mode_flags": [
         "decoy_null_empty",
@@ -1264,7 +1264,7 @@
       },
       "warnings": [
         "Small reference library (7 spectra): target-decoy FDR calibration is unvalidated; inspect surviving decoy counts and confidence_state. Library size alone establishes no error bound.",
-        "No decoy hits survived scoring; q-values are uncalibrated (legacy 1/N rank diagnostic). FDR claims are not supported for this file. Decoys were generated and scored (42 decoy pairs); the best decoy score was 0.0000, below the configured gates \u2014 no decoy-based false-positive estimate is possible at this configuration."
+        "No decoy hits survived scoring; q-values are uncalibrated (legacy 1/N rank diagnostic). FDR claims are not supported for this file. Decoys were generated and scored (30 decoy pairs); the best decoy score was 0.0000, below the configured gates \u2014 no decoy-based false-positive estimate is possible at this configuration."
       ],
       "degraded_mode_flags": [
         "decoy_null_empty",

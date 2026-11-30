@@ -32,8 +32,11 @@ among the sub-engines, consensus therefore inherits cosine's precursor window:
 a precursor-shifted analogue is neither diluted by an invented 0.0 nor
 re-weighted to modified cosine's score alone. Analogue retrieval is the role
 of `modified_cosine` on its own. Da and ppm windows behave identically.
-Cascade survival is judged per (query, reference) pair, so a result never
-depends on which other queries share a batch.
+Cascade survival is judged per (query, reference) pair on the exact-scoring path,
+so a result does not depend on which other queries share a batch. Two experimental
+paths are not covered by that guarantee: optional HNSW candidate retrieval takes
+the union of candidates over a batch's queries, and the classical fallback after a
+stage failure scores the remaining references without per-pair survival.
 
 !!! note "Standalone `MassFlow.consensus` module removed"
 

@@ -329,6 +329,79 @@ def processing_fingerprint(processing_config: ProcessingConfig) -> str:
 _processing_fingerprint = processing_fingerprint
 
 
+def build_processing_revision(build: dict[str, Any]) -> Optional[int]:
+    """Recover the processing-semantics revision a recorded library build used.
+
+    The recorded ``processing_fingerprint`` hashes the revision together with
+    the build's own processing configuration, which is stored beside it.
+    Recomputing that digest for each known revision identifies the one used.
+
+    Parameters
+    ----------
+    build : dict
+        A ``library_builds`` row as returned by ``SpectralDatabase.get_library_builds``.
+
+    Returns
+    -------
+    int or None
+        The matching revision, or None when the row cannot be attributed.
+
+    Examples
+    --------
+    >>> build_processing_revision({"processing_config": None})
+    """
+    recorded = build.get("processing_fingerprint")
+    processing = build.get("processing_config")
+    if not isinstance(recorded, str) or not isinstance(processing, dict):
+        return None
+    for revision in range(PROCESSING_SEMANTICS_REVISION, 0, -1):
+        payload = {"processing_semantics_revision": revision, "processing": processing}
+        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+        if hashlib.sha256(canonical.encode("utf-8")).hexdigest() == recorded:
+            return revision
+    return None
+
+
+def _warn_if_store_predates_current_semantics(store_path: Path) -> None:
+    """Log a warning when an explicit store was built under older semantics.
+
+    Explicit stores are never reprocessed. Records built from mzML before
+    revision 7 lack scan polarity and native IDs, and an unsigned charge state
+    could have labelled a negative-mode spectrum positive.
+    """
+    if store_path.suffix.lower() not in {".db", ".sqlite"}:
+        return
+    try:
+        from MassFlow.database import SpectralDatabase
+
+        database = SpectralDatabase(store_path)
+        try:
+            builds = database.get_library_builds(limit=1)
+        finally:
+            database.close()
+    except Exception:  # provenance is advisory; never block a run on it
+        logger.debug("Could not read build provenance of %s", store_path, exc_info=True)
+        return
+    revision = build_processing_revision(builds[0]) if builds else None
+    if revision == PROCESSING_SEMANTICS_REVISION:
+        return
+    described = (
+        f"processing-semantics revision {revision}"
+        if revision is not None
+        else "an unrecorded or unknown processing-semantics revision"
+    )
+    logger.warning(
+        "Library store %s was built under %s (current revision %d) and is not "
+        "reprocessed. Rebuild it from its raw source into a new destination before "
+        "relying on polarity filtering or record provenance: before revision 7, "
+        "mzML-derived records lack scan polarity and native IDs, and an unsigned "
+        "charge state could label a negative-mode spectrum positive.",
+        store_path,
+        described,
+        PROCESSING_SEMANTICS_REVISION,
+    )
+
+
 def summarize_rejection_reasons(rejections: dict[str, int], limit: int = 3) -> str:
     """Render rejection counts for logs and build provenance.
 
@@ -652,6 +725,7 @@ def prepare_library(
 
     extension = library_path.suffix.lower()
     if extension in _STORE_EXTENSIONS:
+        _warn_if_store_predates_current_semantics(library_path)
         spec = LibrarySpec(
             path=library_path,
             kind="store",

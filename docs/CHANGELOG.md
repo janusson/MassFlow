@@ -22,11 +22,24 @@ Unreleased section and current documentation take precedence.
 ### Fixed — query input fidelity (release verification)
 
 - **mzML scan polarity was discarded:** the matchms mzML importer ignores the
-  `positive scan`/`negative scan` terms, so a negative-mode MS2 spectrum without a
-  signed `charge state` reached the polarity gate as polarity-unknown and could be
-  paired with positive-mode `[M+H]+` references (reproduced as a cosine 1.0
-  cross-polarity candidate). MassFlow now records the scan term as `ionmode`, which
-  takes precedence over an unsigned charge state; the declared charge is unchanged.
+  `positive scan`/`negative scan` terms. A negative-mode MS2 spectrum *without* a
+  `charge state` reached the polarity gate as polarity-unknown. One *with* the
+  unsigned `charge state=1` that converters commonly write was inferred to be
+  **positive** by metadata cleaning. Either way it could be paired with
+  positive-mode `[M+H]+` references (reproduced as a cosine 1.0 cross-polarity
+  candidate). MassFlow now records the scan term as `ionmode`, which takes
+  precedence over an unsigned charge state. The reader keeps the declared charge;
+  metadata cleaning (matchms `correct_charge`) then re-signs it to match `ionmode`.
+- **Native IDs are file-local:** mzML native IDs label query results. Library
+  ingestion does not use them as record IDs, because they repeat across
+  acquisitions; it keeps the generated content/ordinal ID and stores the native ID
+  as the original ID, so merged mzML libraries stay unique.
+- **Explicit stores built under older semantics are flagged:** `annotate` warns
+  when an explicit `.db`/`.sqlite` library was built under an earlier
+  processing-semantics revision, which is recovered from its recorded fingerprint,
+  or when the store has no build provenance. A store built from mzML before
+  revision 7 may hold negative-mode records labelled positive; rebuild it from the
+  raw source into a new destination.
 - **mzML native spectrum IDs were discarded:** query results now carry the mzML
   `spectrum/@id` (e.g. `... scan=17`) as `query_id`.
 - **Fallback query labels shifted after a rejection:** unlabelled queries were
@@ -44,8 +57,10 @@ Unreleased section and current documentation take precedence.
 - **Unpinned installs resolved an incompatible matchms:** `pip install` of the wheel
   without the lockfile resolved matchms 1.0.0, whose `calculate_scores` rejects the
   `references=` keyword, so every `massflow annotate` run failed. The core
-  requirement is now `matchms>=0.27.0,<1.0` (locked 0.33.1; 0.34.0 also verified
-  end to end in a fresh unpinned environment).
+  requirement is now `matchms>=0.33.1,<1.0` (locked 0.33.1; 0.34.0 also verified
+  end to end in a fresh unpinned environment). Below 0.33.1 the cosine path's
+  `sparse_array(progress_bar=...)` call fails, and psims (needed by pyteomics >= 5
+  for mzML) is not pulled in.
 - **`massflow init` template disables absolute intensity filtering:** the generated
   template now sets `filter_by_intensity: false`, matching the model default.
   Explicitly configured filtering and the empty-spectrum warnings are unchanged.

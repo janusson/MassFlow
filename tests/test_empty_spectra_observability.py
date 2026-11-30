@@ -208,3 +208,34 @@ def test_init_template_keeps_evidence_on_999_scaled_data(tmp_path: Path) -> None
     assert len(hits) == 1
     assert float(hits[0]["score"]) == pytest.approx(1.0, abs=1e-9)
     assert "empty_query_spectra_after_processing" not in report["degraded_mode_flags"]
+
+
+def test_isolated_empty_query_warns_without_degrading_the_file(tmp_path: Path) -> None:
+    """One empty scan among evidence-bearing queries warns but is not degradation."""
+    query_path = tmp_path / "queries.msp"
+    library_path = tmp_path / "library.msp"
+    output_dir = tmp_path / "results"
+    faint = _caffeine("Q_faint")
+    faint = Spectrum(
+        mz=faint.peaks.mz,
+        intensities=np.full(faint.peaks.mz.size, 10.0, dtype=np.float64),
+        metadata=faint.metadata,
+    )
+    save_as_msp([_caffeine("Q_caffeine"), faint], str(query_path))
+    save_as_msp([_caffeine("REF_caffeine")], str(library_path))
+    config = MassFlowConfig(
+        project=ProjectConfig(output_directory=output_dir),
+        input=InputConfig(
+            input_path=query_path, library_path=library_path, format="msp"
+        ),
+        similarity=SimilarityConfig(
+            min_score=0.7, min_matched_peaks=3, fdr_threshold=1.0
+        ),
+        processing=ProcessingConfig(
+            filter_by_intensity=True, noise_threshold=100.0, min_peaks=1
+        ),
+    )
+    run_annotation_pipeline(config)
+    report = yaml.safe_load((output_dir / "queries_results.report.yaml").read_text())
+    assert any("1 of 2 query spectra" in warning for warning in report["warnings"])
+    assert "empty_query_spectra_after_processing" not in report["degraded_mode_flags"]

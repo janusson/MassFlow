@@ -357,8 +357,8 @@ class TestKnownAnswerScores:
     ) -> None:
         """Identical fragments 10 Da outside the MS1 window: cosine gates the
         pair (no row, even at zero gates), modified cosine still matches in the
-        exact frame. The user-facing 0.0 sentinel row was removed in the 0.1.0a1
-        integration; consensus/cascade sub-engines keep it (see
+        exact frame. The 0.0 sentinel row was removed in the 0.1.0a1 integration
+        for every caller; consensus/cascade treat the pair as ineligible (see
         TestEngineContrasts)."""
         ref = next(
             s

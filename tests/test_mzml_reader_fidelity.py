@@ -268,7 +268,11 @@ def test_mzml_reader_matches_matchms_importer(tmp_path: Path, variant: str) -> N
         assert np.array_equal(ours.peaks.intensities, theirs.peaks.intensities)
         for key, value in theirs.metadata.items():
             assert ours.get(key) == value, key
-        assert set(ours.metadata) - set(theirs.metadata) <= {"id", "ionmode"}
+        assert set(ours.metadata) - set(theirs.metadata) <= {
+            "id",
+            "ionmode",
+            "massflow_native_id",
+        }
     assert [s.get("id") for s in loaded] == expected_ids
     assert [s.get("ionmode") for s in loaded] == expected_ionmodes
 

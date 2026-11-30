@@ -370,7 +370,15 @@ def _assign_library_record_ids(
             continue
         original_id = spectrum.get("id")
         record_id = str(original_id) if original_id is not None else ""
-        missing_id = record_id.strip().lower() in {"", "none", "null", "nan"}
+        # A file-local native acquisition ID (mzML spectrum/@id) repeats across
+        # runs, so it never becomes a library record ID; it stays the original.
+        file_local_id = spectrum.get("massflow_native_id") is not None
+        missing_id = file_local_id or record_id.strip().lower() in {
+            "",
+            "none",
+            "null",
+            "nan",
+        }
         if missing_id or record_id in seen_ids:
             record_id = f"massflow:sha256:{source_sha256}:spectrum:{source_index}"
         if record_id in seen_ids:
@@ -466,7 +474,11 @@ def _mzml_spectra_with_native_identity(path: Path) -> Iterator[Spectrum]:
             metadata = parse_mzml_mzxml_metadata(raw_spectrum)
             native_id = raw_spectrum.get("id")
             if native_id is not None and str(native_id).strip():
+                # Native IDs are unique only within one acquisition file. They
+                # serve as query labels; library ingestion keeps them only as
+                # the original ID (see _assign_library_record_ids).
                 metadata["id"] = str(native_id)
+                metadata["massflow_native_id"] = str(native_id)
             declared_modes = {
                 mode
                 for term, mode in _MZML_POLARITY_TERMS.items()

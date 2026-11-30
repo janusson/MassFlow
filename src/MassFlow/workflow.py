@@ -722,7 +722,12 @@ def _process_single_file(
             )
             logger.warning(empty_warning)
             result.warnings.append(empty_warning)
-            result.degraded_mode_flags.append("empty_query_spectra_after_processing")
+            if empty_query_count == len(query_spectra):
+                # Every query lost all peaks: the file cannot yield evidence.
+                # Isolated empty scans (common in DDA mzML) warn only.
+                result.degraded_mode_flags.append(
+                    "empty_query_spectra_after_processing"
+                )
 
         # Ensure unique IDs for nodes. An unlabelled query is named by its
         # loader ordinal (recorded before validation), so quarantined records
@@ -733,13 +738,14 @@ def _process_single_file(
             if base_id is None:
                 source_index = q.get("massflow_source_index")
                 ordinal = source_index if isinstance(source_index, int) else i
-                new_id = f"{query_file.stem}_query_{ordinal}"
-            else:
-                new_id = str(base_id)
-                counter = 1
-                while new_id in seen_ids:
-                    new_id = f"{base_id}_{counter}"
-                    counter += 1
+                base_id = f"{query_file.stem}_query_{ordinal}"
+            # Fallback labels share the dedup loop: a real ID equal to a fallback
+            # label must not produce two rows with one query_id (FDR keys on it).
+            new_id = str(base_id)
+            counter = 1
+            while new_id in seen_ids:
+                new_id = f"{base_id}_{counter}"
+                counter += 1
 
             q.set("id", new_id)
             seen_ids.add(new_id)

@@ -218,3 +218,18 @@ def test_cascade_survival_is_per_pair_not_per_batch(mode: str) -> None:
     assert [(r["query_id"], r["score"]) for r in alone_in] == [
         ("q_in", pytest.approx(1.0, abs=1e-12))
     ]
+
+
+@pytest.mark.parametrize("mode", sorted(MODES))
+def test_decoy_diagnostics_count_only_scored_decoy_pairs(mode: str) -> None:
+    """Zero-filled cells of prefilter-rejected decoys are not 'scored' decoys."""
+    window, edge_mz = MODES[mode]
+    engine = SimilarityEngine(_config("cosine", window))
+    engine.search(
+        [_spectrum("query", QUERY_MZ, SHARED_FRAGMENTS)],
+        _references(edge_mz),
+        include_decoys=True,
+    )
+    diagnostics = engine._decoy_diagnostics
+    # Decoys keep their target's precursor: 2 of 3 decoys are in the window.
+    assert diagnostics["n_decoy_pairs_scored"] == 2

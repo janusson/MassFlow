@@ -15,9 +15,11 @@ dependencies = [
     "grpcio>=1.60.0",
     "lxml",
     # matchms 1.0 changed calculate_scores (no `references=` keyword); an
-    # unpinned install resolved 1.0.0 and every annotate run failed. The
-    # locked/qualified line is 0.33.x (0.34.0 also verified end to end).
-    "matchms>=0.27.0,<1.0",
+    # unpinned install resolved 1.0.0 and every annotate run failed. Below
+    # 0.33.1: sparse_array lacks `progress_bar` (added in 0.32, used by the
+    # cosine path) and psims, which pyteomics >= 5 needs to read mzML, is not
+    # pulled in. Locked/qualified: 0.33.1; 0.34.0 also verified end to end.
+    "matchms>=0.33.1,<1.0",
     "numpy>=1.26.4",
     "packaging>=26.0",
     "polars>=0.20.0",

@@ -195,94 +195,134 @@ license = {text = "MIT"}
 
 ---
 
-## 9. Release-convergence verification addendum (2026-11-29)
+## 9. Release-convergence verification addendum (2026-11-29 / 2026-11-30)
 
-**Integration candidate:** branch `claude/charming-thompson-mwwpck` (draft
-integration PR). It combines remote `main@90335f3`, PR #149 (`9eb59cd`, version
-`0.1.0a1`), PR #150 (`6aea3d1`, claim corrections), and PR #152 (`a293d1a`,
-including the independently reviewed `ea64a55`), merged unedited, plus the
-verification corrections below. No PR was merged into `main`, no tag was created,
-nothing was published. Evidence and reproduction commands are in
-`docs/validation/release-0.1.0a1/`.
+**Integration candidate:** branch `claude/charming-thompson-mwwpck`, draft PR #153.
+It combines remote `main@90335f3`, PR #149 (`9eb59cd`, version `0.1.0a1`), PR #150
+(`6aea3d1`, claim corrections) and PR #152 (`a293d1a`, including the independently
+reviewed `ea64a55`), merged unedited, plus the corrections below. No PR was merged
+into `main`, no tag was created, nothing was published. Evidence, probes and
+reproduction commands are in `docs/validation/release-0.1.0a1/`.
 
-**Owner decisions applied (2026-11-29):** include #152; disable absolute intensity
-filtering in the `massflow init` template; keep the matchms cap and the input
-provenance fixes, subject to independent review; **do not waive** the frozen
-MassBank benchmark; no publish, tag or merge yet.
+**Owner decisions applied:**
 
-**Corrections on this branch (each with regression tests):**
+- Include #152.
+- Disable absolute intensity filtering in the `massflow init` template.
+- Keep the matchms cap and the input-provenance fixes, subject to review.
+- Remove unscored zero rows from cosine results.
+- Make eligibility explicit and Da/ppm-consistent instead of keeping a sentinel
+  contract for the experimental engines.
+- **Do not waive** the frozen MassBank benchmark.
+- No publish, tag or merge.
 
-- mzML scan polarity and native spectrum IDs were discarded by the matchms
-  importer; a negative-scan query without a signed charge matched a positive
-  `[M+H]+` reference (cosine 1.0). Fixed by a pyteomics-based reader in `io.py`
-  (processing-semantics revision 7). Tests: `tests/test_query_input_provenance.py`,
-  differential `tests/test_mzml_reader_fidelity.py`. **Flagged for independent
-  review** (see below).
-- Fallback query labels were numbered after quarantine. They now use the source
-  ordinal. Same test file.
-- Spectra emptied by peak processing were silent. They now raise a warning, the
-  `empty_query_spectra_after_processing` flag, and `empty_references_after_processing`
-  in build provenance. Tests: `tests/test_empty_spectra_observability.py`.
-- The `massflow init` template now sets `filter_by_intensity: false`, the model
-  default. Tests: `tests/test_cli.py`, `tests/test_empty_spectra_observability.py`.
-- An unpinned `pip install` resolved matchms 1.0.0 and every `annotate` run failed.
-  The requirement is now `matchms>=0.27.0,<1.0`; no locked version changed.
-- Da-window zero-gate leak: with `min_score=0` and `min_matched_peaks=0`, cosine
-  returned references outside `ms1_tolerance` as score-0 rows. #152's mask now also
-  covers the Da window for user-facing searches. This reverses the previously
-  documented "preserved for compatibility" behaviour. Four known-answer tests
-  (`test_mathematical_proof.py` ×2, `test_scientific_validation.py` ×2) that read
-  the unscored 0.0 cell as a cosine score were updated. The experimental
-  consensus/cascade engines keep their pinned Da-mode MS1-gate sentinel through an
-  internal sub-engine opt-in (`emit_da_ms1_gate_sentinels`); their golden outputs
-  are unchanged. In ppm mode, #152 already removed the sentinel for them.
-  **Flagged for independent review** as a stable-contract change.
-  Tests: `tests/test_da_window_zero_gate_eligibility.py`, the updated
-  `tests/test_retrieval_diagnostics.py`.
+### Scientific decisions: eligibility and missing scores
 
-**Independent review requested for the mzML reader replacement**
-(`io._mzml_spectra_with_native_identity`). Areas:
+A computed zero similarity, a precursor-ineligible pair and an unevaluated pair
+are distinct states.
 
-- metadata fidelity: differential tests show bit-identical peaks and identical
-  matchms metadata on five encodings;
-- native IDs as `query_id`/library record IDs;
-- polarity precedence over an unsigned `charge state`;
-- compressed inputs: zlib is tested; MS-Numpress depends on optional
-  `pynumpress`, exactly as before, and is untested;
-- supported formats: unchanged; `.mzML.gz` is still rejected;
-- cache compatibility: revision 7 rebuilds managed caches, but explicit `.db`
-  stores built from mzML under the old reader keep generated IDs and no polarity.
-  Rebuild them from raw files.
+- **Classical cosine (every caller).** Results contain only pairs that the MS1
+  window (Da `ms1_tolerance` or `resolution_ppm`) submitted to scoring, identically
+  in both modes. A computed 0.0 is returned at zero gates; a prefilter-rejected pair
+  is never returned and is counted as `prefilter_rejected`.
+- **Consensus (experimental).** A pair is a candidate only when every participating
+  sub-engine evaluated it, and the score is the weight-normalized mean of those
+  computed scores.
+  - Rationale: consensus asserts agreement of scores for one identity hypothesis.
+    An engine whose own gate excluded the pair has not supplied a 0.0 similarity.
+    Averaging in an invented 0.0 manufactures intermediate confidence (the old Da
+    result, 0.5). Renormalizing away that engine's exclusion drops a precursor
+    constraint (the old ppm result, 1.0).
+  - A failed sub-engine is excluded from participation and flagged
+    (`consensus_subengine_failed:<engine>`). Modified cosine's freedom from a
+    precursor window is legitimate on its own; inside consensus with cosine, the
+    precursor window applies.
+- **Cascade (experimental).** Survival is per (query, reference) pair, so results
+  no longer depend on batch composition on the exact path. HNSW retrieval and the
+  stage-failure fallback are documented exceptions.
+- **Effect on the golden fixture.** These entries were regenerated through the
+  independent reference implementation; no other golden entry changed:
+  - consensus 36 → 25 rows, competing queries 6 → 5 (the +100 Da shifted query has
+    no consensus-eligible pair);
+  - decoys symmetric 5/5, with computed 0.0 scores;
+  - cascade equals the cosine-eligible subset (here identical to the cosine export).
 
-**Frozen MassBank benchmark (§4.4): outstanding, not waived.** The archive could
-not be fetched from the verification environment. Rerun on the exact integration
-SHA, from a clean checkout with network access to `codeload.github.com`:
+### Corrections on this branch (each with regression tests)
+
+- **mzML reader** (`io._mzml_spectra_with_native_identity`). It keeps the scan
+  polarity as `ionmode` (precedence over an unsigned charge) and the native ID as
+  the query label (processing-semantics revision 7).
+  - Native IDs are file-local and are **not** library record IDs (independent
+    review finding 1: merged mzML libraries crashed `annotate`).
+  - Differential tests against matchms on five encodings.
+- **Fallback query labels** use the source ordinal and go through the same dedup
+  loop as real IDs.
+- **Empty spectra.** Spectra emptied by peak processing produce a warning. The file
+  is flagged `degraded` only when every query is empty. Emptied references are
+  recorded in build provenance.
+- **`massflow init`** template: `filter_by_intensity: false`.
+- **Dependencies:** `matchms>=0.33.1,<1.0`.
+  - matchms 1.0.0 broke every `annotate` run.
+  - Below 0.33.1, `sparse_array(progress_bar=...)` fails and psims (needed by
+    pyteomics >= 5 for mzML) is absent.
+  - No locked version changed.
+- **Explicit `.db`/`.sqlite` stores** built under an earlier processing-semantics
+  revision, or with no build provenance, now produce a warning naming the revision.
+  Pre-revision-7 mzML stores may hold negative-mode records labelled positive and
+  must be rebuilt.
+- **Decoy diagnostics** count only scored decoy pairs.
+- **Eligibility policy** as above. Tests: `tests/test_eligibility_states.py`,
+  `tests/test_da_window_zero_gate_eligibility.py`, and the rewritten contract tests
+  in `test_scientific_validation.py`, `test_mathematical_proof.py`,
+  `test_retrieval_diagnostics.py` and `test_record_identity_consensus.py`.
+
+### Independent review
+
+A separate reviewer agent reviewed `abe0b60` against `90335f3`.
+
+| Finding | Disposition |
+| --- | --- |
+| 1. BLOCKER: mzML native IDs collide as library record IDs | Fixed, with a test |
+| 2. BLOCKER: stale sentinel claims in docs | Fixed |
+| 3. MAJOR: legacy mzML stores silently lose matches | Warning plus corrected changelog wording |
+| 4. MAJOR: matchms floor too low | Raised to 0.33.1 |
+| 6. MINOR: charge re-signing undocumented | Docs fixed |
+| 7. MINOR: decoy diagnostics counted unscored cells | Fixed, with a test |
+| 8. MINOR: cascade batch claim overstated | Qualified |
+| 9, 10. NIT: one empty scan degraded the whole file; fallback labels bypassed dedup | Fixed |
+| 5. MINOR: conflicting polarity terms resolved silently | Documented; **deferred** |
+| 11. NIT: dense-mask memory | No action; measured |
+| 12. NIT: lock header revision | No action; `uv lock --check` passes |
+
+For finding 5, the resolution is deterministic (scan term wins; with both terms,
+the charge decides) and fails closed only for adduct-vs-ionmode conflicts.
+
+### Eligibility-mask overhead
+
+The dense boolean mask is allocated only when both gates are zero. At 10k
+references × 100 queries the candidate's zero-gate search takes 0.08 s with a
+24 MiB peak (mask 1 MiB). `main` takes 124.7 s with a 716 MiB peak, because it
+returned every unscored cell. See
+`docs/validation/release-0.1.0a1/benchmark/eligibility-overhead-results.txt`.
+
+### Frozen MassBank benchmark (§4.4)
+
+The pinned archive (`cb30a4aa…5529`) is not reachable through this environment's
+codeload proxy, but it is reproduced **byte-identically** from the pinned commit:
 
 ```bash
-git checkout <integration-sha> && uv sync --locked
+git init mb && cd mb && git remote add origin https://github.com/MassBank/MassBank-data && git fetch --depth 1 origin 705afb7bccc3b2c42410a744eef73674716a60ef
 ```
 
 ```bash
-uv run python -m scripts.validation_benchmark.runner run --cache "$HOME/.cache/massflow-validation" --output "$HOME/.cache/massflow-validation/runs/ae-v1-0.1.0a1-<short-sha>" --manifest benchmarks/massbank-v1/manifest.json --manifest-sha256 66e27364488feb3e4dc74a452d964d0240d2763e1d1dd40c94ff33c400410b49 --parameters benchmarks/massbank-v1/parameters.json --parameters-sha256 096a6ea137ec010d28c5b657a7225bf57c274cc15fa0e3125166b0b5dd446738
+git archive --format=tar --prefix=MassBank-data-705afb7bccc3b2c42410a744eef73674716a60ef/ 705afb7bccc3b2c42410a744eef73674716a60ef | gzip -cn > "$HOME/.cache/massflow-validation/massbank-705afb7bccc3b2c42410a744eef73674716a60ef.tar.gz"
 ```
 
-- Use a new output path (runs never overwrite). The archive SHA-256
-  `cb30a4aa…5529` is verified before parsing. Both pins were re-verified on
-  this candidate.
-- Confirm that every run-provenance record names the integration SHA with a
-  clean tree.
-- Compare against the frozen table in §4.4 / `benchmarks/massbank-v1/INTEGRATION.md`.
-  The frozen settings (0.02 Da window, score ≥0.6, ≥3 matched peaks, MGF/MSP
-  inputs with explicit query IDs, Numba off) do not exercise the ppm path (#152),
-  the zero-gate mask, the mzML reader, the fallback labels or the template.
-  The candidate changes they *can* reach since `97014ba` are duplicate-fragment
-  quarantine (#136), the adduct/ionmode/charge polarity gate (#141) and the
-  confidence-unavailable bypass (#146; no effect at the frozen q = 1.0).
-- Explain any per-query difference before qualification. Record the result
-  hashes and the comparison JSON as durable evidence, following
-  `integrated-candidate-comparison.json`.
+The runner re-verifies the SHA-256 before parsing. The run uses the unchanged
+manifest and parameter pins (see the command in `benchmarks/massbank-v1/README.md`).
+Per-query comparison: `docs/validation/release-0.1.0a1/benchmark/compare_frozen.py`.
 
-**Remaining qualification gates:** independent review of this branch, especially the
-mzML reader; the MassBank rerun above; hosted CI and a `release.yml` qualify run
-on the exact merged SHA; then the owner steps in §5 and §7 (PyPI pending publisher,
-approval model, tag, publish).
+**Result on the final candidate:** pending at this commit; recorded in the follow-up evidence commit.
+
+**Remaining qualification gates:** hosted CI on the final head, a `release.yml`
+qualify run on the exact merged SHA, then the owner steps in §5 and §7 (PyPI
+pending publisher, approval model, tag, publish).

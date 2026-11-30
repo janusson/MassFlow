@@ -2249,6 +2249,12 @@ class SimilarityEngine:
                 decoy_mask=effective_decoy_mask,
                 cutoff=cutoff,
                 results=results,
+                scored_pairs=(
+                    (prefilter_pair_rows, prefilter_pair_cols)
+                    if prefilter_pair_rows is not None
+                    and prefilter_pair_cols is not None
+                    else None
+                ),
             )
 
         return results
@@ -2260,6 +2266,7 @@ class SimilarityEngine:
         decoy_mask: np.ndarray,
         cutoff: float,
         results: List[SearchResult],
+        scored_pairs: tuple[np.ndarray, np.ndarray] | None = None,
     ) -> None:
         """Record how far the decoy side of the last search got.
 
@@ -2276,8 +2283,19 @@ class SimilarityEngine:
         if n_decoy_refs <= 0:
             return
 
-        decoy_scores = numeric_scores[decoy_mask].astype(np.float64)
-        decoy_matches = matches_count[decoy_mask]
+        if scored_pairs is None:
+            # Full scoring: every reference x query cell was scored.
+            decoy_scores = numeric_scores[decoy_mask].astype(np.float64)
+            decoy_matches = matches_count[decoy_mask]
+        else:
+            # Prefiltered scoring: only these (reference, query) cells were
+            # scored; the rest of the dense array is zero-filled, not scored.
+            pair_rows, pair_cols = scored_pairs
+            is_decoy_pair = decoy_mask[pair_rows]
+            decoy_rows = pair_rows[is_decoy_pair]
+            decoy_cols = pair_cols[is_decoy_pair]
+            decoy_scores = numeric_scores[decoy_rows, decoy_cols].astype(np.float64)
+            decoy_matches = matches_count[decoy_rows, decoy_cols]
         above_score = decoy_scores >= cutoff
         if self.config.min_matched_peaks > 0:
             qualified = above_score & (decoy_matches >= self.config.min_matched_peaks)
@@ -3259,7 +3277,8 @@ class CascadeEngine(_MLEngineBase):
         progressively, reserving expensive models for the most promising
         candidates.  Survival is judged per ``(query, reference)`` pair: a
         final result must have been evaluated and passed by every earlier
-        stage for that same pair, so batch composition never matters.
+        stage for that same pair (exact-scoring path; HNSW retrieval and the
+        stage-failure fallback are not per-pair).
 
         When ``hnsw_enabled`` is True, an optional Phase 0 retrieves a small
         candidate set per query from a HNSW (Hierarchical Navigable Small

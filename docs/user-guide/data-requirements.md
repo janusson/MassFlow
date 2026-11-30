@@ -44,8 +44,15 @@ records the `positive scan` / `negative scan` term as `ionmode`. The scan
 polarity takes precedence over an unsigned `charge state` in the polarity gate,
 so a negative-scan query cannot be paired with a positive-mode reference. A
 spectrum with no scan-polarity term and no signed charge remains
-polarity-unknown and is not polarity-filtered. The declared charge state is
-retained as written. For formats without a record identifier, the fallback label
+polarity-unknown and is not polarity-filtered. The reader keeps the declared
+charge state; metadata cleaning (matchms `correct_charge`, part of
+`clean_metadata`) then re-signs it to match `ionmode`. Conflicting source terms
+are resolved, not flagged. If both `positive scan` and `negative scan` are present,
+no `ionmode` is recorded and polarity falls back to the charge. If the scan term
+and a signed charge disagree, the scan term wins. Native IDs label queries only.
+In a library they repeat across acquisitions, so the library record ID stays a
+generated content/ordinal ID and the native ID is kept as the original ID. For
+formats without a record identifier, the fallback label
 `<file stem>_query_<n>` uses the zero-based position of the MS2 record in the
 source file, counted before any spectrum is quarantined.
 
