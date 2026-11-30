@@ -30,6 +30,14 @@ Unreleased section and current documentation take precedence.
   candidate). MassFlow now records the scan term as `ionmode`, which takes
   precedence over an unsigned charge state. The reader keeps the declared charge;
   metadata cleaning (matchms `correct_charge`) then re-signs it to match `ionmode`.
+- **mzML polarity at every declared level; conflicts fail closed:** the reader
+  takes scan polarity from the spectrum, its referenceable parameter groups, and the
+  nested `scan` element (pre-1.0 and non-conformant writers). A spectrum declaring
+  both polarities, or a positive scan with a negative signed charge, is
+  quarantined (`Conflicting polarity metadata`, diagnostic `polarity_conflict`)
+  instead of being resolved arbitrarily. End-to-end tests confirm that a
+  negative-mode query with scan-level polarity and an unsigned charge never pairs
+  with a positive `[M+H]+` reference.
 - **Native IDs are file-local:** mzML native IDs label query results. Library
   ingestion does not use them as record IDs, because they repeat across
   acquisitions; it keeps the generated content/ordinal ID and stores the native ID

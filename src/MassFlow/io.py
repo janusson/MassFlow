@@ -288,9 +288,18 @@ def _validate_spectra_iterator(
         rejection_reason = ""
         diagnostic_reason = DiagnosticReason.INPUT_INVALID
 
+        # 0. Contradictory polarity declarations (mzML reader) fail closed.
+        polarity_conflict = spectrum.get("massflow_polarity_conflict")
+        if polarity_conflict:
+            is_valid = False
+            rejection_reason = f"Conflicting polarity metadata: {polarity_conflict}"
+            diagnostic_reason = DiagnosticReason.POLARITY_CONFLICT
+
         # 1. Precursor Check
         precursor_mz = spectrum.get("precursor_mz")
-        if precursor_mz is None:
+        if not is_valid:
+            pass
+        elif precursor_mz is None:
             is_valid = False
             rejection_reason = "Missing precursor_mz"
             diagnostic_reason = DiagnosticReason.PRECURSOR_MISSING
@@ -452,6 +461,48 @@ _MZML_POLARITY_TERMS: dict[str, str] = {
 }
 
 
+def _mzml_declared_polarity(
+    raw_spectrum: dict[str, Any], charge: Any
+) -> tuple[Optional[str], Optional[str]]:
+    """Resolve the declared scan polarity of one pyteomics mzML spectrum.
+
+    The mzML 1.1 mapping places scan polarity (children of MS:1000465) on the
+    spectrum, directly or through a referenceable parameter group (resolved by
+    pyteomics). Pre-1.0 and mapping-violating writers put it on the nested
+    ``scan`` element, so both levels are read. Contradictions are reported,
+    never resolved by picking one declaration: both polarities declared, or a
+    positive scan with a negative signed charge state. An unsigned
+    ``charge state=1`` in a negative scan is the converter norm, not a conflict.
+
+    Returns
+    -------
+    tuple
+        ``(polarity, conflict)``: ``polarity`` is "positive", "negative" or
+        None; ``conflict`` is a reason string or None.
+    """
+    declared: set[str] = {
+        mode for term, mode in _MZML_POLARITY_TERMS.items() if term in raw_spectrum
+    }
+    scan_list = raw_spectrum.get("scanList")
+    scans = scan_list.get("scan", []) if isinstance(scan_list, dict) else []
+    # One iteration per scan record of a single spectrum (usually one).
+    for scan in scans if isinstance(scans, list) else [scans]:
+        if isinstance(scan, dict):
+            declared.update(
+                mode for term, mode in _MZML_POLARITY_TERMS.items() if term in scan
+            )
+    if len(declared) > 1:
+        return None, "both positive and negative scan polarity declared"
+    polarity = declared.pop() if declared else None
+    try:
+        signed_charge = int(charge) if charge is not None else None
+    except (TypeError, ValueError):
+        signed_charge = None
+    if polarity == "positive" and signed_charge is not None and signed_charge < 0:
+        return None, f"positive scan polarity with charge state {signed_charge}"
+    return polarity, None
+
+
 def _mzml_spectra_with_native_identity(path: Path) -> Iterator[Spectrum]:
     """Load MS2 mzML spectra, keeping the native spectrum ID and scan polarity.
 
@@ -479,13 +530,13 @@ def _mzml_spectra_with_native_identity(path: Path) -> Iterator[Spectrum]:
                 # the original ID (see _assign_library_record_ids).
                 metadata["id"] = str(native_id)
                 metadata["massflow_native_id"] = str(native_id)
-            declared_modes = {
-                mode
-                for term, mode in _MZML_POLARITY_TERMS.items()
-                if term in raw_spectrum
-            }
-            if len(declared_modes) == 1:
-                metadata["ionmode"] = declared_modes.pop()
+            polarity, conflict = _mzml_declared_polarity(
+                raw_spectrum, metadata.get("charge")
+            )
+            if conflict is not None:
+                metadata["massflow_polarity_conflict"] = conflict
+            elif polarity is not None:
+                metadata["ionmode"] = polarity
             mz, intensities = sort_by_mz(
                 mz=np.asarray(raw_spectrum["m/z array"], dtype=np.float64),
                 intensities=np.asarray(

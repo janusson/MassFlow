@@ -55,6 +55,15 @@ CAFFEINE_FRAGMENTS = [
 ]
 
 
+_POLARITY_TERMS: dict[Optional[str], str] = {
+    None: "",
+    "positive": '<cvParam cvRef="MS" accession="MS:1000130" name="positive scan" value=""/>',
+    "negative": '<cvParam cvRef="MS" accession="MS:1000129" name="negative scan" value=""/>',
+    "both": '<cvParam cvRef="MS" accession="MS:1000130" name="positive scan" value=""/>'
+    '<cvParam cvRef="MS" accession="MS:1000129" name="negative scan" value=""/>',
+}
+
+
 def _binary_array(values: list[float], accession: str, name: str) -> str:
     """Encode one little-endian 64-bit uncompressed mzML binary array."""
     encoded = base64.b64encode(struct.pack(f"<{len(values)}d", *values)).decode()
@@ -76,16 +85,18 @@ def _mzml_spectrum(
     ms_level: int = 2,
     peaks: Optional[list[tuple[float, float]]] = None,
     precursor_mz: float = CAFFEINE_MH_MZ,
+    scan_polarity: Optional[str] = None,
 ) -> str:
-    """Render one mzML spectrum element with the requested polarity/charge terms."""
+    """Render one mzML spectrum element with the requested polarity/charge terms.
+
+    ``polarity`` is written at spectrum level, as the mzML 1.1 mapping requires.
+    ``scan_polarity`` is written on the nested ``scan`` element, as pre-1.0 and
+    mapping-violating writers do.
+    """
     peak_list = CAFFEINE_FRAGMENTS if peaks is None else peaks
     mz_values = [mz for mz, _ in peak_list]
     intensity_values = [intensity for _, intensity in peak_list]
-    polarity_term = {
-        None: "",
-        "positive": '<cvParam cvRef="MS" accession="MS:1000130" name="positive scan" value=""/>',
-        "negative": '<cvParam cvRef="MS" accession="MS:1000129" name="negative scan" value=""/>',
-    }[polarity]
+    polarity_term = _POLARITY_TERMS[polarity]
     charge_term = (
         ""
         if charge is None
@@ -105,6 +116,7 @@ def _mzml_spectrum(
         f'<cvParam cvRef="MS" accession="MS:1000511" name="ms level" value="{ms_level}"/>'
         f"{polarity_term}"
         '<scanList count="1"><scan>'
+        f"{_POLARITY_TERMS[scan_polarity]}"
         f'<cvParam cvRef="MS" accession="MS:1000016" name="scan start time" value="{1.0 + index}" '
         'unitCvRef="UO" unitAccession="UO:0000031" unitName="minute"/>'
         "</scan></scanList>"
@@ -400,3 +412,103 @@ def test_fallback_label_colliding_with_a_real_id_is_deduplicated(
     with open(output_dir / "queries_results.csv", newline="") as handle:
         query_ids = sorted({row["query_id"] for row in csv.DictReader(handle)})
     assert query_ids == ["queries_query_1", "queries_query_1_1"]
+
+
+@pytest.mark.parametrize(
+    "spectrum_polarity,scan_polarity,charge,expected_ionmode,expected_conflict",
+    [
+        # mzML 1.1 mapping: spectrum-level polarity (also via param groups).
+        ("negative", None, 1, "negative", False),
+        # Pre-1.0 / mapping-violating writers: polarity on the nested scan.
+        (None, "negative", 1, "negative", False),
+        (None, "positive", None, "positive", False),
+        # Agreeing declarations at both levels are not a conflict.
+        ("negative", "negative", None, "negative", False),
+        # Contradictions are never resolved by picking the first declaration.
+        ("positive", "negative", None, None, True),
+        ("both", None, None, None, True),
+        # A negative signed charge contradicts a positive scan.
+        ("positive", None, -1, None, True),
+        # An unsigned charge state 1 in negative mode is the converter norm.
+        ("negative", None, 1, "negative", False),
+    ],
+)
+def test_mzml_polarity_extraction_levels_and_conflicts(
+    tmp_path: Path,
+    spectrum_polarity: Optional[str],
+    scan_polarity: Optional[str],
+    charge: Optional[int],
+    expected_ionmode: Optional[str],
+    expected_conflict: bool,
+) -> None:
+    """Spectrum- and scan-level polarity are read; contradictions are quarantined."""
+    path = tmp_path / "query.mzML"
+    _write_mzml(
+        path,
+        [
+            _mzml_spectrum(
+                0,
+                "scan=1",
+                polarity=spectrum_polarity,
+                scan_polarity=scan_polarity,
+                charge=charge,
+            )
+        ],
+    )
+    reasons: list[str] = []
+    loaded = list(io.load_spectra(path, rejection_reporter=reasons.append))
+    if expected_conflict:
+        assert loaded == []
+        assert len(reasons) == 1 and reasons[0].startswith(
+            "Conflicting polarity metadata"
+        )
+    else:
+        assert reasons == []
+        assert [s.get("ionmode") for s in loaded] == [expected_ionmode]
+
+
+@pytest.mark.parametrize("placement", ["spectrum", "scan"])
+def test_annotate_rejects_cross_polarity_pairs_end_to_end(
+    tmp_path: Path, placement: str
+) -> None:
+    """A negative-mode mzML query never matches a positive [M+H]+ reference.
+
+    The query carries identical fragments and the unsigned ``charge state=1``
+    converters write in negative mode, so only polarity can reject the pair.
+    A positive-mode control query from the same file must still match.
+    """
+    query_path = tmp_path / "queries.mzML"
+    library_path = tmp_path / "library.msp"
+    output_dir = tmp_path / "results"
+    negative = (
+        {"polarity": "negative"}
+        if placement == "spectrum"
+        else {
+            "polarity": None,
+            "scan_polarity": "negative",
+        }
+    )
+    _write_mzml(
+        query_path,
+        [
+            _mzml_spectrum(0, "scan=1", charge=1, **negative),  # type: ignore[arg-type]
+            _mzml_spectrum(1, "scan=2", polarity="positive", charge=1),
+        ],
+    )
+    save_as_msp([_positive_caffeine_reference()], str(library_path))
+    config = MassFlowConfig(
+        project=ProjectConfig(output_directory=output_dir),
+        input=InputConfig(
+            input_path=query_path, library_path=library_path, format="mzml"
+        ),
+        similarity=SimilarityConfig(
+            min_score=0.7, min_matched_peaks=3, fdr_threshold=1.0
+        ),
+        processing=ProcessingConfig(min_peaks=1, noise_threshold=0.0),
+    )
+    run_annotation_pipeline(config)
+    with open(output_dir / "queries_results.csv", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    hits = {row["query_id"]: row for row in rows if row.get("reference_name")}
+    assert set(hits) == {"scan=2"}
+    assert float(hits["scan=2"]["score"]) == pytest.approx(1.0, abs=1e-9)
