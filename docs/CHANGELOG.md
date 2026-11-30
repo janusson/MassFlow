@@ -7,6 +7,25 @@ Unreleased section and current documentation take precedence.
 
 ## [Unreleased]
 
+### Fixed
+
+- A file in which processing drops only some query spectra now records a warning
+  in the result and report sidecar. The warning gives the processing-drop count
+  separately from input-validation rejections. Previously only the merged
+  `spectra_rejected` count showed the loss. A total drop remains a file failure.
+
+### Documentation
+
+- The getting-started tutorial now runs entirely against the installed package,
+  using self-contained synthetic files, and states the exploratory scope. It
+  replaces a source-checkout walkthrough with an invalid configuration key and
+  overstated FDR claims.
+- `RELEASE_PROCESS.md` adds the acceptance criteria of issue #109 that the
+  automated gates do not cover, and explains that publish mode uploads newly
+  built artifacts and why the sdist hash can vary.
+- `docs/release/1.0-readiness.md` is labelled as a historical record of
+  October 2026, separate from the current `0.1.0a1` qualification.
+
 ## [0.1.0a1] - 2026-11-17
 
 > **Exploratory alpha scope:** MassFlow `0.1.0a1` is **exploratory MS/MS candidate-retrieval software**, not validated compound-identification software. Statistical FDR calibration and optional experimental capabilities (`[chem]`, `[ml]`, `[hnsw]`, `[watch]`, `[tui]`, non-conformant `mztab` export, `consensus`, `cascade`, routing, Zarr/hybrid stores, and gRPC streaming) remain outside the qualified release.

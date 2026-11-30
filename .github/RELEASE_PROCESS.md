@@ -68,6 +68,43 @@ artifact. Confirm:
   `release-provenance.json`; only those two files are staged for PyPI.
 - The evidence URL is complete and does not rely on an uncommitted local run.
 
+### Acceptance evidence beyond the automated gates
+
+A green `qualify` job covers only what it runs. Before accepting a candidate,
+the owner also confirms the following for the same SHA and version. Missing or
+failed evidence blocks acceptance; uncalibrated or negative outcomes are
+recorded as such, never relabelled as passed.
+
+- The frozen measured-data (MassBank) benchmark was rerun on the exact candidate
+  tree, with per-query differences from the frozen baseline reported. It is
+  required unless the owner waives it explicitly in the approval record.
+- The documentation build (`mkdocs build --strict`, run by the `docs` workflow,
+  not by `release.yml`) passed for the candidate.
+- Migration and rollback notes are specific to the candidate. The workflow
+  checks only that they are non-empty.
+- Evidence is archived durably. Workflow artifacts expire after 14 days and are
+  uploaded only by successful runs, so keep failed-run diagnostics and accepted
+  evidence in `docs/validation/` or another durable location.
+- The workflow installs only the wheel, on Linux with Python 3.13. Other
+  platforms, an sdist install and optional extras are qualified only if the
+  evidence tests them explicitly.
+
+### Which artifacts are published
+
+`publish` mode re-runs qualification and uploads the wheel and sdist built by
+**that** run. It does not reuse the files from an earlier `qualify` run. At the
+`release` environment gate, compare the publish run's `SHA256SUMS` with the
+accepted qualification evidence:
+
+- The wheel is reproducible from the same SHA: its hash must match exactly.
+- The sdist hash can differ even when the source is identical. Hatchling
+  normalizes timestamps, owners and modes, but `build-system.requires` is not
+  pinned, so the hatchling version resolved at build time sets the `PKG-INFO`
+  `Metadata-Version` (for example `2.4` versus `2.5`). Untracked files that are
+  not ignored are also packed into the sdist. Accept a differing sdist only
+  after extracting both archives and confirming that the only difference is the
+  `Metadata-Version` line in `PKG-INFO`.
+
 The `release` environment requires a reviewer. The owner must choose one of two
 auditable approval models before publication:
 
@@ -154,6 +191,9 @@ proves a vulnerability was unreachable.
 - Create/confirm the `release` GitHub Environment with a required reviewer.
   Choose Option A (independent reviewer + `prevent_self_review`) or Option B
   (solo-maintainer auditable approval) above.
+- Configure the `release` environment's allowed deployment branches (the
+  dispatch workflow ref) and decide whether administrator bypass is allowed.
+  Naming the environment in YAML does not create these protections.
 - Confirm branch protection prevents direct unreviewed pushes to `main`.
 - Confirm tag protection prevents rewriting release tags.
 - Confirm the qualification evidence is committed or hosted durably.
