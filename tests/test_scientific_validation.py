@@ -653,23 +653,32 @@ class TestFDRInterpretation:
         assert "fdr_uncalibrated" in report_path.read_text()
 
     def test_decoy_present_null_gives_formula_p_values(self) -> None:
-        """Consensus run: every query competes with a decoy (0.0 sentinel),
-        so p = (1 + #{D >= s}) / (1 + #{D}) and q follows the TDC formula."""
+        """Consensus run: every competing query has an evaluated decoy. Decoys
+        keep their target's precursor, so they are cosine-eligible and score a
+        *computed* 0.0 (not a sentinel). Five queries compete, so
+        p = (1 + #{D >= s}) / (1 + #{D}) = 1/6 and q = (1 + 0) / 5 = 0.2. The
+        +100 Da shifted query has no consensus-eligible pair and does not
+        compete."""
         run = MANIFEST["runs"]["consensus"]
-        assert run["fdr_summary"]["n_decoy_competitions"] == 6
-        for query_truth in run["queries"].values():
-            if query_truth["best_target_score"] is not None:
-                assert query_truth["p_value"] == pytest.approx(1 / 7, abs=1e-12)
+        assert run["fdr_summary"]["n_decoy_competitions"] == 5
+        assert run["fdr_summary"]["n_target_competitions"] == 5
+        for query_id, query_truth in run["queries"].items():
+            if query_id == "Q_CAFFEINE_SHIFTED":
+                assert query_truth["best_target_score"] is None
+                continue
+            assert query_truth["best_decoy_score"] == pytest.approx(0.0, abs=1e-12)
+            assert query_truth["p_value"] == pytest.approx(1 / 6, abs=1e-12)
+            assert query_truth["q_value"] == pytest.approx(1 / 5, abs=1e-12)
 
     def test_q_value_is_the_only_filter(self, tmp_path) -> None:
         """When decoys competed, fdr_threshold filters on q only (never p);
         when confidence is unavailable (empty decoy null), candidates are
         retained uncalibrated rather than filtered on legacy 1/N."""
         consensus_manifest = MANIFEST["runs"]["consensus"]
-        # consensus has 6 competing queries & 6 decoy competitions (q=1/6, p=1/7):
-        # threshold 0.15 < q (even though p <= 0.15) rejects all hits; >= 0.2 keeps all.
+        # consensus has 5 competing queries & 5 decoy competitions (q=1/5, p=1/6):
+        # threshold 0.18 < q (even though p <= 0.18) rejects all hits; >= 0.2 keeps all.
         for threshold, expected_hits in [
-            (0.15, 0),
+            (0.18, 0),
             (0.2, consensus_manifest["hits_produced"]),
             (0.5, consensus_manifest["hits_produced"]),
         ]:
@@ -813,31 +822,46 @@ class TestDecoyGeneration:
 class TestEngineContrasts:
     """Engines are not interchangeable; each has a documented scope."""
 
-    def test_consensus_dilutes_ms1_gated_pairs(self, tmp_path) -> None:
-        """The cosine sub-engine's MS1 gate surfaces as a 0.0 sentinel, so the
-        consensus of (cosine 0.0, modified 1.0) = 0.5 for the precursor-
-        violating reference — pinned engine contract."""
+    def test_consensus_excludes_precursor_ineligible_pairs(self, tmp_path) -> None:
+        """Eligibility contract: a consensus candidate must be evaluated by
+        every sub-engine. The precursor-violating reference is outside the
+        cosine MS1 window, so cosine never evaluates it. It is excluded, not
+        diluted to 0.5 by a 0.0 sentinel and not re-weighted to modified
+        cosine's 1.0. The in-window reference keeps a computed breakdown."""
         result, rows, _ = run_fixture_pipeline(tmp_path, "consensus")
-        row = next(
-            r
-            for r in rows_for(rows, "Q_CAFFEINE_PERFECT")
-            if r["reference_name"] == "REF_CAFFEINE_PRECURSOR_VIOLATION"
+        perfect = rows_for(rows, "Q_CAFFEINE_PERFECT")
+        names = {r["reference_name"] for r in perfect}
+        assert "REF_CAFFEINE_PRECURSOR_VIOLATION" not in names
+        in_window = next(r for r in perfect if r["reference_name"] == "REF_CAFFEINE")
+        assert float(in_window["score"]) == pytest.approx(1.0, abs=1e-12)
+        assert json.loads(in_window["score_breakdown"]) == pytest.approx(
+            {"cosine": 1.0, "modified_cosine": 1.0}, abs=1e-12
         )
-        assert float(row["score"]) == pytest.approx(0.5, abs=1e-12)
-        assert json.loads(row["score_breakdown"]) == {
-            "cosine": 0.0,
-            "modified_cosine": 1.0,
-        }
-        assert row["Annotation_Status"] == "Uncalibrated"
+        # The +100 Da shifted query has no cosine-eligible reference at all.
+        assert rows_for(rows, "Q_CAFFEINE_SHIFTED") == [] or all(
+            not r["reference_name"] for r in rows_for(rows, "Q_CAFFEINE_SHIFTED")
+        )
 
-    def test_cascade_equals_final_stage_at_zero_lower_bound(self) -> None:
-        """With cascade_lower_bound=0.0 every adduct/RT-passing reference
-        survives stage 1 (the MS1 sentinel scores 0.0), so the cascade output
-        equals the modified-cosine final stage over all of them."""
-        assert (
-            MANIFEST["runs"]["cascade"]["csv_sha256"]
-            == MANIFEST["runs"]["modified_cosine"]["csv_sha256"]
-        )
+    def test_cascade_at_zero_lower_bound_is_cosine_eligible_modified_cosine(
+        self,
+    ) -> None:
+        """With cascade_lower_bound=0.0, stage 1 passes every pair cosine
+        *evaluated* (MS1 + adduct + RT gates); a precursor-ineligible pair is
+        not a stage-1 hit. Stage 2 re-scores survivors with modified cosine,
+        which equals cosine inside this fixture's 0.5 Da window, so the cascade
+        export equals the cosine export row-for-row."""
+        cascade = MANIFEST["runs"]["cascade"]["exported"]
+        cosine = MANIFEST["runs"]["cosine"]["exported"]
+        assert set(cascade) == set(cosine)
+        for query_id, cosine_rows in cosine.items():
+            expected = sorted((r["reference_name"], r["score"]) for r in cosine_rows)
+            actual = sorted(
+                (r["reference_name"], r["score"]) for r in cascade[query_id]
+            )
+            assert [name for name, _ in actual] == [name for name, _ in expected]
+            for (_, a_score), (_, e_score) in zip(actual, expected):
+                assert a_score == pytest.approx(e_score, abs=1e-12)
+        assert "Q_CAFFEINE_SHIFTED" not in cascade
 
     def test_cascade_lower_bound_gates_shifted_queries(self) -> None:
         """At a positive lower bound the cosine stage really gates: the

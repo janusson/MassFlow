@@ -25,7 +25,7 @@ The suite (`tests/test_scientific_validation.py`, fixtures in
 | Unmatched queries | exported as `Unknown` with unavailable confidence; no identification claim |
 | Duplicate scores | identical scores → identical q-values; equal-score references both exported |
 | Large peak counts | 60-peak round trip, no peak loss, self-match counts all 60 |
-| Multiple engines | cosine / modified_cosine / consensus / cascade known answers, including consensus's 0.5 dilution of MS1-gated pairs and cascade's stage semantics |
+| Multiple engines | cosine / modified_cosine / consensus / cascade known answers, including consensus's exclusion of pairs a sub-engine did not evaluate and cascade's per-pair stage semantics |
 | Storage equivalence | SQLite and Zarr runs produce byte-identical result CSVs |
 
 ## How expectations are derived

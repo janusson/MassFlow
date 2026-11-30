@@ -187,11 +187,9 @@ When a search configuration disables both gates (`min_score <= 0` and
 `min_matched_peaks == 0`), sparse-cosine results are restricted to the pairs the
 MS1 precursor window (Da `ms1_tolerance` or `resolution_ppm`) submitted to
 scoring. A prefilter-rejected pair is counted under `prefilter_rejected` and
-never returned. The exception is internal: the cosine sub-engines of the
-experimental `consensus` and `cascade` engines still receive a 0.0 "MS1-gated"
-row in Da mode, because their scoring contract uses it (a consensus of cosine 0.0
-and modified cosine 1.0 is 0.5). With `resolution_ppm`, PR #152 removed that row
-for sub-engines too. Before the 0.1.0a1 integration, such a pair could appear as a
+never returned. This holds for every caller, including the cosine sub-engines
+of the experimental `consensus` and `cascade` engines, which treat an
+unevaluated pair as ineligible (see the consensus API page). Before the 0.1.0a1 integration, such a pair could appear as a
 zero-valued row and was reported as `unattributable_pairs` with
 `stage_accounting_consistent: false`. Those diagnostics remain the guard for any
 future unscored row. The cross-instrument benchmark's `0.4` score / 3

@@ -502,12 +502,14 @@ def reference_candidates(
     * ``modified_cosine``: adduct + RT gates (NO MS1 gate), then the
       two-frame modified cosine;
     * ``consensus``: each sub-engine collects with ``min_matched_peaks=0``
-      and ``min_score=0.0`` (so non-matching pairs appear at score 0.0);
-      the consensus score is the weight-normalized mean of the available
-      sub-scores;
-    * ``cascade``: stage 1 cosine (MS1 + adduct + RT gates, threshold
-      ``cascade_lower_bound``) winnows the reference set; stage 2 modified
-      cosine re-scores survivors against ``cascade_upper_bound``.
+      and ``min_score=0.0`` (so an *evaluated* non-matching pair appears at a
+      computed score 0.0). A pair is a consensus candidate only when every
+      sub-engine evaluated it, so cosine's MS1 window applies. The consensus
+      score is the weight-normalized mean of those sub-scores;
+    * ``cascade``: per (query, reference) pair, stage 1 cosine (MS1 + adduct
+      + RT gates, threshold ``cascade_lower_bound``) must evaluate and pass
+      the pair; stage 2 modified cosine re-scores it against
+      ``cascade_upper_bound``.
     """
     tolerance = settings["similarity"]["ms2_tolerance"]
     ms1_tolerance = settings["similarity"]["ms1_tolerance"]
@@ -611,18 +613,16 @@ def reference_candidates(
 
             elif engine == "consensus":
                 # Sub-engines collect with min_score=0.0, min_matched_peaks=0:
-                # non-matching pairs therefore appear at score 0.0 / 0 peaks.
-                # The cosine sub-engine's MS1 gate manifests as a 0.0
-                # sentinel row (pinned contract: an MS1-excluded pair scores
-                # 0.0), so the pair still enters the consensus bucket and
-                # dilutes the weighted mean.
-                if not passes_gates(query, ref, apply_ms1=False):
+                # an evaluated non-matching pair appears at a computed 0.0.
+                # Eligibility contract: a pair is a consensus candidate only
+                # when EVERY sub-engine evaluated it. Cosine does not evaluate
+                # a pair outside its MS1 window; that pair is precursor-
+                # ineligible, not a 0.0 similarity, and is excluded rather
+                # than diluted (old sentinel) or re-weighted to modified alone.
+                if not passes_gates(query, ref, apply_ms1=True):
                     continue
                 sub: dict[str, tuple[float, int]] = {}
-                if passes_gates(query, ref, apply_ms1=True):
-                    sub["cosine"] = score_pair(query, ref, "cosine")
-                else:
-                    sub["cosine"] = (0.0, 0)
+                sub["cosine"] = score_pair(query, ref, "cosine")
                 sub["modified_cosine"] = score_pair(query, ref, "modified_cosine")
                 if len(sub) < consensus_min_engines:
                     continue
@@ -650,16 +650,13 @@ def reference_candidates(
                 )
 
             elif engine == "cascade":
-                # Stage 1 (cosine, threshold cascade_lower): the reference
-                # survives if it passes the adduct/RT gates AND its stage-1
-                # row scores >= lower. MS1-excluded pairs survive via the
-                # 0.0 sentinel when lower == 0.0.
-                if not passes_gates(query, ref, apply_ms1=False):
+                # Stage 1 (cosine, threshold cascade_lower): the PAIR survives
+                # only if stage 1 evaluated it (MS1 + adduct + RT gates) AND
+                # its computed score >= lower. A precursor-ineligible pair is
+                # not a stage-1 hit, even when lower == 0.0.
+                if not passes_gates(query, ref, apply_ms1=True):
                     continue
-                if passes_gates(query, ref, apply_ms1=True):
-                    stage1_score, _ = score_pair(query, ref, "cosine")
-                else:
-                    stage1_score = 0.0  # MS1 sentinel
+                stage1_score, _ = score_pair(query, ref, "cosine")
                 if stage1_score < cascade_lower:
                     continue
                 # Stage 2 (modified cosine, threshold cascade_upper).

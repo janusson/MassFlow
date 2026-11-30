@@ -74,12 +74,16 @@ def test_consensus_keeps_scores_with_their_source_record(tmp_path: Path) -> None
         )
     )
     results = engine.search([query], references, include_decoys=False)
-    assert len(results) == 2
-    by_precursor = {hit["reference_precursor_mz"]: hit for hit in results}
-    # H+ record: both engines give 2.5/sqrt(3*2.25). Na+ record:
-    # cosine is precursor-gated; modified cosine gives 1, hence mean 0.5.
-    assert by_precursor[first.get("precursor_mz")]["score"] == pytest.approx(
-        0.9622504486493763
+    # H+ record: both engines give 2.5/sqrt(3*2.25). The Na+ record is outside
+    # the cosine MS1 window, so cosine never evaluates it and it is not a
+    # consensus candidate (it is neither diluted to 0.5 nor re-weighted to
+    # modified cosine's 1.0).
+    assert len(results) == 1
+    hit = results[0]
+    assert hit["reference_precursor_mz"] == first.get("precursor_mz")
+    assert hit["score"] == pytest.approx(0.9622504486493763)
+    # Record identity: had the two same-structure records shared a bucket, the
+    # Na+ record's modified cosine of 1.0 would have raised this breakdown.
+    assert hit["score_breakdown"] == pytest.approx(
+        {"cosine": 0.9622504486493763, "modified_cosine": 0.9622504486493763}
     )
-    assert by_precursor[second.get("precursor_mz")]["score"] == pytest.approx(0.5)
-    assert len({hit["reference_id"] for hit in results}) == 2

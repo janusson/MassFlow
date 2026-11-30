@@ -1628,10 +1628,6 @@ class SimilarityEngine:
             If the configured algorithm is not supported.
         """
         self.config = config
-        # Meta-engines (consensus, cascade) consume a 0.0 row for a cosine pair
-        # outside a Da MS1 window as a pinned "MS1-gated" sentinel. Only they
-        # set this; user-facing searches never return unscored rows.
-        self.emit_da_ms1_gate_sentinels: bool = False
 
         self.similarity_function: Any
         if self.config.algorithm == "cosine":
@@ -1899,15 +1895,11 @@ class SimilarityEngine:
             prefilter_pair_cols = np.asarray(idx_col, dtype=np.intp)
             candidate_generation = "ms1_precursor_window"
 
-            if (
-                cutoff <= 0.0
-                and self.config.min_matched_peaks <= 0
-                and (res_ppm is not None or not self.emit_da_ms1_gate_sentinels)
-            ):
+            if cutoff <= 0.0 and self.config.min_matched_peaks <= 0:
                 # Zero-filled, unscored cells would pass both disabled gates.
-                # resolution_ppm always masks (PR #152). The Da window
-                # (ms1_tolerance) masks too, except for meta-engine sub-engines
-                # that opt in to the documented MS1-gate sentinel row.
+                # Only pairs the MS1 window (Da ms1_tolerance or
+                # resolution_ppm) submitted to scoring may become results: a
+                # precursor-ineligible pair is not a computed 0.0 similarity.
                 prefilter_eligible = np.zeros(
                     (len(all_references), n_queries), dtype=bool
                 )
@@ -2685,10 +2677,6 @@ class ConsensusEngine(_MLEngineBase):
 
             try:
                 engine = get_similarity_engine(sub_cfg)
-                if isinstance(engine, SimilarityEngine):
-                    # Consensus scores an MS1-gated cosine pair as 0.0
-                    # (tests/test_scientific_validation.py pins this contract).
-                    engine.emit_da_ms1_gate_sentinels = True
                 self._sub_engines[algo] = engine
                 self._sub_weights[algo] = weight
             except Exception:
@@ -2765,8 +2753,11 @@ class ConsensusEngine(_MLEngineBase):
 
         Each sub-engine scores the query-reference pairs independently.
         Results are aggregated per ``(query_id, reference_id)`` and a
-        weighted-average consensus score is computed.  Only pairs scored by
-        at least ``consensus_min_engines`` sub-engines are retained.
+        weighted-average consensus score is computed.  A pair is retained
+        only when every participating (non-failed) sub-engine evaluated it,
+        and at least ``consensus_min_engines`` engines participated. A pair a
+        sub-engine did not evaluate (e.g. outside cosine's MS1 window) is
+        ineligible: it is neither scored 0.0 nor re-weighted away.
 
         Parameters
         ----------
@@ -2896,9 +2887,18 @@ class ConsensusEngine(_MLEngineBase):
         # ------------------------------------------------------------------
         aggregated: list[SearchResult] = []
 
+        # Eligibility policy: a pair is a consensus candidate only when every
+        # participating sub-engine evaluated it (a computed 0.0 counts). A
+        # sub-engine that ran but did not return the pair excluded it under
+        # its own gates (e.g. cosine's MS1 window, polarity, RT); that is not a
+        # 0.0 similarity and must not be re-weighted away either. A sub-engine
+        # that failed does not participate (see consensus_subengine_failed).
+        participating = {algo for algo, _weight, _results in engine_results}
         for (_qid, _rid), bucket in buckets.items():
             scores_by_algo: dict[str, list[float]] = bucket["scores"]
 
+            if set(scores_by_algo) != participating:
+                continue
             if len(scores_by_algo) < min_engines:
                 continue
 
@@ -3038,10 +3038,6 @@ class CascadeEngine(_MLEngineBase):
 
             try:
                 engine = get_similarity_engine(sub_cfg)
-                if isinstance(engine, SimilarityEngine):
-                    # Cascade stage 1 passes MS1-gated pairs as 0.0 sentinels
-                    # (tests/test_scientific_validation.py pins this contract).
-                    engine.emit_da_ms1_gate_sentinels = True
                 self._stages.append((algo, engine))
             except Exception:
                 logger.warning(
@@ -3261,7 +3257,9 @@ class CascadeEngine(_MLEngineBase):
         spectra that produced at least one hit above the stage threshold
         are passed to the next stage.  This narrows the candidate set
         progressively, reserving expensive models for the most promising
-        candidates.
+        candidates.  Survival is judged per ``(query, reference)`` pair: a
+        final result must have been evaluated and passed by every earlier
+        stage for that same pair, so batch composition never matters.
 
         When ``hnsw_enabled`` is True, an optional Phase 0 retrieves a small
         candidate set per query from a HNSW (Hierarchical Navigable Small
@@ -3428,6 +3426,11 @@ class CascadeEngine(_MLEngineBase):
         # Phase 1: run stages sequentially, winnowing the reference set
         # ------------------------------------------------------------------
 
+        # Pair-level eligibility: a final result must have been evaluated, and
+        # passed, by every earlier stage for the same (query, reference) pair.
+        # Reference-level narrowing below only avoids rescoring references that
+        # no query kept; it does not make a pair eligible for another query.
+        surviving_pairs_per_stage: list[set[tuple[str, str]]] = []
         for stage_idx, (algo, engine) in enumerate(self._stages):
             is_last = stage_idx == len(self._stages) - 1
             stage_threshold = upper_bound if is_last else lower_bound
@@ -3469,12 +3472,23 @@ class CascadeEngine(_MLEngineBase):
 
             if is_last:
                 # Final stage: these are the results to return (after
-                # applying top_n).
-                final_results = stage_results
+                # applying top_n), restricted to pairs every earlier stage
+                # evaluated and passed.
+                final_results = [
+                    res
+                    for res in stage_results
+                    if all(
+                        (res["query_id"], res["reference_id"]) in surviving_pairs
+                        for surviving_pairs in surviving_pairs_per_stage
+                    )
+                ]
             else:
-                # Intermediate stage: collect reference IDs that survived
-                # and use them to filter the reference set for the next
-                # stage.
+                # Intermediate stage: record surviving pairs, then collect
+                # reference IDs that survived and use them to filter the
+                # reference set for the next stage.
+                surviving_pairs_per_stage.append(
+                    {(res["query_id"], res["reference_id"]) for res in stage_results}
+                )
                 surviving_ref_ids: set[str] = set()
                 for res in stage_results:
                     surviving_ref_ids.add(res["reference_id"])
