@@ -740,8 +740,18 @@ def _build_results_dataframe(
 
     if query_spectra is not None:
         q_ids, q_mzs, query_times_seconds, query_time_sources = [], [], [], []
+        q_source_ids: list[Optional[str]] = []
+        q_source_indices: list[Optional[int]] = []
         for q in query_spectra:
             q_ids.append(str(q.get("id")))
+            source_id = q.get("massflow_source_id")
+            q_source_ids.append(None if source_id is None else str(source_id))
+            source_index = q.get("massflow_source_index")
+            q_source_indices.append(
+                source_index
+                if isinstance(source_index, int) and not isinstance(source_index, bool)
+                else None
+            )
             q_mzs.append(_optional_float(q.get("precursor_mz")))
             normalized_time = normalize_retention_time(q)
             query_times_seconds.append(normalized_time.get("retention_time"))
@@ -756,6 +766,8 @@ def _build_results_dataframe(
         base_df = pl.DataFrame(
             {
                 "query_id": q_ids,
+                "query_source_id": q_source_ids,
+                "query_source_index": q_source_indices,
                 "query_precursor_mz": q_mzs,
                 "query_retention_time": query_times_seconds,
                 "query_retention_time_seconds": query_times_seconds,
@@ -764,6 +776,8 @@ def _build_results_dataframe(
             },
             schema={
                 "query_id": pl.Utf8,
+                "query_source_id": pl.Utf8,
+                "query_source_index": pl.Int64,
                 "query_precursor_mz": pl.Float64,
                 "query_retention_time": pl.Float64,
                 "query_retention_time_seconds": pl.Float64,

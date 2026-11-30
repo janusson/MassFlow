@@ -38,6 +38,11 @@ Unreleased section and current documentation take precedence.
   instead of being resolved arbitrarily. End-to-end tests confirm that a
   negative-mode query with scan-level polarity and an unsigned charge never pairs
   with a positive `[M+H]+` reference.
+- **Query source identity is exported separately from display labels:** new
+  CSV columns `query_source_id` (the input identifier, blank if none) and
+  `query_source_index` (reader position before quarantine). A file repeating an
+  identifier yields deduplicated labels such as `dup_1`, which previously could be
+  mistaken for a different source record named `dup_1`.
 - **Native IDs are file-local:** mzML native IDs label query results. Library
   ingestion does not use them as record IDs, because they repeat across
   acquisitions; it keeps the generated content/ordinal ID and stores the native ID

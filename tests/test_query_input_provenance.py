@@ -512,3 +512,49 @@ def test_annotate_rejects_cross_polarity_pairs_end_to_end(
     hits = {row["query_id"]: row for row in rows if row.get("reference_name")}
     assert set(hits) == {"scan=2"}
     assert float(hits["scan=2"]["score"]) == pytest.approx(1.0, abs=1e-9)
+
+
+def test_exported_source_identity_is_independent_of_display_labels(
+    tmp_path: Path,
+) -> None:
+    """Deduplicated labels never stand in for source identity.
+
+    Source records with IDs ``dup``, ``dup`` and ``dup_1`` receive the distinct
+    display labels ``dup``, ``dup_1`` and ``dup_1_1``. The label ``dup_1``
+    belongs to the *second* ``dup`` record, so each row must also carry the
+    record's own source ID and position.
+    """
+    query_path = tmp_path / "queries.mgf"
+    library_path = tmp_path / "library.msp"
+    output_dir = tmp_path / "results"
+    records = []
+    for source_id in ("dup", "dup", "dup_1"):
+        record = _caffeine_query(source_id, CAFFEINE_FRAGMENTS)
+        record.set("id", source_id)
+        records.append(record)
+    unlabelled = _caffeine_query("no_id", CAFFEINE_FRAGMENTS)
+    save_as_mgf(records + [unlabelled], str(query_path))
+    save_as_msp([_positive_caffeine_reference()], str(library_path))
+    config = MassFlowConfig(
+        project=ProjectConfig(output_directory=output_dir),
+        input=InputConfig(
+            input_path=query_path, library_path=library_path, format="mgf"
+        ),
+        similarity=SimilarityConfig(
+            min_score=0.7, min_matched_peaks=3, fdr_threshold=1.0
+        ),
+        processing=ProcessingConfig(min_peaks=1, noise_threshold=0.0),
+    )
+    run_annotation_pipeline(config)
+    with open(output_dir / "queries_results.csv", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    identity = sorted(
+        (row["query_source_index"], row["query_source_id"], row["query_id"])
+        for row in rows
+    )
+    assert identity == [
+        ("0", "dup", "dup"),
+        ("1", "dup", "dup_1"),
+        ("2", "dup_1", "dup_1_1"),
+        ("3", "", "queries_query_3"),
+    ]

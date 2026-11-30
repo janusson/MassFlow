@@ -735,6 +735,11 @@ def _process_single_file(
         seen_ids = set()
         for i, q in enumerate(query_spectra):
             base_id = q.get("id")
+            # Source identity is exported separately from the display label
+            # (query_source_id / query_source_index), so a deduplicated label
+            # such as "X_1" is never mistaken for a source record called "X_1".
+            # This sets one bookkeeping key on a pipeline-owned spectrum.
+            q.set("massflow_source_id", None if base_id is None else str(base_id))
             if base_id is None:
                 source_index = q.get("massflow_source_index")
                 ordinal = source_index if isinstance(source_index, int) else i
