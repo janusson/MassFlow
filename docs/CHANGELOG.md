@@ -53,6 +53,12 @@ Unreleased section and current documentation take precedence.
   (`input.file_path`, `similarity.tolerance_unit`) or set the query `format` to
   `sqlite`. Every configuration block in the docs is now checked against the strict
   schema by `tests/test_docs_config_examples.py`.
+- **Rejection categories reach the report sidecar (#132):** the per-file
+  `.report.yaml` now carries `rejection_counts` by category (for example
+  `Non-finite precursor_mz`, `Missing precursor_mz`, `Conflicting polarity
+  metadata`, physical-integrity and processing drops) beside the existing total.
+  Previously categories appeared only in the quarantine log or the opt-in
+  diagnostics file. PR #137's broader lineage changes are not merged.
 - **Native IDs are file-local:** mzML native IDs label query results. Library
   ingestion does not use them as record IDs, because they repeat across
   acquisitions; it keeps the generated content/ordinal ID and stores the native ID
