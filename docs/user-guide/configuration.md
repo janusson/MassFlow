@@ -55,8 +55,8 @@ Controls how spectra are cleaned and filtered *before* they are scored. See the 
 ```yaml
 processing:
   clean_metadata: true
-  filter_by_intensity: true
-  noise_threshold: 1000.0
+  filter_by_intensity: true   # off by default and in the `massflow init` template
+  noise_threshold: 1000.0     # absolute: set it against your data's intensity scale
   min_intensity: 0.0
   filter_min_peaks: true
   min_peaks: 5
@@ -76,7 +76,7 @@ similarity:
 ```
 *   `algorithm`: The core engine. Stable choices are `"cosine"` and `"modified_cosine"`; `"spec2vec"` and `"ms2deepscore"` require the `ml` extra; `"consensus"` and `"cascade"` combine multiple engines (see the [Similarity API](../api/similarity.md)).
 *   `ms1_tolerance`: Precursor mass tolerance (in `Da`).
-*   `resolution_ppm`: Optional: Precursor mass resolution (in `ppm`). Overrides `ms1_tolerance` if set.
+*   `resolution_ppm`: Optional precursor mass tolerance in ppm. For cosine's sparse MS1 prefilter, this overrides `ms1_tolerance`. When both precursor masses are positive and finite, a pair is eligible for scoring if `abs(query_mz - reference_mz) / reference_mz * 1e6 <= resolution_ppm` in float64. The window is inclusive. Use a finite, non-negative tolerance. Missing precursor metadata follows the existing bypass rules.
 *   `ms2_tolerance`: Fragment mass tolerance (typically in `Da`).
 *   `min_score`: The absolute minimum score required to keep a hit.
 *   `min_matched_peaks`: Minimum number of matched fragment peaks.
@@ -199,9 +199,10 @@ relying on retention-time filtering. A unit lost before storage cannot be recove
 from its plain numeric value. Retention-time comparison also requires comparable
 chromatographic methods; matching numeric units does not establish method transfer.
 
-The combined stabilization and retention-time implementation uses processing
-semantics revision 5. It includes the precursor, fragment-window, charge/adduct,
-and record-identity corrections from revision 4 plus canonical seconds and
-source-unit evidence. Managed caches from either predecessor rebuild once; the
+The current implementation uses processing-semantics revision 7. It includes
+the precursor, fragment-window, charge/adduct, and record-identity corrections
+from revision 4, canonical seconds and source-unit evidence (revision 5),
+duplicate-fragment quarantine (revision 6), and mzML native IDs and scan
+polarity (revision 7). Managed caches from any predecessor rebuild once; the
 next unchanged run reuses the replacement. Explicit persistent stores retain
 the manual-rebuild requirement above.

@@ -188,7 +188,11 @@ input:
 
 processing:
   clean_metadata: true
-  filter_by_intensity: true
+  # Absolute intensity filtering is off, as in the model defaults.
+  # noise_threshold is in the data's own intensity units: libraries scaled
+  # to a maximum of 999 or 100 lose every peak at 1000. Enable it only after
+  # checking the intensity scale of both queries and library.
+  filter_by_intensity: false
   noise_threshold: 1000.0
   reduce_to_top_n_peaks: true
   n_max: 100
@@ -441,7 +445,13 @@ def run_db_build(
         )
         cleaned_spectra = processing.process_spectra(raw_spectra, cfg.processing)
 
-        added = store.add_spectra(cleaned_spectra, category=category)
+        from MassFlow.library import EmptyPeakCounter, log_empty_reference_spectra
+
+        empty_counter = EmptyPeakCounter()
+        added = store.add_spectra(
+            empty_counter.wrap(cleaned_spectra), category=category
+        )
+        log_empty_reference_spectra(empty_counter.count, added, Path(input))
         if ingestion_rejections:
             from MassFlow.library import summarize_rejection_reasons
 
@@ -474,9 +484,19 @@ def run_db_build(
             processing_fingerprint=processing_fingerprint(cfg.processing),
             config_digest_sha256=normalized["config_digest_sha256"],
             details=(
-                {"raw_ingestion_rejections": dict(ingestion_rejections)}
-                if ingestion_rejections
-                else None
+                {
+                    **(
+                        {"raw_ingestion_rejections": dict(ingestion_rejections)}
+                        if ingestion_rejections
+                        else {}
+                    ),
+                    **(
+                        {"empty_references_after_processing": empty_counter.count}
+                        if empty_counter.count
+                        else {}
+                    ),
+                }
+                or None
             ),
         )
         store.close()
@@ -711,6 +731,19 @@ def run_db_inspect(
         raise typer.Exit(1)
 
 
+def _input_revision(input_path: Path, backend: str) -> Optional[int]:
+    """Oldest processing-semantics revision of a merge input, or None if unknown."""
+    if backend != "sqlite":
+        return None
+    try:
+        from MassFlow.library import store_processing_revision
+
+        return store_processing_revision(input_path)
+    except Exception:  # provenance is advisory; an unreadable input stays unknown
+        logger.debug("Could not read build provenance of %s", input_path, exc_info=True)
+        return None
+
+
 @db_app.command("merge")
 def run_db_merge(
     inputs: List[str] = typer.Option(
@@ -780,6 +813,9 @@ def run_db_merge(
                             "path": str(in_path),
                             "backend": in_backend,
                             "spectra_added": added,
+                            "processing_semantics_revision": _input_revision(
+                                in_path, in_backend
+                            ),
                         }
                     )
                     if added == 0:
@@ -812,6 +848,9 @@ def run_db_merge(
                     "path": str(in_path),
                     "backend": in_backend,
                     "spectra_added": added,
+                    "processing_semantics_revision": _input_revision(
+                        in_path, in_backend
+                    ),
                 }
             )
 

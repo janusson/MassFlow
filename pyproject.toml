@@ -1,7 +1,7 @@
 [project]
 name = "massflow-msms"
-version = "0.1.0"
-description = "Reproducible MS/MS reference-library candidate retrieval and annotation-evidence toolkit."
+version = "0.1.0a1"
+description = "Exploratory MS/MS reference-library candidate retrieval and annotation-evidence toolkit."
 readme = "README.md"
 license = {text = "MIT"}
 classifiers = [
@@ -14,7 +14,12 @@ requires-python = ">=3.13,<3.14"
 dependencies = [
     "grpcio>=1.60.0",
     "lxml",
-    "matchms>=0.27.0",
+    # matchms 1.0 changed calculate_scores (no `references=` keyword); an
+    # unpinned install resolved 1.0.0 and every annotate run failed. Below
+    # 0.33.1: sparse_array lacks `progress_bar` (added in 0.32, used by the
+    # cosine path) and psims, which pyteomics >= 5 needs to read mzML, is not
+    # pulled in. Locked/qualified: 0.33.1; 0.34.0 also verified end to end.
+    "matchms>=0.33.1,<1.0",
     "numpy>=1.26.4",
     "packaging>=26.0",
     "polars>=0.20.0",
@@ -94,13 +99,16 @@ dev = [
 ignore_missing_imports = true
 plugins = ["pydantic.mypy"]
 # Exclude root-level scratch scripts and generated MkDocs output
-exclude = ["repro_isotope\\.py", "^site/"]
+# Verbatim as-run release-verification probes are evidence, not product code.
+exclude = ["repro_isotope\\.py", "^site/", "^docs/validation/release-0\\.1\\.0a1/probes/"]
 
 [tool.ruff]
 # Generated protobuf/gRPC stubs are not linted.
 extend-exclude = [
     "src/MassFlow/streaming/generated",
     "src/MassFlow/generated",
+    # Verbatim as-run release-verification probes (evidence, kept unedited).
+    "docs/validation/release-0.1.0a1/probes",
 ]
 
 [tool.pytest.ini_options]

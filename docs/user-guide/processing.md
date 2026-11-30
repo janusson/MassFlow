@@ -40,6 +40,14 @@ processing:
   mode: "positive"
 ```
 
+!!! warning "`mode` overrides declared polarity"
+    `mode` overwrites `ionmode` on **every** processed spectrum — query spectra and
+    reference-library spectra alike — and the polarity gate uses that value. Set it
+    only when every query and library spectrum truly shares that polarity. A
+    reference whose declared adduct contradicts the injected mode is excluded, and
+    library entries without an adduct take the injected polarity whatever they were
+    acquired in.
+
 ---
 
 ## Peak Processing
@@ -58,7 +66,7 @@ processing:
   noise_threshold: 1000.0
 ```
 *   `filter_by_intensity`: Master toggle for noise removal.
-*   `noise_threshold`: The absolute minimum intensity a peak must have to be retained. (If set to `0.0`, MassFlow will fall back to checking the `min_intensity` field).
+*   `noise_threshold`: The absolute minimum intensity a peak must have to be retained. (If set to `0.0`, MassFlow will fall back to checking the `min_intensity` field). The value is in the data's own intensity units, and it is applied before normalization to both queries and library. A library scaled to a maximum of 999 or 100 loses every peak at `1000`. Intensity filtering is off by default and in the `massflow init` template. If enabling it leaves spectra with no peaks, MassFlow warns, flags the file `empty_query_spectra_after_processing`, and records `empty_references_after_processing` in library-build provenance.
 
 ### 2. Minimum Peak Count
 
@@ -134,9 +142,12 @@ algorithm change alters processing even if the configuration stays identical;
 it is independent of package versions and Git SHAs. It is also recorded in
 library-build provenance.
 
-The integrated candidate uses processing-semantics revision 4. It covers
+The current candidate uses processing-semantics revision 7. Revision 4 covers
 missing-precursor normalization, fragment-only m/z windows, charge/adduct
-consistency and per-acquisition source identity. Earlier config-only and
+consistency and per-acquisition source identity; revision 5 adds canonical
+retention-time seconds and source-unit evidence; revision 6 quarantines spectra
+with exact duplicate fragment m/z rows; revision 7 keeps mzML native spectrum IDs
+and positive/negative scan polarity. Earlier config-only and
 standalone revisions invalidate managed SQLite, Zarr and hybrid caches built
 from raw files. Staged replacement rebuilds without mixing old/new rows, then
 reuses a compatible rebuilt cache.

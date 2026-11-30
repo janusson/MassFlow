@@ -42,7 +42,7 @@ import logging
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Iterator, Literal, Optional
+from typing import Any, Iterable, Iterator, Literal, Optional
 
 import numpy as np
 from matchms import Spectrum
@@ -53,13 +53,15 @@ from MassFlow.storage import SpectralStore, create_spectral_store
 
 logger = logging.getLogger(__name__)
 
-# Revision 6 adds the strict raw-ingestion policy that quarantines spectra with
-# exact duplicate fragment m/z rows, to revision 5 (canonical retention-time
-# seconds and source-unit evidence) and revision 4 (missing precursors,
-# fragment-only m/z windows, charge/adduct consistency, and acquisition-record
-# identity). A stricter reader must not reuse spectra accepted by an older
-# ingestion policy, so this union invalidates all earlier prepared caches.
-PROCESSING_SEMANTICS_REVISION = 6
+# Revision 7 keeps the mzML native spectrum ID and positive/negative scan
+# polarity (as ``ionmode``) that the matchms mzML importer discarded, on top of
+# revision 6 (quarantine of spectra with exact duplicate fragment m/z rows),
+# revision 5 (canonical retention-time seconds and source-unit evidence) and
+# revision 4 (missing precursors, fragment-only m/z windows, charge/adduct
+# consistency, and acquisition-record identity). Caches prepared from mzML under
+# an older reader lack record identity and polarity, so this union invalidates
+# all earlier prepared caches.
+PROCESSING_SEMANTICS_REVISION = 7
 
 # Extension of MassFlow-native stores (opened directly by workers).
 _STORE_EXTENSIONS = {".db", ".sqlite", ".zarr"}
@@ -327,6 +329,123 @@ def processing_fingerprint(processing_config: ProcessingConfig) -> str:
 _processing_fingerprint = processing_fingerprint
 
 
+def build_processing_revision(build: dict[str, Any]) -> Optional[int]:
+    """Recover the processing-semantics revision a recorded library build used.
+
+    The recorded ``processing_fingerprint`` hashes the revision together with
+    the build's own processing configuration, which is stored beside it.
+    Recomputing that digest for each known revision identifies the one used.
+
+    Parameters
+    ----------
+    build : dict
+        A ``library_builds`` row as returned by ``SpectralDatabase.get_library_builds``.
+
+    Returns
+    -------
+    int or None
+        The matching revision, or None when the row cannot be attributed.
+
+    Examples
+    --------
+    >>> build_processing_revision({"processing_config": None})
+    """
+    recorded = build.get("processing_fingerprint")
+    processing = build.get("processing_config")
+    if not isinstance(recorded, str) or not isinstance(processing, dict):
+        return None
+    for revision in range(PROCESSING_SEMANTICS_REVISION, 0, -1):
+        payload = {"processing_semantics_revision": revision, "processing": processing}
+        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+        if hashlib.sha256(canonical.encode("utf-8")).hexdigest() == recorded:
+            return revision
+    return None
+
+
+def store_processing_revision(store_path: Path) -> Optional[int]:
+    """Return the oldest processing-semantics revision recorded for a store.
+
+    Every build row counts, so a new build appended to an old store does not
+    hide its older records. A ``db merge`` row contributes the revisions it
+    recorded for each input database.
+
+    Parameters
+    ----------
+    store_path : Path
+        Explicit SQLite store (``.db``/``.sqlite``).
+
+    Returns
+    -------
+    int or None
+        The oldest attributable revision, or None when the store has no build
+        provenance or any build (or merge input) cannot be attributed.
+
+    Examples
+    --------
+    >>> # store_processing_revision(Path("library.db"))
+    """
+    from MassFlow.database import SpectralDatabase
+
+    database = SpectralDatabase(store_path)
+    try:
+        builds = database.get_library_builds(limit=100_000)
+    finally:
+        database.close()
+    revisions: list[Optional[int]] = []
+    for build in builds:
+        details = build.get("details")
+        merged_sources = (
+            details.get("merged_sources") if isinstance(details, dict) else None
+        )
+        if isinstance(merged_sources, list):
+            for source in merged_sources:
+                value = (
+                    source.get("processing_semantics_revision")
+                    if isinstance(source, dict)
+                    else None
+                )
+                revisions.append(value if isinstance(value, int) else None)
+        else:
+            revisions.append(build_processing_revision(build))
+    if not revisions or any(revision is None for revision in revisions):
+        return None
+    return min(revision for revision in revisions if revision is not None)
+
+
+def _warn_if_store_predates_current_semantics(store_path: Path) -> None:
+    """Log a warning when an explicit store was built under older semantics.
+
+    Explicit stores are never reprocessed. Records built from mzML before
+    revision 7 lack scan polarity and native IDs, and an unsigned charge state
+    could have labelled a negative-mode spectrum positive.
+    """
+    if store_path.suffix.lower() not in {".db", ".sqlite"}:
+        return
+    try:
+        revision = store_processing_revision(store_path)
+    except Exception:  # provenance is advisory; never block a run on it
+        logger.debug("Could not read build provenance of %s", store_path, exc_info=True)
+        return
+    if revision == PROCESSING_SEMANTICS_REVISION:
+        return
+    described = (
+        f"processing-semantics revision {revision}"
+        if revision is not None
+        else "an unrecorded or unknown processing-semantics revision"
+    )
+    logger.warning(
+        "Library store %s contains records built under %s (current revision %d) "
+        "and is not reprocessed. Rebuild it from its raw source into a new "
+        "destination before relying on polarity filtering or record provenance: "
+        "before revision 7, mzML-derived records lack scan polarity and native "
+        "IDs, and an unsigned charge state could label a negative-mode spectrum "
+        "positive.",
+        store_path,
+        described,
+        PROCESSING_SEMANTICS_REVISION,
+    )
+
+
 def summarize_rejection_reasons(rejections: dict[str, int], limit: int = 3) -> str:
     """Render rejection counts for logs and build provenance.
 
@@ -355,6 +474,65 @@ def summarize_rejection_reasons(rejections: dict[str, int], limit: int = 3) -> s
     if remaining > 0:
         rendered += f"; +{remaining} more reason(s)"
     return rendered
+
+
+class EmptyPeakCounter:
+    """Count spectra that reach storage with no fragment peaks.
+
+    Empty spectra survive processing by documented policy (see the processing
+    guide); this observer only makes the loss of spectral evidence visible.
+
+    Examples
+    --------
+    >>> counter = EmptyPeakCounter()
+    >>> stored = list(counter.wrap(iter([])))
+    >>> counter.count
+    0
+    """
+
+    def __init__(self) -> None:
+        self.count = 0
+
+    def wrap(self, spectra: Iterable[Optional[Spectrum]]) -> Iterator[Spectrum]:
+        """Yield spectra unchanged, counting those whose peak list is empty."""
+        # One check per spectrum record, not a loop over peak arrays.
+        for spectrum in spectra:
+            if spectrum is None:
+                continue
+            if spectrum.peaks.mz.size == 0:
+                self.count += 1
+            yield spectrum
+
+
+def log_empty_reference_spectra(
+    empty_count: int, total_count: int, source: Path
+) -> None:
+    """Warn when stored reference spectra have no fragment peaks left.
+
+    Parameters
+    ----------
+    empty_count : int
+        Number of stored reference spectra with an empty peak list.
+    total_count : int
+        Number of reference spectra stored.
+    source : Path
+        Raw library file the spectra were processed from.
+
+    Examples
+    --------
+    >>> log_empty_reference_spectra(0, 10, Path("library.msp"))  # no warning
+    """
+    if not empty_count:
+        return
+    logger.warning(
+        "%d of %d reference spectra have no fragment peaks left after peak "
+        "processing of %s; they cannot match any query. Check "
+        "noise_threshold/min_intensity against the library's intensity scale "
+        "and the configured m/z window.",
+        empty_count,
+        total_count,
+        source,
+    )
 
 
 def _store_is_fresh(
@@ -446,10 +624,13 @@ def _build_prepared_library_store(
             processed = processing.process_spectra(
                 raw, config.processing, rejection_reporter=_collect_physics_rejection
             )
-            count = store.add_spectra(processed, category="library")
+            empty_counter = EmptyPeakCounter()
+            count = store.add_spectra(empty_counter.wrap(processed), category="library")
         except Exception:
             store.close()
             raise
+        empty_reference_count = empty_counter.count
+        log_empty_reference_spectra(empty_reference_count, count, library_path)
         if ingestion_rejections:
             logger.warning(
                 "Quarantined %d reference spectra during raw ingestion of %s: %s",
@@ -482,6 +663,8 @@ def _build_prepared_library_store(
         build_details: dict[str, Any] = {"annotate_prepared_store": True}
         if ingestion_rejections:
             build_details["raw_ingestion_rejections"] = dict(ingestion_rejections)
+        if empty_reference_count:
+            build_details["empty_references_after_processing"] = empty_reference_count
         build_id = record_library_build_provenance(
             store,
             logger_tag=f"annotate library store {store_path}",
@@ -586,6 +769,7 @@ def prepare_library(
 
     extension = library_path.suffix.lower()
     if extension in _STORE_EXTENSIONS:
+        _warn_if_store_predates_current_semantics(library_path)
         spec = LibrarySpec(
             path=library_path,
             kind="store",

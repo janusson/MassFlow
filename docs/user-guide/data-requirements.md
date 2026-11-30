@@ -37,6 +37,25 @@ remain caller-managed; rebuild or check them for duplicate fragment rows before
 interpreting matched-peak counts as distinct ion evidence. This check does not
 establish fragment identity, identification specificity, or calibrated FDR.
 
+### mzML identity and polarity
+For mzML input, MassFlow keeps each MS2 spectrum's native `id` (for example
+`controllerType=0 controllerNumber=1 scan=17`) as the query identifier and
+records the `positive scan` / `negative scan` term as `ionmode`. The scan
+polarity takes precedence over an unsigned `charge state` in the polarity gate,
+so a negative-scan query cannot be paired with a positive-mode reference. A
+spectrum with no scan-polarity term and no signed charge remains
+polarity-unknown and is not polarity-filtered. The reader keeps the declared
+charge state; metadata cleaning (matchms `correct_charge`, part of
+`clean_metadata`) then re-signs it to match `ionmode`. Conflicting source terms
+are resolved, not flagged. If both `positive scan` and `negative scan` are present,
+no `ionmode` is recorded and polarity falls back to the charge. If the scan term
+and a signed charge disagree, the scan term wins. Native IDs label queries only.
+In a library they repeat across acquisitions, so the library record ID stays a
+generated content/ordinal ID and the native ID is kept as the original ID. For
+formats without a record identifier, the fallback label
+`<file stem>_query_<n>` uses the zero-based position of the MS2 record in the
+source file, counted before any spectrum is quarantined.
+
 ### Charge Imputation
 If the `charge` is missing, the `matchms` filtering sequence (`make_charge_int`) will attempt to derive it. If the charge cannot be determined, the strict 5 ppm mass comparison is skipped for that spectrum (an unknown charge disables the check per the `SpectrumMetadata` contract); the spectrum remains analyzable through classical cosine scoring.
 

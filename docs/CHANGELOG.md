@@ -7,6 +7,92 @@ Unreleased section and current documentation take precedence.
 
 ## [Unreleased]
 
+## [0.1.0a1] - 2026-11-17
+
+> **Exploratory alpha scope:** MassFlow `0.1.0a1` is **exploratory MS/MS candidate-retrieval software**, not validated compound-identification software. Statistical FDR calibration and optional experimental capabilities (`[chem]`, `[ml]`, `[hnsw]`, `[watch]`, `[tui]`, non-conformant `mztab` export, `consensus`, `cascade`, routing, Zarr/hybrid stores, and gRPC streaming) remain outside the qualified release.
+
+### Confidence, Provenance & Benchmark Corrections (pre-0.1.0a1)
+
+- **Confidence filtering separation (#146):** Kept candidate eligibility/ranking, confidence estimation, and `fdr_threshold` filtering distinct. When `confidence.state == "unavailable"` (empty decoy null), eligible score-ranked candidates are retained as uncalibrated and explicitly flagged as **not confidence-filtered** (both in CLI warnings and report sidecars) rather than silently discarded by the legacy `1/N` rank diagnostic. Filtering on `confidence_q_value <= fdr_threshold` remains preserved when decoys compete (`estimated_uncalibrated`), which stays explicitly uncalibrated (not validated FDR control).
+- **Dependency provenance resolution (#147):** Fixed `_dependency_versions()` in `MassFlow.workflow` using `packaging.requirements.Requirement` so `run_provenance.json` records resolved package names and installed versions without PEP 508 constraint strings, and updated `AGENTS.md` `massflow db inspect`/`merge` examples.
+- **Benchmark accounting & identity separation (#144, #145):** Aligned preprocessing rejection accounting across benchmark reporting/corpus runs and separated `INCHIKEY`-based connectivity matching from exact-reference fallback (`identity_metric_levels`) without label leakage.
+- **Build/CI alignment (#148):** Updated `Makefile` targets (`lock-check`, `test-core`, `test-scientific`, `test-optional`, `--cov-report=xml`) to match CI workflows.
+- **Non-finite precursor hardening (`90335f3`):** `SpectrumMetadata.precursor_mz` rejects `inf`/`NaN`, and the acceleration, Zarr and diagnostics boundaries reject or categorise non-finite precursor m/z.
+
+### Fixed — query input fidelity (release verification)
+
+- **mzML scan polarity was discarded:** the matchms mzML importer ignores the
+  `positive scan`/`negative scan` terms. A negative-mode MS2 spectrum *without* a
+  `charge state` reached the polarity gate as polarity-unknown. One *with* the
+  unsigned `charge state=1` that converters commonly write was inferred to be
+  **positive** by metadata cleaning. Either way it could be paired with
+  positive-mode `[M+H]+` references (reproduced as a cosine 1.0 cross-polarity
+  candidate). MassFlow now records the scan term as `ionmode`, which takes
+  precedence over an unsigned charge state. The reader keeps the declared charge;
+  metadata cleaning (matchms `correct_charge`) then re-signs it to match `ionmode`.
+- **Native IDs are file-local:** mzML native IDs label query results. Library
+  ingestion does not use them as record IDs, because they repeat across
+  acquisitions; it keeps the generated content/ordinal ID and stores the native ID
+  as the original ID, so merged mzML libraries stay unique.
+- **Explicit stores built under older semantics are flagged:** `annotate` warns
+  when an explicit `.db`/`.sqlite` library contains records built under an earlier
+  processing-semantics revision, or when the store has no attributable build
+  provenance. The revision is recovered from each build's recorded fingerprint,
+  and the oldest build counts, so appending a new build does not hide older
+  records. `db merge` now records each input's revision, so merged stores are
+  attributed correctly. A store built from mzML before
+  revision 7 may hold negative-mode records labelled positive; rebuild it from the
+  raw source into a new destination.
+- **mzML native spectrum IDs were discarded:** query results now carry the mzML
+  `spectrum/@id` (e.g. `... scan=17`) as `query_id`.
+- **Fallback query labels shifted after a rejection:** unlabelled queries were
+  numbered after quarantine, so one rejected spectrum gave every later query the
+  ordinal of a different source record. `<stem>_query_<n>` now uses the source
+  ordinal recorded before validation.
+- **Spectra emptied by peak processing were silent:** with the `massflow init`
+  template (`filter_by_intensity: true`, absolute `noise_threshold: 1000`) and data
+  scaled to a maximum intensity of 999, every fragment peak was removed and every
+  query was reported `Unknown` with no warning. The empty-spectrum policy is
+  unchanged, but zero-peak queries now add a warning and the
+  `empty_query_spectra_after_processing` degraded flag, and `annotate`/`db build`
+  warn about zero-peak references and record `empty_references_after_processing`
+  in the library-build provenance.
+- **Unpinned installs resolved an incompatible matchms:** `pip install` of the wheel
+  without the lockfile resolved matchms 1.0.0, whose `calculate_scores` rejects the
+  `references=` keyword, so every `massflow annotate` run failed. The core
+  requirement is now `matchms>=0.33.1,<1.0` (locked 0.33.1; 0.34.0 also verified
+  end to end in a fresh unpinned environment). Below 0.33.1 the cosine path's
+  `sparse_array(progress_bar=...)` call fails, and psims (needed by pyteomics >= 5
+  for mzML) is not pulled in.
+- **`massflow init` template disables absolute intensity filtering:** the generated
+  template now sets `filter_by_intensity: false`, matching the model default.
+  Explicitly configured filtering and the empty-spectrum warnings are unchanged.
+- **MS1 ppm prefilter eligibility (#152, independently reviewed `ea64a55`):** the ppm
+  window uses the reference-relative predicate
+  `abs(query_mz - reference_mz) / reference_mz * 1e6 <= resolution_ppm`, with
+  conservative float64 interval retrieval. Unscored cells cannot become results when
+  both gates are disabled.
+- **Da-window eligibility at zero gates:** with `min_score=0` and
+  `min_matched_peaks=0`, cosine returned references outside the default Da window
+  (`ms1_tolerance`) as score-0 candidates. The #152 eligibility mask now applies to
+  the Da window too. The inclusive `query_mz +/- ms1_tolerance` policy is unchanged.
+  This reverses the previously documented "preserved for compatibility"
+  unattributable-row behaviour. Four known-answer tests that read the unscored
+  0.0 cell as a cosine score were updated.
+- **Experimental consensus/cascade eligibility (owner decision):** these engines
+  consumed that unscored row as an implicit "MS1-gated = 0.0" sentinel in Da mode,
+  but re-weighted it away in ppm mode. A precursor-shifted pair therefore scored
+  0.5 (Da) versus 1.0 (ppm). Computed zero, ineligible and not-evaluated are now
+  distinct. A consensus candidate must be evaluated by every participating
+  sub-engine, and cascade survival is per (query, reference) pair, so results no
+  longer depend on batch composition. The consensus and cascade golden entries
+  were regenerated through the independent reference implementation in
+  `tests/scientific_validation/generate_ground_truth.py`. Other golden entries
+  are unchanged.
+- Processing-semantics revision 7: managed caches prepared from mzML under the old
+  reader rebuild once. Explicit persistent stores built from mzML are not rewritten;
+  rebuild them from the raw source into a new destination.
+
 ### Removed
 
 - Removed the unsupported `massflow tutorial` CLI command. The synthetic generator

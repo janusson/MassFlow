@@ -75,7 +75,7 @@
       },
       "warnings": [
         "Small reference library (7 spectra): target-decoy FDR calibration is unvalidated; inspect surviving decoy counts and confidence_state. Library size alone establishes no error bound.",
-        "No decoy hits survived scoring; q-values are uncalibrated (legacy 1/N rank diagnostic). FDR claims are not supported for this file. Decoys were generated and scored (42 decoy pairs); the best decoy score was 0.0000, below the configured gates \u2014 no decoy-based false-positive estimate is possible at this configuration."
+        "No decoy hits survived scoring; q-values are uncalibrated (legacy 1/N rank diagnostic). FDR claims are not supported for this file. Decoys were generated and scored (30 decoy pairs); the best decoy score was 0.0000, below the configured gates \u2014 no decoy-based false-positive estimate is possible at this configuration."
       ],
       "degraded_mode_flags": [
         "decoy_null_empty",
@@ -676,16 +676,16 @@
           "rt_tolerance": null
         }
       },
-      "csv_sha256": "754b92c9d35e9b1bc16375396820ae24ae390b8d33102e7a3500b9d1d045208d",
+      "csv_sha256": "87f0d348eab6df56fa685f4b70685ac8d54cf1224d3ab7a9689eb52506a9944e",
       "status": "success",
       "spectra_loaded": 6,
       "spectra_rejected": 1,
-      "hits_produced": 36,
+      "hits_produced": 25,
       "library_size": 7,
       "fdr_summary": {
-        "n_competing_queries": 6,
-        "n_target_competitions": 6,
-        "n_decoy_competitions": 6,
+        "n_competing_queries": 5,
+        "n_target_competitions": 5,
+        "n_decoy_competitions": 5,
         "library_size": 7
       },
       "warnings": [
@@ -696,48 +696,48 @@
         "Q_CAFFEINE_PERFECT": {
           "best_target_score": 1.0,
           "best_decoy_score": 0.0,
-          "q_value": 0.16666666666666666,
-          "p_value": 0.14285714285714285
+          "q_value": 0.2,
+          "p_value": 0.16666666666666666
         },
         "Q_CAFFEINE_NEAR": {
           "best_target_score": 0.9941215181521759,
           "best_decoy_score": 0.0,
-          "q_value": 0.16666666666666666,
-          "p_value": 0.14285714285714285
+          "q_value": 0.2,
+          "p_value": 0.16666666666666666
         },
         "Q_CAFFEINE_SHIFTED": {
-          "best_target_score": 0.5,
-          "best_decoy_score": 0.0,
-          "q_value": 0.16666666666666666,
-          "p_value": 0.14285714285714285
+          "best_target_score": null,
+          "best_decoy_score": null,
+          "q_value": 1.0,
+          "p_value": 1.0
         },
         "Q_CAFFEINE_WEAK": {
           "best_target_score": 0.9437569903654319,
           "best_decoy_score": 0.0,
-          "q_value": 0.16666666666666666,
-          "p_value": 0.14285714285714285
+          "q_value": 0.2,
+          "p_value": 0.16666666666666666
         },
         "Q_MANY_PEAKS": {
-          "best_target_score": 0.9996355022735515,
+          "best_target_score": 0.9996355022735519,
           "best_decoy_score": 0.0,
-          "q_value": 0.16666666666666666,
-          "p_value": 0.14285714285714285
+          "q_value": 0.2,
+          "p_value": 0.16666666666666666
         },
         "Q_NO_RT": {
           "best_target_score": 1.0,
           "best_decoy_score": 0.0,
-          "q_value": 0.16666666666666666,
-          "p_value": 0.14285714285714285
+          "q_value": 0.2,
+          "p_value": 0.16666666666666666
         }
       },
       "exported": {
         "Q_CAFFEINE_PERFECT": [
           {
-            "reference_name": "REF_CAFFEINE_RT_VIOLATION",
+            "reference_name": "REF_CAFFEINE",
             "score": 1.0,
             "matched_peaks": 4,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
+            "q_value": 0.2,
+            "p_value": 0.16666666666666666,
             "annotation_status": "Uncalibrated",
             "score_breakdown": "{\"cosine\":1.0,\"modified_cosine\":1.0}"
           },
@@ -745,17 +745,17 @@
             "reference_name": "REF_CAFFEINE_DUPLICATE",
             "score": 1.0,
             "matched_peaks": 4,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
+            "q_value": 0.2,
+            "p_value": 0.16666666666666666,
             "annotation_status": "Uncalibrated",
             "score_breakdown": "{\"cosine\":1.0,\"modified_cosine\":1.0}"
           },
           {
-            "reference_name": "REF_CAFFEINE",
+            "reference_name": "REF_CAFFEINE_RT_VIOLATION",
             "score": 1.0,
             "matched_peaks": 4,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
+            "q_value": 0.2,
+            "p_value": 0.16666666666666666,
             "annotation_status": "Uncalibrated",
             "score_breakdown": "{\"cosine\":1.0,\"modified_cosine\":1.0}"
           },
@@ -763,37 +763,28 @@
             "reference_name": "REF_CAFFEINE_PARTIAL",
             "score": 0.9467702576772113,
             "matched_peaks": 2,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
+            "q_value": 0.2,
+            "p_value": 0.16666666666666666,
             "annotation_status": "Uncalibrated",
             "score_breakdown": "{\"cosine\":0.9467702576772113,\"modified_cosine\":0.9467702576772113}"
-          },
-          {
-            "reference_name": "REF_CAFFEINE_PRECURSOR_VIOLATION",
-            "score": 0.5,
-            "matched_peaks": 0,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
-            "annotation_status": "Uncalibrated",
-            "score_breakdown": "{\"cosine\":0.0,\"modified_cosine\":1.0}"
           },
           {
             "reference_name": "REF_NOISE",
             "score": 0.0,
             "matched_peaks": 0,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
+            "q_value": 0.2,
+            "p_value": 0.16666666666666666,
             "annotation_status": "Uncalibrated",
             "score_breakdown": "{\"cosine\":0.0,\"modified_cosine\":0.0}"
           }
         ],
         "Q_CAFFEINE_NEAR": [
           {
-            "reference_name": "REF_CAFFEINE_RT_VIOLATION",
+            "reference_name": "REF_CAFFEINE",
             "score": 0.9941215181521759,
             "matched_peaks": 3,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
+            "q_value": 0.2,
+            "p_value": 0.16666666666666666,
             "annotation_status": "Uncalibrated",
             "score_breakdown": "{\"cosine\":0.9941215181521759,\"modified_cosine\":0.9941215181521759}"
           },
@@ -801,17 +792,17 @@
             "reference_name": "REF_CAFFEINE_DUPLICATE",
             "score": 0.9941215181521759,
             "matched_peaks": 3,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
+            "q_value": 0.2,
+            "p_value": 0.16666666666666666,
             "annotation_status": "Uncalibrated",
             "score_breakdown": "{\"cosine\":0.9941215181521759,\"modified_cosine\":0.9941215181521759}"
           },
           {
-            "reference_name": "REF_CAFFEINE",
+            "reference_name": "REF_CAFFEINE_RT_VIOLATION",
             "score": 0.9941215181521759,
             "matched_peaks": 3,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
+            "q_value": 0.2,
+            "p_value": 0.16666666666666666,
             "annotation_status": "Uncalibrated",
             "score_breakdown": "{\"cosine\":0.9941215181521759,\"modified_cosine\":0.9941215181521759}"
           },
@@ -819,82 +810,17 @@
             "reference_name": "REF_CAFFEINE_PARTIAL",
             "score": 0.9523687400279005,
             "matched_peaks": 2,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
+            "q_value": 0.2,
+            "p_value": 0.16666666666666666,
             "annotation_status": "Uncalibrated",
             "score_breakdown": "{\"cosine\":0.9523687400279005,\"modified_cosine\":0.9523687400279005}"
           },
           {
-            "reference_name": "REF_CAFFEINE_PRECURSOR_VIOLATION",
-            "score": 0.49706075907608793,
-            "matched_peaks": 0,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
-            "annotation_status": "Uncalibrated",
-            "score_breakdown": "{\"cosine\":0.0,\"modified_cosine\":0.9941215181521759}"
-          },
-          {
             "reference_name": "REF_NOISE",
             "score": 0.0,
             "matched_peaks": 0,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
-            "annotation_status": "Uncalibrated",
-            "score_breakdown": "{\"cosine\":0.0,\"modified_cosine\":0.0}"
-          }
-        ],
-        "Q_CAFFEINE_SHIFTED": [
-          {
-            "reference_name": "REF_CAFFEINE_RT_VIOLATION",
-            "score": 0.5,
-            "matched_peaks": 0,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
-            "annotation_status": "Uncalibrated",
-            "score_breakdown": "{\"cosine\":0.0,\"modified_cosine\":1.0}"
-          },
-          {
-            "reference_name": "REF_CAFFEINE_DUPLICATE",
-            "score": 0.5,
-            "matched_peaks": 0,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
-            "annotation_status": "Uncalibrated",
-            "score_breakdown": "{\"cosine\":0.0,\"modified_cosine\":1.0}"
-          },
-          {
-            "reference_name": "REF_CAFFEINE",
-            "score": 0.5,
-            "matched_peaks": 0,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
-            "annotation_status": "Uncalibrated",
-            "score_breakdown": "{\"cosine\":0.0,\"modified_cosine\":1.0}"
-          },
-          {
-            "reference_name": "REF_CAFFEINE_PARTIAL",
-            "score": 0.4733851288386057,
-            "matched_peaks": 0,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
-            "annotation_status": "Uncalibrated",
-            "score_breakdown": "{\"cosine\":0.0,\"modified_cosine\":0.9467702576772113}"
-          },
-          {
-            "reference_name": "REF_NOISE",
-            "score": 0.0,
-            "matched_peaks": 0,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
-            "annotation_status": "Uncalibrated",
-            "score_breakdown": "{\"cosine\":0.0,\"modified_cosine\":0.0}"
-          },
-          {
-            "reference_name": "REF_CAFFEINE_PRECURSOR_VIOLATION",
-            "score": 0.0,
-            "matched_peaks": 0,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
+            "q_value": 0.2,
+            "p_value": 0.16666666666666666,
             "annotation_status": "Uncalibrated",
             "score_breakdown": "{\"cosine\":0.0,\"modified_cosine\":0.0}"
           }
@@ -904,17 +830,17 @@
             "reference_name": "REF_CAFFEINE_PARTIAL",
             "score": 0.9437569903654319,
             "matched_peaks": 2,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
+            "q_value": 0.2,
+            "p_value": 0.16666666666666666,
             "annotation_status": "Uncalibrated",
             "score_breakdown": "{\"cosine\":0.9437569903654319,\"modified_cosine\":0.9437569903654319}"
           },
           {
-            "reference_name": "REF_CAFFEINE_RT_VIOLATION",
+            "reference_name": "REF_CAFFEINE",
             "score": 0.8935210489529493,
             "matched_peaks": 2,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
+            "q_value": 0.2,
+            "p_value": 0.16666666666666666,
             "annotation_status": "Uncalibrated",
             "score_breakdown": "{\"cosine\":0.8935210489529493,\"modified_cosine\":0.8935210489529493}"
           },
@@ -922,91 +848,73 @@
             "reference_name": "REF_CAFFEINE_DUPLICATE",
             "score": 0.8935210489529493,
             "matched_peaks": 2,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
+            "q_value": 0.2,
+            "p_value": 0.16666666666666666,
             "annotation_status": "Uncalibrated",
             "score_breakdown": "{\"cosine\":0.8935210489529493,\"modified_cosine\":0.8935210489529493}"
           },
           {
-            "reference_name": "REF_CAFFEINE",
+            "reference_name": "REF_CAFFEINE_RT_VIOLATION",
             "score": 0.8935210489529493,
             "matched_peaks": 2,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
+            "q_value": 0.2,
+            "p_value": 0.16666666666666666,
             "annotation_status": "Uncalibrated",
             "score_breakdown": "{\"cosine\":0.8935210489529493,\"modified_cosine\":0.8935210489529493}"
-          },
-          {
-            "reference_name": "REF_CAFFEINE_PRECURSOR_VIOLATION",
-            "score": 0.44676052447647463,
-            "matched_peaks": 0,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
-            "annotation_status": "Uncalibrated",
-            "score_breakdown": "{\"cosine\":0.0,\"modified_cosine\":0.8935210489529493}"
           },
           {
             "reference_name": "REF_NOISE",
             "score": 0.0,
             "matched_peaks": 0,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
+            "q_value": 0.2,
+            "p_value": 0.16666666666666666,
             "annotation_status": "Uncalibrated",
             "score_breakdown": "{\"cosine\":0.0,\"modified_cosine\":0.0}"
           }
         ],
         "Q_MANY_PEAKS": [
           {
-            "reference_name": "REF_CAFFEINE_RT_VIOLATION",
-            "score": 0.9996355022735515,
+            "reference_name": "REF_CAFFEINE",
+            "score": 0.9996355022735519,
             "matched_peaks": 4,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
+            "q_value": 0.2,
+            "p_value": 0.16666666666666666,
             "annotation_status": "Uncalibrated",
-            "score_breakdown": "{\"cosine\":0.9996355022735515,\"modified_cosine\":0.9996355022735515}"
+            "score_breakdown": "{\"cosine\":0.9996355022735519,\"modified_cosine\":0.9996355022735519}"
           },
           {
             "reference_name": "REF_CAFFEINE_DUPLICATE",
-            "score": 0.9996355022735515,
+            "score": 0.9996355022735519,
             "matched_peaks": 4,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
+            "q_value": 0.2,
+            "p_value": 0.16666666666666666,
             "annotation_status": "Uncalibrated",
-            "score_breakdown": "{\"cosine\":0.9996355022735515,\"modified_cosine\":0.9996355022735515}"
+            "score_breakdown": "{\"cosine\":0.9996355022735519,\"modified_cosine\":0.9996355022735519}"
           },
           {
-            "reference_name": "REF_CAFFEINE",
-            "score": 0.9996355022735515,
+            "reference_name": "REF_CAFFEINE_RT_VIOLATION",
+            "score": 0.9996355022735519,
             "matched_peaks": 4,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
+            "q_value": 0.2,
+            "p_value": 0.16666666666666666,
             "annotation_status": "Uncalibrated",
-            "score_breakdown": "{\"cosine\":0.9996355022735515,\"modified_cosine\":0.9996355022735515}"
+            "score_breakdown": "{\"cosine\":0.9996355022735519,\"modified_cosine\":0.9996355022735519}"
           },
           {
             "reference_name": "REF_CAFFEINE_PARTIAL",
-            "score": 0.9464251620708188,
+            "score": 0.9464251620708193,
             "matched_peaks": 2,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
+            "q_value": 0.2,
+            "p_value": 0.16666666666666666,
             "annotation_status": "Uncalibrated",
-            "score_breakdown": "{\"cosine\":0.9464251620708188,\"modified_cosine\":0.9464251620708188}"
-          },
-          {
-            "reference_name": "REF_CAFFEINE_PRECURSOR_VIOLATION",
-            "score": 0.49981775113677573,
-            "matched_peaks": 0,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
-            "annotation_status": "Uncalibrated",
-            "score_breakdown": "{\"cosine\":0.0,\"modified_cosine\":0.9996355022735515}"
+            "score_breakdown": "{\"cosine\":0.9464251620708193,\"modified_cosine\":0.9464251620708193}"
           },
           {
             "reference_name": "REF_NOISE",
             "score": 0.0,
             "matched_peaks": 0,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
+            "q_value": 0.2,
+            "p_value": 0.16666666666666666,
             "annotation_status": "Uncalibrated",
             "score_breakdown": "{\"cosine\":0.0,\"modified_cosine\":0.0}"
           }
@@ -1016,17 +924,17 @@
             "reference_name": "REF_CAFFEINE_PARTIAL",
             "score": 1.0,
             "matched_peaks": 2,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
+            "q_value": 0.2,
+            "p_value": 0.16666666666666666,
             "annotation_status": "Uncalibrated",
             "score_breakdown": "{\"cosine\":1.0,\"modified_cosine\":1.0}"
           },
           {
-            "reference_name": "REF_CAFFEINE_RT_VIOLATION",
+            "reference_name": "REF_CAFFEINE",
             "score": 0.9467702576772113,
             "matched_peaks": 2,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
+            "q_value": 0.2,
+            "p_value": 0.16666666666666666,
             "annotation_status": "Uncalibrated",
             "score_breakdown": "{\"cosine\":0.9467702576772113,\"modified_cosine\":0.9467702576772113}"
           },
@@ -1034,35 +942,26 @@
             "reference_name": "REF_CAFFEINE_DUPLICATE",
             "score": 0.9467702576772113,
             "matched_peaks": 2,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
+            "q_value": 0.2,
+            "p_value": 0.16666666666666666,
             "annotation_status": "Uncalibrated",
             "score_breakdown": "{\"cosine\":0.9467702576772113,\"modified_cosine\":0.9467702576772113}"
           },
           {
-            "reference_name": "REF_CAFFEINE",
+            "reference_name": "REF_CAFFEINE_RT_VIOLATION",
             "score": 0.9467702576772113,
             "matched_peaks": 2,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
+            "q_value": 0.2,
+            "p_value": 0.16666666666666666,
             "annotation_status": "Uncalibrated",
             "score_breakdown": "{\"cosine\":0.9467702576772113,\"modified_cosine\":0.9467702576772113}"
-          },
-          {
-            "reference_name": "REF_CAFFEINE_PRECURSOR_VIOLATION",
-            "score": 0.4733851288386057,
-            "matched_peaks": 0,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
-            "annotation_status": "Uncalibrated",
-            "score_breakdown": "{\"cosine\":0.0,\"modified_cosine\":0.9467702576772113}"
           },
           {
             "reference_name": "REF_NOISE",
             "score": 0.0,
             "matched_peaks": 0,
-            "q_value": 0.16666666666666666,
-            "p_value": 0.14285714285714285,
+            "q_value": 0.2,
+            "p_value": 0.16666666666666666,
             "annotation_status": "Uncalibrated",
             "score_breakdown": "{\"cosine\":0.0,\"modified_cosine\":0.0}"
           }
@@ -1086,15 +985,15 @@
           "cascade_upper_bound": 0.3
         }
       },
-      "csv_sha256": "6403228395d7e086ad5f6d6473c17aab1c8b791d5824b43818c9ec3ac8790dfc",
+      "csv_sha256": "a1ebee7f8798edbf86b4b9111e2951ec76838d56de77beb33220cd740d180327",
       "status": "degraded",
       "spectra_loaded": 6,
       "spectra_rejected": 1,
-      "hits_produced": 29,
+      "hits_produced": 20,
       "library_size": 7,
       "fdr_summary": {
-        "n_competing_queries": 6,
-        "n_target_competitions": 6,
+        "n_competing_queries": 5,
+        "n_target_competitions": 5,
         "n_decoy_competitions": 0,
         "library_size": 7
       },
@@ -1109,56 +1008,47 @@
         "Q_CAFFEINE_PERFECT": {
           "best_target_score": 1.0,
           "best_decoy_score": null,
-          "q_value": 0.16666666666666666,
+          "q_value": 0.2,
           "p_value": 1.0
         },
         "Q_CAFFEINE_NEAR": {
           "best_target_score": 0.9941215181521759,
           "best_decoy_score": null,
-          "q_value": 0.16666666666666666,
+          "q_value": 0.2,
           "p_value": 1.0
         },
         "Q_CAFFEINE_SHIFTED": {
-          "best_target_score": 1.0,
+          "best_target_score": null,
           "best_decoy_score": null,
-          "q_value": 0.16666666666666666,
+          "q_value": 1.0,
           "p_value": 1.0
         },
         "Q_CAFFEINE_WEAK": {
           "best_target_score": 0.9437569903654319,
           "best_decoy_score": null,
-          "q_value": 0.16666666666666666,
+          "q_value": 0.2,
           "p_value": 1.0
         },
         "Q_MANY_PEAKS": {
-          "best_target_score": 0.9996355022735515,
+          "best_target_score": 0.9996355022735519,
           "best_decoy_score": null,
-          "q_value": 0.16666666666666666,
+          "q_value": 0.2,
           "p_value": 1.0
         },
         "Q_NO_RT": {
           "best_target_score": 1.0,
           "best_decoy_score": null,
-          "q_value": 0.16666666666666666,
+          "q_value": 0.2,
           "p_value": 1.0
         }
       },
       "exported": {
         "Q_CAFFEINE_PERFECT": [
           {
-            "reference_name": "REF_CAFFEINE_RT_VIOLATION",
+            "reference_name": "REF_CAFFEINE",
             "score": 1.0,
             "matched_peaks": 4,
-            "q_value": 0.16666666666666666,
-            "p_value": 1.0,
-            "annotation_status": "Uncalibrated",
-            "score_breakdown": ""
-          },
-          {
-            "reference_name": "REF_CAFFEINE_PRECURSOR_VIOLATION",
-            "score": 1.0,
-            "matched_peaks": 4,
-            "q_value": 0.16666666666666666,
+            "q_value": 0.2,
             "p_value": 1.0,
             "annotation_status": "Uncalibrated",
             "score_breakdown": ""
@@ -1167,16 +1057,16 @@
             "reference_name": "REF_CAFFEINE_DUPLICATE",
             "score": 1.0,
             "matched_peaks": 4,
-            "q_value": 0.16666666666666666,
+            "q_value": 0.2,
             "p_value": 1.0,
             "annotation_status": "Uncalibrated",
             "score_breakdown": ""
           },
           {
-            "reference_name": "REF_CAFFEINE",
+            "reference_name": "REF_CAFFEINE_RT_VIOLATION",
             "score": 1.0,
             "matched_peaks": 4,
-            "q_value": 0.16666666666666666,
+            "q_value": 0.2,
             "p_value": 1.0,
             "annotation_status": "Uncalibrated",
             "score_breakdown": ""
@@ -1185,7 +1075,7 @@
             "reference_name": "REF_CAFFEINE_PARTIAL",
             "score": 0.9467702576772113,
             "matched_peaks": 2,
-            "q_value": 0.16666666666666666,
+            "q_value": 0.2,
             "p_value": 1.0,
             "annotation_status": "Uncalibrated",
             "score_breakdown": ""
@@ -1193,19 +1083,10 @@
         ],
         "Q_CAFFEINE_NEAR": [
           {
-            "reference_name": "REF_CAFFEINE_RT_VIOLATION",
+            "reference_name": "REF_CAFFEINE",
             "score": 0.9941215181521759,
             "matched_peaks": 3,
-            "q_value": 0.16666666666666666,
-            "p_value": 1.0,
-            "annotation_status": "Uncalibrated",
-            "score_breakdown": ""
-          },
-          {
-            "reference_name": "REF_CAFFEINE_PRECURSOR_VIOLATION",
-            "score": 0.9941215181521759,
-            "matched_peaks": 3,
-            "q_value": 0.16666666666666666,
+            "q_value": 0.2,
             "p_value": 1.0,
             "annotation_status": "Uncalibrated",
             "score_breakdown": ""
@@ -1214,16 +1095,16 @@
             "reference_name": "REF_CAFFEINE_DUPLICATE",
             "score": 0.9941215181521759,
             "matched_peaks": 3,
-            "q_value": 0.16666666666666666,
+            "q_value": 0.2,
             "p_value": 1.0,
             "annotation_status": "Uncalibrated",
             "score_breakdown": ""
           },
           {
-            "reference_name": "REF_CAFFEINE",
+            "reference_name": "REF_CAFFEINE_RT_VIOLATION",
             "score": 0.9941215181521759,
             "matched_peaks": 3,
-            "q_value": 0.16666666666666666,
+            "q_value": 0.2,
             "p_value": 1.0,
             "annotation_status": "Uncalibrated",
             "score_breakdown": ""
@@ -1232,45 +1113,7 @@
             "reference_name": "REF_CAFFEINE_PARTIAL",
             "score": 0.9523687400279005,
             "matched_peaks": 2,
-            "q_value": 0.16666666666666666,
-            "p_value": 1.0,
-            "annotation_status": "Uncalibrated",
-            "score_breakdown": ""
-          }
-        ],
-        "Q_CAFFEINE_SHIFTED": [
-          {
-            "reference_name": "REF_CAFFEINE_RT_VIOLATION",
-            "score": 1.0,
-            "matched_peaks": 4,
-            "q_value": 0.16666666666666666,
-            "p_value": 1.0,
-            "annotation_status": "Uncalibrated",
-            "score_breakdown": ""
-          },
-          {
-            "reference_name": "REF_CAFFEINE_DUPLICATE",
-            "score": 1.0,
-            "matched_peaks": 4,
-            "q_value": 0.16666666666666666,
-            "p_value": 1.0,
-            "annotation_status": "Uncalibrated",
-            "score_breakdown": ""
-          },
-          {
-            "reference_name": "REF_CAFFEINE",
-            "score": 1.0,
-            "matched_peaks": 4,
-            "q_value": 0.16666666666666666,
-            "p_value": 1.0,
-            "annotation_status": "Uncalibrated",
-            "score_breakdown": ""
-          },
-          {
-            "reference_name": "REF_CAFFEINE_PARTIAL",
-            "score": 0.9467702576772113,
-            "matched_peaks": 2,
-            "q_value": 0.16666666666666666,
+            "q_value": 0.2,
             "p_value": 1.0,
             "annotation_status": "Uncalibrated",
             "score_breakdown": ""
@@ -1281,34 +1124,7 @@
             "reference_name": "REF_CAFFEINE_PARTIAL",
             "score": 0.9437569903654319,
             "matched_peaks": 2,
-            "q_value": 0.16666666666666666,
-            "p_value": 1.0,
-            "annotation_status": "Uncalibrated",
-            "score_breakdown": ""
-          },
-          {
-            "reference_name": "REF_CAFFEINE_RT_VIOLATION",
-            "score": 0.8935210489529493,
-            "matched_peaks": 2,
-            "q_value": 0.16666666666666666,
-            "p_value": 1.0,
-            "annotation_status": "Uncalibrated",
-            "score_breakdown": ""
-          },
-          {
-            "reference_name": "REF_CAFFEINE_PRECURSOR_VIOLATION",
-            "score": 0.8935210489529493,
-            "matched_peaks": 2,
-            "q_value": 0.16666666666666666,
-            "p_value": 1.0,
-            "annotation_status": "Uncalibrated",
-            "score_breakdown": ""
-          },
-          {
-            "reference_name": "REF_CAFFEINE_DUPLICATE",
-            "score": 0.8935210489529493,
-            "matched_peaks": 2,
-            "q_value": 0.16666666666666666,
+            "q_value": 0.2,
             "p_value": 1.0,
             "annotation_status": "Uncalibrated",
             "score_breakdown": ""
@@ -1317,7 +1133,25 @@
             "reference_name": "REF_CAFFEINE",
             "score": 0.8935210489529493,
             "matched_peaks": 2,
-            "q_value": 0.16666666666666666,
+            "q_value": 0.2,
+            "p_value": 1.0,
+            "annotation_status": "Uncalibrated",
+            "score_breakdown": ""
+          },
+          {
+            "reference_name": "REF_CAFFEINE_DUPLICATE",
+            "score": 0.8935210489529493,
+            "matched_peaks": 2,
+            "q_value": 0.2,
+            "p_value": 1.0,
+            "annotation_status": "Uncalibrated",
+            "score_breakdown": ""
+          },
+          {
+            "reference_name": "REF_CAFFEINE_RT_VIOLATION",
+            "score": 0.8935210489529493,
+            "matched_peaks": 2,
+            "q_value": 0.2,
             "p_value": 1.0,
             "annotation_status": "Uncalibrated",
             "score_breakdown": ""
@@ -1325,46 +1159,37 @@
         ],
         "Q_MANY_PEAKS": [
           {
-            "reference_name": "REF_CAFFEINE_RT_VIOLATION",
-            "score": 0.9996355022735515,
+            "reference_name": "REF_CAFFEINE",
+            "score": 0.9996355022735519,
             "matched_peaks": 4,
-            "q_value": 0.16666666666666666,
-            "p_value": 1.0,
-            "annotation_status": "Uncalibrated",
-            "score_breakdown": ""
-          },
-          {
-            "reference_name": "REF_CAFFEINE_PRECURSOR_VIOLATION",
-            "score": 0.9996355022735515,
-            "matched_peaks": 4,
-            "q_value": 0.16666666666666666,
+            "q_value": 0.2,
             "p_value": 1.0,
             "annotation_status": "Uncalibrated",
             "score_breakdown": ""
           },
           {
             "reference_name": "REF_CAFFEINE_DUPLICATE",
-            "score": 0.9996355022735515,
+            "score": 0.9996355022735519,
             "matched_peaks": 4,
-            "q_value": 0.16666666666666666,
+            "q_value": 0.2,
             "p_value": 1.0,
             "annotation_status": "Uncalibrated",
             "score_breakdown": ""
           },
           {
-            "reference_name": "REF_CAFFEINE",
-            "score": 0.9996355022735515,
+            "reference_name": "REF_CAFFEINE_RT_VIOLATION",
+            "score": 0.9996355022735519,
             "matched_peaks": 4,
-            "q_value": 0.16666666666666666,
+            "q_value": 0.2,
             "p_value": 1.0,
             "annotation_status": "Uncalibrated",
             "score_breakdown": ""
           },
           {
             "reference_name": "REF_CAFFEINE_PARTIAL",
-            "score": 0.9464251620708188,
+            "score": 0.9464251620708193,
             "matched_peaks": 2,
-            "q_value": 0.16666666666666666,
+            "q_value": 0.2,
             "p_value": 1.0,
             "annotation_status": "Uncalibrated",
             "score_breakdown": ""
@@ -1375,34 +1200,7 @@
             "reference_name": "REF_CAFFEINE_PARTIAL",
             "score": 1.0,
             "matched_peaks": 2,
-            "q_value": 0.16666666666666666,
-            "p_value": 1.0,
-            "annotation_status": "Uncalibrated",
-            "score_breakdown": ""
-          },
-          {
-            "reference_name": "REF_CAFFEINE_RT_VIOLATION",
-            "score": 0.9467702576772113,
-            "matched_peaks": 2,
-            "q_value": 0.16666666666666666,
-            "p_value": 1.0,
-            "annotation_status": "Uncalibrated",
-            "score_breakdown": ""
-          },
-          {
-            "reference_name": "REF_CAFFEINE_PRECURSOR_VIOLATION",
-            "score": 0.9467702576772113,
-            "matched_peaks": 2,
-            "q_value": 0.16666666666666666,
-            "p_value": 1.0,
-            "annotation_status": "Uncalibrated",
-            "score_breakdown": ""
-          },
-          {
-            "reference_name": "REF_CAFFEINE_DUPLICATE",
-            "score": 0.9467702576772113,
-            "matched_peaks": 2,
-            "q_value": 0.16666666666666666,
+            "q_value": 0.2,
             "p_value": 1.0,
             "annotation_status": "Uncalibrated",
             "score_breakdown": ""
@@ -1411,7 +1209,25 @@
             "reference_name": "REF_CAFFEINE",
             "score": 0.9467702576772113,
             "matched_peaks": 2,
-            "q_value": 0.16666666666666666,
+            "q_value": 0.2,
+            "p_value": 1.0,
+            "annotation_status": "Uncalibrated",
+            "score_breakdown": ""
+          },
+          {
+            "reference_name": "REF_CAFFEINE_DUPLICATE",
+            "score": 0.9467702576772113,
+            "matched_peaks": 2,
+            "q_value": 0.2,
+            "p_value": 1.0,
+            "annotation_status": "Uncalibrated",
+            "score_breakdown": ""
+          },
+          {
+            "reference_name": "REF_CAFFEINE_RT_VIOLATION",
+            "score": 0.9467702576772113,
+            "matched_peaks": 2,
+            "q_value": 0.2,
             "p_value": 1.0,
             "annotation_status": "Uncalibrated",
             "score_breakdown": ""
@@ -1448,7 +1264,7 @@
       },
       "warnings": [
         "Small reference library (7 spectra): target-decoy FDR calibration is unvalidated; inspect surviving decoy counts and confidence_state. Library size alone establishes no error bound.",
-        "No decoy hits survived scoring; q-values are uncalibrated (legacy 1/N rank diagnostic). FDR claims are not supported for this file. Decoys were generated and scored (42 decoy pairs); the best decoy score was 0.0000, below the configured gates \u2014 no decoy-based false-positive estimate is possible at this configuration."
+        "No decoy hits survived scoring; q-values are uncalibrated (legacy 1/N rank diagnostic). FDR claims are not supported for this file. Decoys were generated and scored (30 decoy pairs); the best decoy score was 0.0000, below the configured gates \u2014 no decoy-based false-positive estimate is possible at this configuration."
       ],
       "degraded_mode_flags": [
         "decoy_null_empty",

@@ -3,8 +3,9 @@ I/O helpers for MassFlow spectral data.
 
 This module is the file-system boundary for MassFlow. It loads spectra from
 open interchange formats such as mzML, mzXML, MGF, and MSP, as well as
-SQLite databases. It exports search results to CSV and mzTab-M formats and
-provides utilities for writing provenance reports and open-format spectra.
+SQLite databases. It exports search results to CSV (stable) and to an
+experimental, non-conformant mzTab-shaped table, and provides utilities for
+writing provenance reports and open-format spectra.
 
 The loader is intentionally narrow in scope: it does not auto-convert
 proprietary vendor files and it does not sanitize metadata during import.
@@ -33,9 +34,10 @@ from matchms import Spectrum
 from matchms.importing import (
     load_from_mgf,
     load_from_msp,
-    load_from_mzml,
     load_from_mzxml,
 )
+from matchms.importing.parsing_utils import parse_mzml_mzxml_metadata, sort_by_mz
+from pyteomics import mzml as pyteomics_mzml
 
 from MassFlow.diagnostics import DiagnosticReason, DiagnosticStage, RejectionEvent
 from MassFlow.retention import normalize_retention_time
@@ -368,7 +370,15 @@ def _assign_library_record_ids(
             continue
         original_id = spectrum.get("id")
         record_id = str(original_id) if original_id is not None else ""
-        missing_id = record_id.strip().lower() in {"", "none", "null", "nan"}
+        # A file-local native acquisition ID (mzML spectrum/@id) repeats across
+        # runs, so it never becomes a library record ID; it stays the original.
+        file_local_id = spectrum.get("massflow_native_id") is not None
+        missing_id = file_local_id or record_id.strip().lower() in {
+            "",
+            "none",
+            "null",
+            "nan",
+        }
         if missing_id or record_id in seen_ids:
             record_id = f"massflow:sha256:{source_sha256}:spectrum:{source_index}"
         if record_id in seen_ids:
@@ -433,6 +443,74 @@ def _mzxml_spectra_with_original_time(path: Path) -> Iterator[Spectrum]:
                         "scan_number": str(scan_number),
                     },
                 )
+        yield spectrum
+
+
+_MZML_POLARITY_TERMS: dict[str, str] = {
+    "positive scan": "positive",  # PSI-MS MS:1000130
+    "negative scan": "negative",  # PSI-MS MS:1000129
+}
+
+
+def _mzml_spectra_with_native_identity(path: Path) -> Iterator[Spectrum]:
+    """Load MS2 mzML spectra, keeping the native spectrum ID and scan polarity.
+
+    This mirrors ``matchms.importing.load_from_mzml`` (same pyteomics reader,
+    the same ``parse_mzml_mzxml_metadata`` metadata parser and ``sort_by_mz``
+    peak ordering, no metadata harmonization) but retains two fields matchms
+    discards: the mandatory mzML ``spectrum/@id`` (the native ID that ties a
+    result back to its acquisition scan) and the ``positive scan`` /
+    ``negative scan`` term, recorded as ``ionmode``. Without the scan term a
+    negative-mode spectrum lacking a signed ``charge state`` reaches the
+    polarity gate as polarity-unknown and can pair with positive-mode
+    references. The declared charge state is left exactly as written.
+    """
+    with pyteomics_mzml.read(str(path), dtype=dict) as reader:
+        # This loop runs once per spectrum record (metadata and array
+        # hand-off), not over peak arrays, so vectorization does not apply.
+        for raw_spectrum in reader:
+            if raw_spectrum.get("ms level") != 2:
+                continue
+            metadata = parse_mzml_mzxml_metadata(raw_spectrum)
+            native_id = raw_spectrum.get("id")
+            if native_id is not None and str(native_id).strip():
+                # Native IDs are unique only within one acquisition file. They
+                # serve as query labels; library ingestion keeps them only as
+                # the original ID (see _assign_library_record_ids).
+                metadata["id"] = str(native_id)
+                metadata["massflow_native_id"] = str(native_id)
+            declared_modes = {
+                mode
+                for term, mode in _MZML_POLARITY_TERMS.items()
+                if term in raw_spectrum
+            }
+            if len(declared_modes) == 1:
+                metadata["ionmode"] = declared_modes.pop()
+            mz, intensities = sort_by_mz(
+                mz=np.asarray(raw_spectrum["m/z array"], dtype=np.float64),
+                intensities=np.asarray(
+                    raw_spectrum["intensity array"], dtype=np.float64
+                ),
+            )
+            yield Spectrum(
+                mz=mz,
+                intensities=intensities,
+                metadata=metadata,
+                metadata_harmonization=False,
+            )
+
+
+def _tag_query_source_ordinals(spectra: Iterable[Spectrum]) -> Iterator[Spectrum]:
+    """Record each raw query's zero-based loader ordinal before validation.
+
+    The ordinal is stored as ``massflow_source_index`` so a fallback query label
+    names the source record even when earlier records are quarantined. It sets
+    one bookkeeping key on the freshly loaded object (owned by this generator);
+    no scientific metadata is altered.
+    """
+    for source_index, spectrum in enumerate(spectra):
+        if spectrum is not None and spectrum.get("massflow_source_index") is None:
+            spectrum.set("massflow_source_index", source_index)
         yield spectrum
 
 
@@ -510,7 +588,7 @@ def load_spectra(
     # Disable matchms internal harmonization to allow MassFlow's processing module to handle it
 
     if fmt == "mzml":
-        loader = load_from_mzml(str(path), metadata_harmonization=False)
+        loader = _mzml_spectra_with_native_identity(path)
     elif fmt == "msp":
         loader = load_from_msp(str(path), metadata_harmonization=False)
     elif fmt == "mgf":
@@ -537,9 +615,13 @@ def load_spectra(
         raise ValueError(f"Format '{fmt}' is not supported by MassFlow.")
 
     # Assign library identity before validation, so rejected records cannot
-    # renumber later source records. Query loading keeps its existing contract.
-    if assign_record_ids and fmt not in {"db", "sqlite", "zarr"}:
-        loader = _assign_library_record_ids(loader, path)
+    # renumber later source records. Raw query records keep their loader IDs
+    # and only gain a source ordinal for fallback labelling.
+    if fmt not in {"db", "sqlite", "zarr"}:
+        if assign_record_ids:
+            loader = _assign_library_record_ids(loader, path)
+        else:
+            loader = _tag_query_source_ordinals(loader)
 
     # Step 3: Yield spectra through the validation layer
     yield from _validate_spectra_iterator(
@@ -889,7 +971,7 @@ def save_match_results_to_mztab(
     results : list of dict
         Match result rows to export.
     output_path : Path
-        The destination file path for the mzTab-M output.
+        The destination file path for the mzTab-shaped output.
     query_spectra : Optional[Iterable[Spectrum]]
         Full set of experimental query spectra.
     uncalibrated : bool

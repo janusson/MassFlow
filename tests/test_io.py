@@ -52,7 +52,7 @@ def test_load_spectra_msp(mock_spectrum, tmp_path):
 
 @pytest.mark.core
 def test_load_spectra_mzml(mock_spectrum, tmp_path):
-    with patch("MassFlow.io.load_from_mzml") as mock_load:
+    with patch("MassFlow.io._mzml_spectra_with_native_identity") as mock_load:
         mock_load.return_value = iter([mock_spectrum])
         p = tmp_path / "test.mzml"
         p.touch()
@@ -115,7 +115,7 @@ def test_load_spectra_unsupported_format(tmp_path):
     [
         ("bad.mgf", "load_from_mgf"),
         ("bad.msp", "load_from_msp"),
-        ("bad.mzml", "load_from_mzml"),
+        ("bad.mzml", "_mzml_spectra_with_native_identity"),
         ("bad.mzxml", "load_from_mzxml"),
     ],
 )
@@ -203,7 +203,7 @@ def test_save_match_results_serializes_nested_score_breakdown(tmp_path):
     assert rows[0]["score_breakdown"] == '{"cosine":0.0,"modified_cosine":1.0}'
     assert rows[0]["score"] == "0.5"
 
-    # The same dict must not break the mzTab-M exporter either.
+    # The same dict must not break the mzTab-shaped exporter either.
     mztab_path = tmp_path / "results.mztab"
     io.save_match_results_to_mztab(results, mztab_path)
     assert '{"cosine":0.0,"modified_cosine":1.0}' in mztab_path.read_text()

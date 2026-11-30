@@ -1,14 +1,14 @@
 # MassFlow
 
-> **What this is.** A local-first MS/MS annotation engine. Ingest `mzML`/`mzXML`/`MGF`,
-> search local MSP/SQLite libraries with classical spectral similarity, calibrate
-> confidence with target-decoy FDR, export CSV/mzTab-M with a provenance sidecar
+> **What this is.** A local-first MS/MS candidate-retrieval engine. Ingest `mzML`/`mzXML`/`MGF`,
+> search local MSP/SQLite libraries with classical spectral similarity, report
+> uncalibrated target-decoy diagnostics, export CSV with a provenance sidecar
 > per output file.
 >
 > **Status.** The v0.1 product surface is defined in
 > [`docs/CAPABILITY_MATRIX.md`](docs/CAPABILITY_MATRIX.md), which governs where docs
-> disagree. The stable paths (CLI, FDR, export) are gated by the test suite and
-> coverage gate in CI.
+> disagree. The stable paths (CLI, uncalibrated confidence diagnostics, CSV export)
+> are gated by the test suite and coverage gate in CI.
 >
 > **The design commitment.** Every result travels with the parameters and inputs
 > that produced it. A silently shrunk target pool is treated as corruption, not a
@@ -19,14 +19,15 @@
 [![Python 3.13](https://img.shields.io/badge/python-3.13-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-**MassFlow searches small-molecule MS/MS spectra against local reference libraries.**
+**MassFlow is exploratory MS/MS candidate-retrieval software for searching small-molecule spectra against local reference libraries.**
 
 It produces spectral similarity scores, ranked candidate annotations, and
-query-level numerical target/decoy estimates with provenance. These outputs are
-not experimentally confirmed identities. Version 0.1.0 does not claim independent
-identification validation or calibrated FDR. Those are deferred scientific
-research goals, not prerequisites for publishing this exploratory
-candidate-retrieval toolkit.
+query-level numerical target/decoy diagnostics with provenance. These outputs are
+not experimentally confirmed identities. Exploratory release `0.1.0a1` does not
+claim independent identification validation or statistically calibrated FDR;
+statistical FDR calibration and optional experimental capabilities (`[chem]`,
+`[ml]`, `[hnsw]`, `[watch]`, `[tui]`, `mztab`, `consensus`, `cascade`, routing,
+Zarr/hybrid stores, and streaming) remain outside the qualified release.
 
 ---
 
@@ -152,11 +153,11 @@ uv sync --extra hnsw   # Experimental approximate candidate indexing
 uv sync --extra chem   # MassFlow direct chemistry APIs (RDKit is already transitive in core)
 ```
 
-Only the core install is release-qualified. Optional extras (`ml`, `hnsw`, `watch`, `tui`, `chem`) are experimental/optional and are not exercised by the 0.1.0 release qualification. `uv sync --all-extras` is a developer convenience, not a support claim.
+Only the core install is release-qualified. Optional extras (`ml`, `hnsw`, `watch`, `tui`, `chem`) are experimental/optional and are not exercised by the 0.1.0a1 release qualification. `uv sync --all-extras` is a developer convenience, not a support claim.
 
 ## Proposed 1.0 scope
 
-See the [release-scope decision and go/no-go gates](docs/release/1.0-readiness.md). The current package remains 0.1.0; no official 1.0 release is approved by this document.
+See the [release-scope decision and go/no-go gates](docs/release/1.0-readiness.md). The current package is the exploratory pre-release 0.1.0a1; no official 1.0 release is approved by this document.
 
 ## License
 MIT. See [LICENSE](LICENSE).

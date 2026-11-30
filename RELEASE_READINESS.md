@@ -1,19 +1,15 @@
-# MassFlow Release Readiness — massflow-msms 0.1.0
+# MassFlow Release Readiness — massflow-msms 0.1.0a1
 
-**Assessment date:** 2026-10-27
-**Branch:** `codex/final-release-candidate` (draft PR #134)
-**Qualified code/artifact SHA:** `1d0cdeb1a972b269f3187b4a3950a6d23ecf9c44`
-**Candidate line:** `release/0.1.0-candidate` at the same SHA
-**Base:** `main` at `ffef50bff913fcf400cb3de72595dab50e4f3fd8`
-**Assessment:** **GO for publication readiness under the documented exploratory scope**, conditional on owner-only PyPI/environment setup and recorded approval. **NO publication was performed by this work.**
-
-No GitHub PR was merged, no tag was created, no package was uploaded, and no release was created. `main`, the primary checkout, and all pre-existing dirty worktrees were preserved.
+**Assessment date:** 2026-11-17
+**Target version:** `0.1.0a1` (exploratory alpha pre-release; not stable `0.1.0` and not `1.0`)
+**Verified `main` baseline prior to release-prep PR:** `fd36a149433fd2ddc058b03698412d2ccd04bf53` (includes `#144`, `#145`, `#146`, `#147`, `#148`)
+**Assessment:** Exploratory scope defined. Alpha release qualification is pending hosted CI and a successful `release.yml` qualification run on the exact merged SHA. Tagging and publication require separate owner approval.
 
 ---
 
-## 1. Supported release scope
+## 1. Supported exploratory release scope (`0.1.0a1`)
 
-MassFlow 0.1.0 is an **exploratory MS/MS reference-library candidate-retrieval and annotation-evidence toolkit**. It retrieves and ranks library candidates, reports spectral similarity and provenance, and exposes numerical target/decoy diagnostics. It does **not** claim confirmed identities or calibrated error control.
+MassFlow `0.1.0a1` is **exploratory MS/MS candidate-retrieval software**, **not validated identification software**. It retrieves and ranks library candidates, reports spectral similarity and provenance, and exposes explicit confidence states. **Statistical FDR calibration and optional experimental capabilities remain outside the qualified release.**
 
 **Qualified core surface**
 
@@ -22,24 +18,20 @@ MassFlow 0.1.0 is an **exploratory MS/MS reference-library candidate-retrieval a
 - `matchms` metadata/peak processing with float64 m/z and intensities, explicit missingness, and fragment-only m/z windows.
 - Classical `cosine` and `modified_cosine` candidate ranking under declared tolerances.
 - SQLite library stores with build lineage.
-- CSV results plus YAML provenance/report sidecars.
-- Explicit confidence states (`estimated_uncalibrated`, `unavailable`, `invalid`); no state implies calibrated FDR.
+- CSV results plus YAML provenance/report sidecars and `run_provenance.json` with resolved core dependency versions.
+- Explicit confidence states (`estimated_uncalibrated`, `unavailable`, `invalid`): when `confidence.state == "unavailable"` (empty decoy null), eligible candidates are retained uncalibrated and explicitly marked as **not confidence-filtered** in CSV/reports/CLI warnings rather than discarded via legacy `1/N`; neither state implies calibrated FDR control.
 - Source-record identity and acquisition provenance, separate from chemical identity.
 
-**Not claimed for 0.1.0**
+**Explicitly excluded from the qualified `0.1.0a1` release**
 
-- Independent identification validation or authenticated standard-compound truth.
-- Calibrated FDR, q-value error control, or candidate-specific error probabilities.
-- Confirmed molecular identity from similarity alone.
-- Validated performance across untested instruments, matrices, ion modes, or acquisition protocols.
-- Standards-conformant mzTab-M output.
-- Supported/qualified ML, HNSW, streaming, TUI, watch, or Numba acceleration.
+- Statistical FDR calibration, calibrated q-values, or validated identification accuracy.
+- Confirmed molecular identity from spectral similarity or retention-time matching alone.
+- Standards-conformant mzTab-M output (`format: mztab` writes an experimental non-conformant table; CSV is the supported export).
+- Optional extras (`[chem]`, `[ml]`, `[hnsw]`, `[watch]`, `[tui]`), ML/meta scoring (`spec2vec`, `ms2deepscore`, `consensus`, `cascade`, routing), Numba prefiltering, HNSW indexing, Zarr/hybrid stores, and gRPC streaming.
 
-Independent identification validation and calibrated FDR are **deferred scientific research**. They are prerequisites for stronger identification/FDR claims and for 1.0, not prerequisites for publishing this documented exploratory candidate-retrieval toolkit.
+Independent identification validation and calibrated FDR are **deferred scientific research**. They are prerequisites for stronger identification/FDR claims and for stable releases, not prerequisites for publishing this exploratory candidate-retrieval alpha.
 
-`mztab` remains an **experimental, non-conformant mzTab-shaped table**. It omits `mzTab-version` and states in-file that it is not mzTab-M. CSV is the stable export. The synthetic tutorial generator is a source-checkout-only script; the unsupported `massflow tutorial` CLI command has been removed.
-
-Optional extras (`ml`, `hnsw`, `watch`, `tui`, `chem`) are **experimental/unqualified**. `uv sync --all-extras` is a developer convenience, not a support claim. Release qualification installs only the default/core dependency set.
+The synthetic tutorial generator remains a source-checkout-only script; the unsupported `massflow tutorial` CLI command has been removed. Release qualification installs only the core dependency set without optional extras.
 
 ---
 
@@ -72,18 +64,18 @@ Integration was by merge/cherry-pick onto a clean branch. Source PRs remain open
 
 ---
 
-## 3. Final candidate SHA and branch
+## 3. Historical `0.1.0` candidate and qualification run
 
 - **Qualified code/artifact SHA:** `1d0cdeb1a972b269f3187b4a3950a6d23ecf9c44`
 - **PR branch:** `codex/final-release-candidate`
 - **Release-candidate branch:** `release/0.1.0-candidate` at the same SHA
 - **PR:** https://github.com/janusson/MassFlow/pull/134
 - **Qualification run:** https://github.com/janusson/MassFlow/actions/runs/40439344703 — `success`; publish job correctly skipped.
-- The final `RELEASE_READINESS.md` update is documentation-only; the PR description records the resulting head SHA. No scoring, preprocessing, retrieval, ranking, confidence, packaging-dependency, or metric code changed after the qualified SHA.
+- The run and artifacts below are historical evidence for `0.1.0` at `1d0cdeb`. The alpha requires fresh evidence tied to its exact merged SHA.
 
 ---
 
-## 4. Verification evidence
+## 4. Historical verification evidence
 
 ### 4.1 Guarded non-publishing qualification (exact SHA `1d0cdeb`)
 
@@ -148,7 +140,7 @@ The frozen MassBank diagnostic was run on `97014ba54e16cf2e495e32116888fe532e4aa
 
 Positive: the candidate reproduces the frozen #116/#117 counts exactly; cosine remains the stronger candidate ranker. Negative findings are preserved: modified cosine calls 46/50 absent truths in the mixed arm and 75/91 calls are wrong at legacy q ≤ 0.05; confidence is not calibrated (0 or 1 decoy competition); eight minimum-peak drops and one prespecified leakage exclusion remain in accounting; the Numba prefilter is disabled in the frozen parameters, so this cohort does not qualify the mixed-frame pruning fix; deposited labels are not independently authenticated.
 
-Benchmark result hashes remain those recorded for `97014ba` in the PR evidence. This is descriptive cohort evidence, not a deployment error rate or calibrated-FDR certificate.
+Benchmark result hashes remain those recorded for `97014ba` in the PR evidence. For alpha qualification, refresh the frozen diagnostic to cover the intervening retrieval, confidence, and reporting changes and include its result in the durable evidence. This is descriptive cohort evidence, not a deployment error rate or calibrated-FDR certificate.
 
 ---
 
@@ -158,7 +150,7 @@ Benchmark result hashes remain those recorded for `97014ba` in the PR evidence. 
 2. **Release approval model (owner decision).** The `release` environment must have a required reviewer. Option A is an independent reviewer with `prevent_self_review: true` (preferred). Option B is a solo-maintainer auditable approval: record the SHA, version, tag, qualification run URL, artifact hashes, evidence URL, notes, and an explicit approval statement in a GitHub issue/PR comment or committed approval record. Option B is auditable but **not independent**; release notes must say so.
 3. **Optional extras are unqualified.** ML/HNSW/TUI/watch/chem are experimental. `[ml]` still resolves a filelock advisory that is outside the qualified core; `setuptools` has a low-severity dev/build advisory. Do not advertise `--all-extras` as supported functionality.
 4. **mzTab-M conformance.** The stable claim is withdrawn; no standards-valid exporter is claimed. CSV is the only stable export.
-5. **Mandatory cache/store migrations.** Managed caches rebuild automatically under processing-semantics revision 5, which includes stabilization revision 4 plus retention-time normalization and source-unit evidence. Explicit `.db`, `.sqlite`, and `.zarr` stores are not rewritten; rebuild from raw sources into a new destination, inspect record identity/metadata, then switch paths. Do not append corrected records to an old invalid store and call it migration. See `docs/user-guide/processing.md`.
+5. **Mandatory cache/store migrations.** Managed caches rebuild automatically under processing-semantics revision 7, which includes stabilization revision 4, retention-time normalization and source-unit evidence (5), duplicate-fragment quarantine (6), and mzML native IDs/scan polarity (7). Explicit `.db`, `.sqlite`, and `.zarr` stores are not rewritten; rebuild from raw sources into a new destination, inspect record identity/metadata, then switch paths. Do not append corrected records to an old invalid store and call it migration. See `docs/user-guide/processing.md`.
 6. **Platform limits.** Hosted Linux and macOS CI pass; local evidence is macOS arm64. Windows and other platforms/architectures are not qualified and are not claimed.
 7. **Default-branch alert dashboard.** GitHub showed 5 critical/24 high/13 medium/3 low open pip alerts via API at inspection (push banner showed 6 critical). The candidate upgrades Pillow and certifi; the qualified core install audits clean. Re-check after merge; remaining advisories are expected to be dev/optional-only.
 
@@ -166,39 +158,207 @@ Independent identification validation and calibrated FDR are **not** in this blo
 
 ---
 
-## 6. Proposed package/version metadata
+## 6. Package/version metadata
 
 ```toml
 [project]
 name = "massflow-msms"
-version = "0.1.0"
+version = "0.1.0a1"
 requires-python = ">=3.13,<3.14"
 license = {text = "MIT"}
 ```
 
 - **Distribution:** `massflow-msms` (pending publisher not yet created).
 - **Import package:** `MassFlow`; **CLI:** `massflow` (unchanged).
-- **Version:** `0.1.0`, pre-1.0 exploratory candidate. No 1.0 bump; the project’s 1.0 decision remains NO-GO.
+- **Version:** `0.1.0a1`, exploratory alpha pre-release. No stable `0.1.0` or `1.0` claim; statistical FDR calibration and optional experimental capabilities remain excluded.
 - **Alternative:** `massflow-ms` is also unregistered; changing it is packaging metadata only.
 - **Never use:** `massflow` — owned by an unrelated project.
 
 ---
 
-## 7. Publication steps (owner-only, after explicit approval)
+## 7. Qualification and owner-approved publication
 
-1. Create the PyPI pending publisher and confirm the GitHub `release` environment/reviewer policy as described in `.github/PYPI_TRUSTED_PUBLISHING.md`.
-2. Merge the approved candidate via PR; do not push directly to `main`.
-3. Run `.github/workflows/release.yml` in `qualify` mode on the exact merged SHA, without creating or supplying a version tag. Review the full suite, scientific/core tests, lock-pinned installed smoke, `dist/SHA256SUMS`, and `release-provenance.json`. This does not publish.
-4. Only after qualification and review are accepted and the owner approves proceeding, create an annotated tag `v0.1.0` on that same qualified SHA.
-5. Run `publish` mode with `confirmation="PUBLISH 0.1.0"`, the exact SHA/tag/version, evidence URL, and migration/rollback notes. The protected `release` environment must approve.
-6. The publish job verifies the qualified wheel/sdist against `SHA256SUMS` and provenance, creates the GitHub release, stages only those two files, and uploads them to PyPI with OIDC Trusted Publishing and PEP 740 attestations. It does not rebuild.
-7. Verify from a clean environment outside the checkout: `pip install massflow-msms==0.1.0`, `massflow --help`, `massflow init`, and a small CSV annotation. Compare PyPI file hashes with the GitHub release `SHA256SUMS`/provenance.
-8. Rollback: yank affected PyPI files (do not delete/reuse the version), delete the GitHub release, fix forward with a new patch version/tag, and requalify.
+1. Merge the approved release-preparation PR via GitHub PR review.
+2. Run `.github/workflows/release.yml` in `qualify` mode on the exact merged `main` SHA with `action=qualify`, the full merged `candidate_sha`, `version=0.1.0a1`, and a durable `evidence_url` (HTTPS URL or committed `docs/` path). Omit the tag. The workflow requires `allow_prerelease=true` only in publish mode. Review the full suite, scientific/core tests, lock-pinned installed smoke, `dist/SHA256SUMS`, and `release-provenance.json`.
+3. Before tagging or publishing, confirm the PyPI pending publisher and GitHub `release` environment and reviewer policy as described in `.github/PYPI_TRUSTED_PUBLISHING.md`. These settings are publication prerequisites.
+4. Only after qualification and review are accepted and the owner approves proceeding, create an annotated tag `v0.1.0a1` on that same qualified SHA.
+5. Run `publish` mode with `version="0.1.0a1"`, `tag="v0.1.0a1"`, `allow_prerelease=true`, `confirmation="PUBLISH 0.1.0a1"`, the exact SHA, evidence URL, and migration/rollback notes. The protected `release` environment must approve.
+6. Publish mode runs qualification again on the same SHA. The protected publish job verifies that run’s wheel/sdist against `SHA256SUMS` and provenance, creates the GitHub release, stages only those two files, and uploads them to PyPI with OIDC Trusted Publishing and PEP 740 attestations without rebuilding.
+7. Verify from a clean environment outside the checkout: `pip install --pre massflow-msms==0.1.0a1`, `massflow --help`, `massflow init`, and a small CSV annotation. Compare PyPI file hashes with the GitHub release `SHA256SUMS`/provenance.
+8. Rollback: yank affected PyPI files (do not delete/reuse the version), delete the GitHub release, fix forward with a new pre-release/patch version/tag, and requalify.
 
 ---
 
 ## 8. GO / NO-GO
 
-**GO for publication readiness.** The qualified core candidate has green local and hosted gates, a clean core dependency audit, verified qualified artifacts, a tested non-publishing qualification workflow, and a bounded evidence-backed scope. The only remaining steps are owner-only setup and approval: PyPI pending publisher, `release` environment configuration, and the owner’s choice of independent or auditable solo approval.
+**Publication is pending.** Record the exact merged SHA, hosted CI, qualification run URL, artifact hashes, and provenance. Complete owner setup and record explicit approval before tagging or publishing. Keep the release claim limited to exploratory candidate retrieval.
 
-**NO publication is performed or authorized by this report.** If the owner requires independent review, complete Option A before publishing; otherwise use Option B and label the release as solo-approved, not independently reviewed. Do not promote this candidate to validated unknown-compound identification or calibrated-FDR use.
+---
+
+## 9. Release-convergence verification addendum (2026-11-29 / 2026-11-30)
+
+**Integration candidate:** branch `claude/charming-thompson-mwwpck`, draft PR #153.
+It combines remote `main@90335f3`, PR #149 (`9eb59cd`, version `0.1.0a1`), PR #150
+(`6aea3d1`, claim corrections) and PR #152 (`a293d1a`, including the independently
+reviewed `ea64a55`), merged unedited, plus the corrections below. No PR was merged
+into `main`, no tag was created, nothing was published. Evidence, probes and
+reproduction commands are in `docs/validation/release-0.1.0a1/`.
+
+**Owner decisions applied:**
+
+- Include #152.
+- Disable absolute intensity filtering in the `massflow init` template.
+- Keep the matchms cap and the input-provenance fixes, subject to review.
+- Remove unscored zero rows from cosine results.
+- Make eligibility explicit and Da/ppm-consistent instead of keeping a sentinel
+  contract for the experimental engines.
+- **Do not waive** the frozen MassBank benchmark.
+- No publish, tag or merge.
+
+### Scientific decisions: eligibility and missing scores
+
+A computed zero similarity, a precursor-ineligible pair and an unevaluated pair
+are distinct states.
+
+- **Classical cosine (every caller).** Results contain only pairs that the MS1
+  window (Da `ms1_tolerance` or `resolution_ppm`) submitted to scoring, identically
+  in both modes. A computed 0.0 is returned at zero gates; a prefilter-rejected pair
+  is never returned and is counted as `prefilter_rejected`.
+- **Consensus (experimental).** A pair is a candidate only when every participating
+  sub-engine evaluated it, and the score is the weight-normalized mean of those
+  computed scores.
+  - Rationale: consensus asserts agreement of scores for one identity hypothesis.
+    An engine whose own gate excluded the pair has not supplied a 0.0 similarity.
+    Averaging in an invented 0.0 manufactures intermediate confidence (the old Da
+    result, 0.5). Renormalizing away that engine's exclusion drops a precursor
+    constraint (the old ppm result, 1.0).
+  - A failed sub-engine is excluded from participation and flagged
+    (`consensus_subengine_failed:<engine>`). Modified cosine's freedom from a
+    precursor window is legitimate on its own; inside consensus with cosine, the
+    precursor window applies.
+- **Cascade (experimental).** Survival is per (query, reference) pair, so results
+  no longer depend on batch composition on the exact path. HNSW retrieval and the
+  stage-failure fallback are documented exceptions.
+- **Effect on the golden fixture.** These entries were regenerated through the
+  independent reference implementation; no other golden entry changed:
+  - consensus 36 → 25 rows, competing queries 6 → 5 (the +100 Da shifted query has
+    no consensus-eligible pair);
+  - decoys symmetric 5/5, with computed 0.0 scores;
+  - cascade equals the cosine-eligible subset (here identical to the cosine export).
+
+### Corrections on this branch (each with regression tests)
+
+- **mzML reader** (`io._mzml_spectra_with_native_identity`). It keeps the scan
+  polarity as `ionmode` (precedence over an unsigned charge) and the native ID as
+  the query label (processing-semantics revision 7).
+  - Native IDs are file-local and are **not** library record IDs (independent
+    review finding 1: merged mzML libraries crashed `annotate`).
+  - Differential tests against matchms on five encodings.
+- **Fallback query labels** use the source ordinal and go through the same dedup
+  loop as real IDs.
+- **Empty spectra.** Spectra emptied by peak processing produce a warning. The file
+  is flagged `degraded` only when every query is empty. Emptied references are
+  recorded in build provenance.
+- **`massflow init`** template: `filter_by_intensity: false`.
+- **Dependencies:** `matchms>=0.33.1,<1.0`.
+  - matchms 1.0.0 broke every `annotate` run.
+  - Below 0.33.1, `sparse_array(progress_bar=...)` fails and psims (needed by
+    pyteomics >= 5 for mzML) is absent.
+  - No locked version changed.
+- **Explicit `.db`/`.sqlite` stores** holding records built under an earlier
+  processing-semantics revision, or with no attributable build provenance, now
+  produce a warning naming the oldest revision. `db merge` records each input's
+  revision; re-review findings A and B were fixed with tests.
+  Pre-revision-7 mzML stores may hold negative-mode records labelled positive and
+  must be rebuilt.
+- **Decoy diagnostics** count only scored decoy pairs.
+- **Eligibility policy** as above. Tests: `tests/test_eligibility_states.py`,
+  `tests/test_da_window_zero_gate_eligibility.py`, and the rewritten contract tests
+  in `test_scientific_validation.py`, `test_mathematical_proof.py`,
+  `test_retrieval_diagnostics.py` and `test_record_identity_consensus.py`.
+
+### Independent review
+
+A separate reviewer agent reviewed `abe0b60` against `90335f3`.
+
+| Finding | Disposition |
+| --- | --- |
+| 1. BLOCKER: mzML native IDs collide as library record IDs | Fixed, with a test |
+| 2. BLOCKER: stale sentinel claims in docs | Fixed |
+| 3. MAJOR: legacy mzML stores silently lose matches | Warning plus corrected changelog wording |
+| 4. MAJOR: matchms floor too low | Raised to 0.33.1 |
+| 6. MINOR: charge re-signing undocumented | Docs fixed |
+| 7. MINOR: decoy diagnostics counted unscored cells | Fixed, with a test |
+| 8. MINOR: cascade batch claim overstated | Qualified |
+| 9, 10. NIT: one empty scan degraded the whole file; fallback labels bypassed dedup | Fixed |
+| 5. MINOR: conflicting polarity terms resolved silently | Documented; **deferred** |
+| 11. NIT: dense-mask memory | No action; measured |
+| 12. NIT: lock header revision | No action; `uv lock --check` passes |
+
+For finding 5, the resolution is deterministic (scan term wins; with both terms,
+the charge decides) and fails closed only for adduct-vs-ionmode conflicts.
+
+### Eligibility-mask overhead
+
+The dense boolean mask is allocated only when both gates are zero. At 10k
+references × 100 queries the candidate's zero-gate search takes 0.08 s with a
+24 MiB peak (mask 1 MiB). `main` takes 124.7 s with a 716 MiB peak, because it
+returned every unscored cell. See
+`docs/validation/release-0.1.0a1/benchmark/eligibility-overhead-results.txt`.
+
+### Frozen MassBank benchmark (§4.4)
+
+The pinned archive (`cb30a4aa…5529`) is not reachable through this environment's
+codeload proxy, but it is reproduced **byte-identically** from the pinned commit:
+
+```bash
+git init mb && cd mb && git remote add origin https://github.com/MassBank/MassBank-data && git fetch --depth 1 origin 705afb7bccc3b2c42410a744eef73674716a60ef
+```
+
+```bash
+git archive --format=tar --prefix=MassBank-data-705afb7bccc3b2c42410a744eef73674716a60ef/ 705afb7bccc3b2c42410a744eef73674716a60ef | gzip -cn > "$HOME/.cache/massflow-validation/massbank-705afb7bccc3b2c42410a744eef73674716a60ef.tar.gz"
+```
+
+The runner re-verifies the SHA-256 before parsing. The run uses the unchanged
+manifest and parameter pins (see the command in `benchmarks/massbank-v1/README.md`).
+Per-query comparison: `docs/validation/release-0.1.0a1/benchmark/compare_frozen.py`.
+
+**Result on the final candidate `c32a4fe` (clean tree; matchms 0.33.1, numpy
+2.2.6, pyteomics 4.7.5; 172 s):** it reproduces the frozen table exactly, with
+**zero per-query differences** in state, call, top-1 correctness, true-structure
+rank, top structure, distinct structures and best score (|Δ| ≤ 2.2e-16) on all
+four arms. The same zero-difference result was obtained on `6b59fab` and `100516e`.
+
+| Arm | Exact top-1 | Exact top-5 | Candidate calls | Absent-truth calls |
+| --- | --- | --- | --- | --- |
+| Present cosine | 52/99 | 53/99 | 55 | — |
+| Present modified cosine | 27/99 | 46/99 | 92 | — |
+| Mixed cosine | 26/49 | 27/49 | 29 | 2/50 |
+| Mixed modified cosine | 16/49 | 21/49 | 91 | 46/50 |
+
+Accounting is unchanged: 100 attempted, 8 minimum-peak drops, 1 prespecified
+leakage exclusion, 92 scored. Confidence remains uncalibrated: cosine
+`unavailable` (0 decoy competitions), modified cosine `estimated_uncalibrated`.
+This is descriptive cohort evidence with depositor labels, not identification
+validation. Evidence: `docs/validation/release-0.1.0a1/benchmark/run-c32a4fe/`
+(per-arm outcomes and metrics, an artifact SHA-256 index, `leakage.json`) and
+`comparison-c32a4fe.json`.
+
+**Final gates on `c32a4fe` (Linux x86_64, Python 3.13.18):**
+
+- Full suite: 1872 passed, 7 skipped (4 need ML extras; 3 need a minimal-DB
+  fixture that is never generated, also skipped in CI); 84.06 % coverage.
+- Core: 412 passed. Scientific: 484 passed.
+- ruff, format, mypy, `uv lock --check` and strict MkDocs are clean.
+- Wheel `8c2d7777…1614` and sdist `0dff67ed…ee13` built.
+- Installed outside the repository, lock-pinned and unpinned (matchms 0.34.0,
+  numpy 2.5.5, polars 2.2.0, pyteomics 5.0.2): `pip check` clean, and the evidence
+  workflows give identical outcomes in both. The unpinned installed package passes
+  741 core/scientific tests.
+- Hosted CI: see PR #153.
+
+Details: `docs/validation/release-0.1.0a1/logs/c32a4fe/`.
+
+**Remaining qualification gates:** hosted CI on the final head, a `release.yml`
+qualify run on the exact merged SHA, then the owner steps in §5 and §7 (PyPI
+pending publisher, approval model, tag, publish).

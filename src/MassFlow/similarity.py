@@ -821,6 +821,33 @@ def _ms1_reference_missing_mask(ref_mzs: np.ndarray, missing: np.ndarray) -> np.
     return missing | (np.isfinite(ref_mzs) & (ref_mzs <= 0.0))
 
 
+def _ms1_ppm_bounds(
+    query_mzs: np.ndarray, resolution_ppm: float
+) -> tuple[np.ndarray, np.ndarray]:
+    """Enclose the float64 PPM predicate's accepted positive reference masses."""
+    if resolution_ppm == 0.0:
+        return query_mzs, query_mzs
+
+    # Under round-to-nearest, each of subtraction, division and multiplication
+    # can round down by at most unit roundoff (half of eps). Subnormal differences
+    # of two float64 masses are exact. For distinct positive float64 masses the
+    # relative difference is at least 2**-53, so division cannot underflow.
+    # A finite accepted result thus bounds the real relative error by
+    # (resolution_ppm / 1e6) / (1 - eps/2)**3. Inflate outward before solving.
+    roundoff_margin = 1.0 + 4.0 * np.finfo(np.float64).eps
+    with np.errstate(over="ignore", under="ignore"):
+        ratio = np.nextafter(resolution_ppm / 1e6, np.inf)
+        ratio = np.nextafter(ratio * roundoff_margin, np.inf)
+        lower_denominator = np.nextafter(1.0 + ratio, np.inf)
+        lower = np.nextafter(query_mzs / lower_denominator, -np.inf)
+        if ratio >= 1.0:
+            upper = np.full_like(query_mzs, np.inf)
+        else:
+            upper_denominator = np.nextafter(1.0 - ratio, -np.inf)
+            upper = np.nextafter(query_mzs / upper_denominator, np.inf)
+    return lower, upper
+
+
 def _ms1_prefilter_pairs(
     ref_mzs: np.ndarray,
     ref_missing: np.ndarray,
@@ -846,24 +873,40 @@ def _ms1_prefilter_pairs(
     ref_sorted_indices = ref_valid_indices[order]
     ref_sorted_mzs = ref_mzs[ref_sorted_indices]
 
-    # Use binary search for O(Q * log(R)) complexity, avoiding O(R * Q) dense
-    # arrays. Both Da and PPM paths share this logic, differing only in the
-    # half-window size computed per query.
+    valid_query_indices = np.flatnonzero(query_valid)
+    # A negative or NaN tolerance passes no known-mass pair under <=.
+    if resolution_ppm is not None and not resolution_ppm >= 0.0:
+        valid_query_indices = valid_query_indices[:0]
+    valid_query_mzs = query_mzs[valid_query_indices]
+
+    if resolution_ppm is None:
+        with np.errstate(over="ignore", invalid="ignore"):
+            lower = valid_query_mzs - ms1_tolerance
+            upper = valid_query_mzs + ms1_tolerance
+    elif valid_query_indices.size:
+        lower, upper = _ms1_ppm_bounds(valid_query_mzs, resolution_ppm)
+    else:
+        lower = upper = valid_query_mzs
+
+    starts = np.searchsorted(ref_sorted_mzs, lower, side="left")
+    ends = np.searchsorted(ref_sorted_mzs, upper, side="right")
     rows: List[int] = []
     cols: List[int] = []
-    for query_idx in np.flatnonzero(query_valid):
-        query_mz = float(query_mzs[query_idx])
-        if resolution_ppm is not None:
-            # Use the query m/z as the reference for the ppm -> Da conversion.
-            half_window = resolution_ppm * query_mz / 1e6
-        else:
-            half_window = ms1_tolerance
-
-        start_idx = np.searchsorted(ref_sorted_mzs, query_mz - half_window, side="left")
-        end_idx = np.searchsorted(ref_sorted_mzs, query_mz + half_window, side="right")
-        candidates = ref_sorted_indices[start_idx:end_idx]
-        rows.extend(int(index) for index in candidates)
-        cols.extend([int(query_idx)] * len(candidates))
+    with np.errstate(over="ignore", under="ignore"):
+        for query_idx, query_mz, start, end in zip(
+            valid_query_indices, valid_query_mzs, starts, ends
+        ):
+            if start >= end:
+                continue
+            candidates = ref_sorted_indices[start:end]
+            if resolution_ppm is not None and resolution_ppm > 0.0:
+                candidate_mzs = ref_sorted_mzs[start:end]
+                # Same operation order as calculate_mass_error_ppm. Overflow
+                # produces +inf, which fails any finite tolerance.
+                errors_ppm = np.abs(query_mz - candidate_mzs) / candidate_mzs * 1e6
+                candidates = candidates[errors_ppm <= resolution_ppm]
+            rows.extend(candidates.tolist())
+            cols.extend([int(query_idx)] * len(candidates))
 
     n_queries = int(query_mzs.size)
     n_references = int(ref_mzs.size)
@@ -890,10 +933,8 @@ def _ms1_prefilter(
 ) -> tuple[np.ndarray, ...]:
     """Perform MS1 precursor m/z pre-filtering using Da tolerance or optionally PPM resolution.
 
-    For PPM mode, the half-window is computed as ``resolution_ppm * query_mz / 1e6``
-    (i.e., using the query m/z as the denominator). This matches the pre-filter gate
-    documented by ``calculate_mass_error_ppm`` to within second-order error for
-    typical sub-100-ppm tolerances.
+    PPM mode retrieves a conservative interval and applies the reference-relative
+    float64 mass error predicate before fragment scoring.
     """
     ref_mzs_raw: list[Optional[float]] = [s.get("precursor_mz") for s in all_references]  # type: ignore[assignment]
     query_mzs_raw: list[Optional[float]] = [
@@ -1764,6 +1805,7 @@ class SimilarityEngine:
         prefilter_pair_rows: np.ndarray | None = None
         prefilter_pair_cols: np.ndarray | None = None
         candidate_generation = "full_scoring"
+        prefilter_eligible: np.ndarray | None = None
 
         # ------------------------------------------------------------------
         # Candidate generation & scoring
@@ -1852,6 +1894,16 @@ class SimilarityEngine:
             prefilter_pair_rows = np.asarray(idx_row, dtype=np.intp)
             prefilter_pair_cols = np.asarray(idx_col, dtype=np.intp)
             candidate_generation = "ms1_precursor_window"
+
+            if cutoff <= 0.0 and self.config.min_matched_peaks <= 0:
+                # Zero-filled, unscored cells would pass both disabled gates.
+                # Only pairs the MS1 window (Da ms1_tolerance or
+                # resolution_ppm) submitted to scoring may become results: a
+                # precursor-ineligible pair is not a computed 0.0 similarity.
+                prefilter_eligible = np.zeros(
+                    (len(all_references), n_queries), dtype=bool
+                )
+                prefilter_eligible[idx_row, idx_col] = True
 
             if len(idx_row) > 0:
                 sparse_results = self.similarity_function.sparse_array(
@@ -2067,6 +2119,8 @@ class SimilarityEngine:
 
             # 1. Score threshold mask
             mask = query_scores >= cutoff
+            if prefilter_eligible is not None:
+                mask &= prefilter_eligible[:, i]
 
             # 2. Match count threshold mask (if applicable)
             if self.config.min_matched_peaks > 0:
@@ -2195,6 +2249,12 @@ class SimilarityEngine:
                 decoy_mask=effective_decoy_mask,
                 cutoff=cutoff,
                 results=results,
+                scored_pairs=(
+                    (prefilter_pair_rows, prefilter_pair_cols)
+                    if prefilter_pair_rows is not None
+                    and prefilter_pair_cols is not None
+                    else None
+                ),
             )
 
         return results
@@ -2206,6 +2266,7 @@ class SimilarityEngine:
         decoy_mask: np.ndarray,
         cutoff: float,
         results: List[SearchResult],
+        scored_pairs: tuple[np.ndarray, np.ndarray] | None = None,
     ) -> None:
         """Record how far the decoy side of the last search got.
 
@@ -2222,8 +2283,19 @@ class SimilarityEngine:
         if n_decoy_refs <= 0:
             return
 
-        decoy_scores = numeric_scores[decoy_mask].astype(np.float64)
-        decoy_matches = matches_count[decoy_mask]
+        if scored_pairs is None:
+            # Full scoring: every reference x query cell was scored.
+            decoy_scores = numeric_scores[decoy_mask].astype(np.float64)
+            decoy_matches = matches_count[decoy_mask]
+        else:
+            # Prefiltered scoring: only these (reference, query) cells were
+            # scored; the rest of the dense array is zero-filled, not scored.
+            pair_rows, pair_cols = scored_pairs
+            is_decoy_pair = decoy_mask[pair_rows]
+            decoy_rows = pair_rows[is_decoy_pair]
+            decoy_cols = pair_cols[is_decoy_pair]
+            decoy_scores = numeric_scores[decoy_rows, decoy_cols].astype(np.float64)
+            decoy_matches = matches_count[decoy_rows, decoy_cols]
         above_score = decoy_scores >= cutoff
         if self.config.min_matched_peaks > 0:
             qualified = above_score & (decoy_matches >= self.config.min_matched_peaks)
@@ -2699,8 +2771,11 @@ class ConsensusEngine(_MLEngineBase):
 
         Each sub-engine scores the query-reference pairs independently.
         Results are aggregated per ``(query_id, reference_id)`` and a
-        weighted-average consensus score is computed.  Only pairs scored by
-        at least ``consensus_min_engines`` sub-engines are retained.
+        weighted-average consensus score is computed.  A pair is retained
+        only when every participating (non-failed) sub-engine evaluated it,
+        and at least ``consensus_min_engines`` engines participated. A pair a
+        sub-engine did not evaluate (e.g. outside cosine's MS1 window) is
+        ineligible: it is neither scored 0.0 nor re-weighted away.
 
         Parameters
         ----------
@@ -2830,9 +2905,18 @@ class ConsensusEngine(_MLEngineBase):
         # ------------------------------------------------------------------
         aggregated: list[SearchResult] = []
 
+        # Eligibility policy: a pair is a consensus candidate only when every
+        # participating sub-engine evaluated it (a computed 0.0 counts). A
+        # sub-engine that ran but did not return the pair excluded it under
+        # its own gates (e.g. cosine's MS1 window, polarity, RT); that is not a
+        # 0.0 similarity and must not be re-weighted away either. A sub-engine
+        # that failed does not participate (see consensus_subengine_failed).
+        participating = {algo for algo, _weight, _results in engine_results}
         for (_qid, _rid), bucket in buckets.items():
             scores_by_algo: dict[str, list[float]] = bucket["scores"]
 
+            if set(scores_by_algo) != participating:
+                continue
             if len(scores_by_algo) < min_engines:
                 continue
 
@@ -3191,7 +3275,10 @@ class CascadeEngine(_MLEngineBase):
         spectra that produced at least one hit above the stage threshold
         are passed to the next stage.  This narrows the candidate set
         progressively, reserving expensive models for the most promising
-        candidates.
+        candidates.  Survival is judged per ``(query, reference)`` pair: a
+        final result must have been evaluated and passed by every earlier
+        stage for that same pair (exact-scoring path; HNSW retrieval and the
+        stage-failure fallback are not per-pair).
 
         When ``hnsw_enabled`` is True, an optional Phase 0 retrieves a small
         candidate set per query from a HNSW (Hierarchical Navigable Small
@@ -3358,6 +3445,11 @@ class CascadeEngine(_MLEngineBase):
         # Phase 1: run stages sequentially, winnowing the reference set
         # ------------------------------------------------------------------
 
+        # Pair-level eligibility: a final result must have been evaluated, and
+        # passed, by every earlier stage for the same (query, reference) pair.
+        # Reference-level narrowing below only avoids rescoring references that
+        # no query kept; it does not make a pair eligible for another query.
+        surviving_pairs_per_stage: list[set[tuple[str, str]]] = []
         for stage_idx, (algo, engine) in enumerate(self._stages):
             is_last = stage_idx == len(self._stages) - 1
             stage_threshold = upper_bound if is_last else lower_bound
@@ -3399,12 +3491,23 @@ class CascadeEngine(_MLEngineBase):
 
             if is_last:
                 # Final stage: these are the results to return (after
-                # applying top_n).
-                final_results = stage_results
+                # applying top_n), restricted to pairs every earlier stage
+                # evaluated and passed.
+                final_results = [
+                    res
+                    for res in stage_results
+                    if all(
+                        (res["query_id"], res["reference_id"]) in surviving_pairs
+                        for surviving_pairs in surviving_pairs_per_stage
+                    )
+                ]
             else:
-                # Intermediate stage: collect reference IDs that survived
-                # and use them to filter the reference set for the next
-                # stage.
+                # Intermediate stage: record surviving pairs, then collect
+                # reference IDs that survived and use them to filter the
+                # reference set for the next stage.
+                surviving_pairs_per_stage.append(
+                    {(res["query_id"], res["reference_id"]) for res in stage_results}
+                )
                 surviving_ref_ids: set[str] = set()
                 for res in stage_results:
                     surviving_ref_ids.add(res["reference_id"])
