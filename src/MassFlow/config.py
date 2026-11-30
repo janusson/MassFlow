@@ -339,7 +339,7 @@ class ProcessingConfig(MassFlowBaseModel):
         default=1000.0, description="Minimum intensity threshold"
     )
 
-    # --- Entropy-based decoy generation (FDR calibration) ---
+    # --- Entropy-based decoy generation (uncalibrated target-decoy diagnostics) ---
     decoy_min_relative_intensity: float = Field(
         default=0.01,
         gt=0.0,
@@ -349,8 +349,8 @@ class ProcessingConfig(MassFlowBaseModel):
             "fraction of the base peak (the most intense fragment): peaks "
             "below this threshold are excluded before the sqrt-weighted "
             "spectral entropy is computed. Strict noise thresholding prevents "
-            "chemical noise from inflating entropy estimates and biasing FDR "
-            "calibration. The filter selects which intensities are permuted; "
+            "chemical noise from inflating entropy estimates and biasing the "
+            "uncalibrated target-decoy diagnostics. The filter selects which intensities are permuted; "
             "the decoy keeps its source's complete peak list, so it stays as "
             "matchable as the library spectrum it stands in for."
         ),

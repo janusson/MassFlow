@@ -86,8 +86,9 @@ input:
   format: "mzml"
 
 processing:
-  # Standard filters (clean_metadata, filter_min_peaks, etc.)
-  # ...
+  # Standard filters (see the processing guide); absolute intensity
+  # filtering stays off unless you enable it for your intensity scale.
+  clean_metadata: true
 
 similarity:
   # Classical algorithm

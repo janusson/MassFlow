@@ -106,9 +106,9 @@ Once your `.db` file is built, simply point your `massflow_config.yaml` to it in
 
 ```yaml title="massflow_config.yaml"
 input:
-  file_path: "data/experiments/experiment.mzML"
-  library_path: "results/master_library.db"
-  format: "sqlite" # 'db' or 'sqlite'
+  input_path: "data/experiments/experiment.mzML"
+  library_path: "results/master_library.db"  # store type is detected from .db
+  format: "mzml"  # format of the query file, not of the library
 ```
 
 Run `massflow annotate` as normal. The workflow will automatically detect the database and stream the binary spectra directly into the similarity engine.

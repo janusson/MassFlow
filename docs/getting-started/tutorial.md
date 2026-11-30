@@ -53,7 +53,7 @@ project:
 
 input:
   # Change these to match your actual files!
-  file_path: "path/to/your/experiment.mzML"
+  input_path: "path/to/your/experiment.mzML"
   library_path: "path/to/your/library.msp"
   format: "mzml"
 

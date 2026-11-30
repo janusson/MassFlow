@@ -43,6 +43,16 @@ Unreleased section and current documentation take precedence.
   `query_source_index` (reader position before quarantine). A file repeating an
   identifier yields deduplicated labels such as `dup_1`, which previously could be
   mistaken for a different source record named `dup_1`.
+- **Configuration wizard writes what the user chose:** minimum-peak and absolute
+  intensity filters are asked as explicit yes/no choices (off by default), so a
+  typed threshold is never silently inert. The q-value cutoff is described as an
+  uncalibrated target-decoy diagnostic, not an "FDR threshold". The default
+  algorithm is `cosine`, matching the model default and `massflow init`.
+  Experimental engines, backends and the `mztab` export are labelled as such.
+- **Documentation examples validate:** copy-paste examples used non-existent keys
+  (`input.file_path`, `similarity.tolerance_unit`) or set the query `format` to
+  `sqlite`. Every configuration block in the docs is now checked against the strict
+  schema by `tests/test_docs_config_examples.py`.
 - **Native IDs are file-local:** mzML native IDs label query results. Library
   ingestion does not use them as record IDs, because they repeat across
   acquisitions; it keeps the generated content/ordinal ID and stores the native ID
