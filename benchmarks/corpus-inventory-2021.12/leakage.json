@@ -1,0 +1,79 @@
+{
+  "connectivities": 1367,
+  "connectivities_with_multiple_acquisition_groups": {
+    "acquisition_group_count_distribution": {
+      "10": 56,
+      "11": 30,
+      "12": 113,
+      "13": 83,
+      "14": 52,
+      "15": 42,
+      "16": 25,
+      "17": 21,
+      "18": 82,
+      "19": 19,
+      "2": 26,
+      "20": 19,
+      "21": 8,
+      "22": 14,
+      "23": 22,
+      "24": 14,
+      "25": 4,
+      "26": 5,
+      "27": 1,
+      "28": 2,
+      "29": 2,
+      "3": 33,
+      "30": 1,
+      "35": 1,
+      "4": 53,
+      "5": 110,
+      "6": 276,
+      "7": 78,
+      "8": 21,
+      "9": 94
+    },
+    "count": 1307
+  },
+  "connectivity_groups_seen_in_multiple_laboratories": {
+    "count": 440,
+    "example": {
+      "ASWVTGNCAZCNNR": [
+        "Athens_Univ",
+        "Eawag"
+      ],
+      "GECHUMIMRBOMGK": [
+        "Athens_Univ",
+        "Eawag"
+      ],
+      "JLKIGFTWXXRPMT": [
+        "Athens_Univ",
+        "Eawag"
+      ],
+      "SEEPANYCNGTZFQ": [
+        "Athens_Univ",
+        "Eawag"
+      ],
+      "ZZORFUFYDOWNEF": [
+        "Athens_Univ",
+        "Eawag"
+      ]
+    },
+    "note": "Same declared structure measured in two laboratories. Not an acquisition duplicate, but it needs independent-standard and mirror review before either record can serve as a holdout."
+  },
+  "cross_laboratory_exact_peak_mirrors": [],
+  "limitation": "A connectivity-based split cannot separate repeated measurements of one standard. All acquisition groups for a connectivity must be assigned to the same role by an explicit adjudication step.",
+  "planned_split_record_counts": {
+    "development": 8217,
+    "reference_only": 3763,
+    "test": 5140
+  },
+  "same_splash_groups_crossing_structures": {
+    "count": 0,
+    "example": [],
+    "note": "Equal SPLASH with different peak hashes and different connectivity keys is a data-integrity or alias flag, not proof of a copied spectrum."
+  },
+  "split_policy_id": "connectivity-sha256-ordinal-v1",
+  "split_unit": "connectivity_key",
+  "status": "simulation_only_split_not_applied_to_ledger"
+}

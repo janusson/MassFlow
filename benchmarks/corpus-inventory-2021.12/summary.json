@@ -1,0 +1,150 @@
+{
+  "alias_groups": 155,
+  "collision_energy_units": {
+    "eV": 5630,
+    "other": 3,
+    "percent": 6950,
+    "unknown": 4537
+  },
+  "dataset_id": "massbank-2021.12-inventory",
+  "disposition": {
+    "challenge": 1748,
+    "eligible": 12895,
+    "excluded": 2477
+  },
+  "duplicate_groups": {
+    "exact_informative": 98,
+    "low_information_collisions": 149,
+    "splash_equal": 28
+  },
+  "exclusion_and_challenge_reasons": {
+    "collision_energy_range": 626,
+    "collision_energy_unit_missing": 4537,
+    "license_not_cleared": 1820,
+    "not_standard_compound_assertion": 113,
+    "too_few_peaks_for_min_matched_peaks": 2477,
+    "unparsed_collision_energy": 3
+  },
+  "generated_by": "scripts/validation_benchmark/corpus_inventory.py",
+  "hash_policy": "exact_mz_float64_basepeak_normalized_round12",
+  "input_laboratories": [
+    "Athens_Univ",
+    "Eawag"
+  ],
+  "laboratories": {
+    "Athens_Univ": 5633,
+    "Eawag": 11487
+  },
+  "leakage": {
+    "connectivities": 1367,
+    "connectivities_with_multiple_acquisition_groups": {
+      "acquisition_group_count_distribution": {
+        "10": 56,
+        "11": 30,
+        "12": 113,
+        "13": 83,
+        "14": 52,
+        "15": 42,
+        "16": 25,
+        "17": 21,
+        "18": 82,
+        "19": 19,
+        "2": 26,
+        "20": 19,
+        "21": 8,
+        "22": 14,
+        "23": 22,
+        "24": 14,
+        "25": 4,
+        "26": 5,
+        "27": 1,
+        "28": 2,
+        "29": 2,
+        "3": 33,
+        "30": 1,
+        "35": 1,
+        "4": 53,
+        "5": 110,
+        "6": 276,
+        "7": 78,
+        "8": 21,
+        "9": 94
+      },
+      "count": 1307
+    },
+    "connectivity_groups_seen_in_multiple_laboratories": {
+      "count": 440,
+      "example": {
+        "ASWVTGNCAZCNNR": [
+          "Athens_Univ",
+          "Eawag"
+        ],
+        "GECHUMIMRBOMGK": [
+          "Athens_Univ",
+          "Eawag"
+        ],
+        "JLKIGFTWXXRPMT": [
+          "Athens_Univ",
+          "Eawag"
+        ],
+        "SEEPANYCNGTZFQ": [
+          "Athens_Univ",
+          "Eawag"
+        ],
+        "ZZORFUFYDOWNEF": [
+          "Athens_Univ",
+          "Eawag"
+        ]
+      },
+      "note": "Same declared structure measured in two laboratories. Not an acquisition duplicate, but it needs independent-standard and mirror review before either record can serve as a holdout."
+    },
+    "cross_laboratory_exact_peak_mirrors": [],
+    "limitation": "A connectivity-based split cannot separate repeated measurements of one standard. All acquisition groups for a connectivity must be assigned to the same role by an explicit adjudication step.",
+    "planned_split_record_counts": {
+      "development": 8217,
+      "reference_only": 3763,
+      "test": 5140
+    },
+    "same_splash_groups_crossing_structures": {
+      "count": 0,
+      "example": [],
+      "note": "Equal SPLASH with different peak hashes and different connectivity keys is a data-integrity or alias flag, not proof of a copied spectrum."
+    },
+    "split_policy_id": "connectivity-sha256-ordinal-v1",
+    "split_unit": "connectivity_key",
+    "status": "simulation_only_split_not_applied_to_ledger"
+  },
+  "ledger_schema": "massflow-reference-corpus-record/v1 (proposed additive extension massflow-reference-corpus-record/v1.1-proposed)",
+  "licenses": {
+    "CC BY": 15300,
+    "CC BY-SA": 1820
+  },
+  "min_reference_peaks": 3,
+  "non_claims": [
+    "not a frozen corpus",
+    "not validated identification accuracy",
+    "repository assertions are not verified standard identity",
+    "no retrieval, accuracy or FDR evaluation was run"
+  ],
+  "polarities": {
+    "negative": 4210,
+    "positive": 12910
+  },
+  "record_count": 17120,
+  "records_in_repeated_acquisition_groups": 7009,
+  "release": {
+    "commit": "a85e793f7b5ab45583c4d24d8913a44b084db26e",
+    "root": "/Users/ericjanusson/Projects/MassFlow/assets/spectral-libraries/massbank-data",
+    "version": "2021.12"
+  },
+  "repeated_acquisition_groups": 3489,
+  "source_script": {
+    "path": "/Users/ericjanusson/.local/share/opencode/worktree/5785f1/issue-125-corpus-inventory/scripts/validation_benchmark/corpus_inventory.py",
+    "sha256": "2dd5f8235184d85a9b1f48d855d9ee4cd06065f196ae1e1f64da64b73fe32bda"
+  },
+  "status": "preliminary_inventory_not_a_freeze",
+  "truth_tiers": {
+    "repository_asserted": 17007,
+    "unknown": 113
+  }
+}
