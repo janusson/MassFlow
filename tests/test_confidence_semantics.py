@@ -524,3 +524,33 @@ def test_small_library_warning_makes_no_error_bound_claim(caplog: Any) -> None:
     assert "calibration" in text
     assert "fundamentally" not in text
     assert "relax" not in text
+
+
+def test_empty_decoy_null_explanation_distinguishes_missing_instrumentation() -> None:
+    """An engine without decoy statistics is described as unreported, not as gated."""
+    sentence = workflow._describe_empty_decoy_null({})
+
+    assert "does not report decoy-side search statistics" in sentence
+    assert "gates" not in sentence
+
+
+def test_empty_decoy_null_explanation_handles_non_finite_best_score() -> None:
+    """Generated decoys with no finite score are not described as gate failures."""
+    sentence = workflow._describe_empty_decoy_null(
+        {"n_decoy_pairs_scored": 4, "best_decoy_score": float("nan")}
+    )
+
+    assert "4 decoy pairs produced no finite score" in sentence
+    assert "below the configured gates" not in sentence
+
+
+def test_empty_decoy_null_explanation_reports_scored_but_gated_decoys() -> None:
+    """The common #68 case: decoys were scored, then removed by the normal gates."""
+    sentence = workflow._describe_empty_decoy_null(
+        {"n_decoy_pairs_scored": 7, "best_decoy_score": 0.25}
+    )
+
+    assert "7 decoy pairs" in sentence
+    assert "0.2500" in sentence
+    assert "below the configured gates" in sentence
+    assert "no decoy-based false-positive estimate is possible" in sentence
