@@ -98,15 +98,30 @@ uv run massflow db merge \
 
 The merged database will retain all the processed spectra and metadata from the inputs.
 
-Record identity stays unambiguous across a merge. When two inputs (or a re-merged store) carry the same explicit record id, the first occurrence is preserved and each later duplicate is rewritten to a unique derived id (`<original>#massflow-merge:<row>`). This mirrors the raw-ingestion policy and keeps `get_spectrum_by_id` and annotation `reference_id` values resolving to one record per spectrum; a warning reports how many ids were rewritten. Sources that do not collide are left untouched.
+Record identity stays unambiguous across a merge. When two inputs (or a re-merged store) carry the same explicit record id, the first occurrence is preserved and each later duplicate is rewritten to a unique derived id (`<original>#massflow-merge:<row>`). The first occurrence and every unique ID are left unchanged. A warning reports rewrites. This keeps `get_spectrum_by_id` and annotation `reference_id` values resolving to one record per spectrum.
 
 Details of the contract:
 
-*   **Store identity vs source identity.** The rewrite changes only the store's record id (the `original_id` column and the JSON metadata `id`). The original *source* identifier and provenance — `massflow_original_id`, `massflow_source_path`, `massflow_source_sha256`, `massflow_source_index` — are preserved and remain visible in the CSV `reference_metadata` of annotation results. Chemical identifiers (`inchikey`/`smiles`/`formula`) are never used as record keys.
+*   **Store identity vs source identity.** The rewrite changes the store's record id (the `original_id` column and JSON metadata `id`). An existing non-null `massflow_original_id`, source path, SHA-256 and source index are preserved; an explicitly null source ID remains null. If older/direct-store metadata has no `massflow_original_id` key, repair records the pre-rewrite stored ID there as the *earliest available recorded identifier*. That fallback is not independent verification that the ID came from the original file. No missing source path, digest or index is inferred. These metadata remain visible in CSV `reference_metadata`. Chemical identifiers (`inchikey`/`smiles`/`formula`) are never record keys.
 *   **Store-local, not reproducible.** Derived ids embed the target row id, so which source keeps the plain id depends on merge order. They guarantee uniqueness within one store; they are not globally stable identifiers across builds. Merge the inputs in a fixed order when ids must be compared across runs.
-*   **Atomic.** The insert (or bulk copy) and the rewrite share one transaction. If either fails, the whole operation rolls back, so a failed build/merge never leaves newly introduced ambiguous identities persisted.
+*   **SQLite transaction ownership.** `add_spectra`, `db merge`'s SQLite fast path and `disambiguate_record_ids()` own their SQLite transaction. They reject a target connection with an already-active caller transaction before making changes; commit or roll back that caller transaction first. An operation-owned SQLite failure rolls back its rows and metadata rewrites. This is logical SQLite atomicity, not crash/power-loss durability.
 *   **Missing ids are untouched.** Empty or absent record ids are not identities and are never rewritten.
-*   The same rule applies to appends (`db build` into an existing store) and to the hybrid (SQLite + Zarr) backend. The experimental pure-Zarr backend (`--backend zarr`) is not covered by this rewrite.
+*   **Legacy stores.** Opening or inspecting a store never repairs it. If an identity lookup or spectrum iteration finds duplicate non-empty IDs, it raises `AmbiguousSpectrumIdError` instead of returning an arbitrary record. Repair explicitly with:
+
+    ```python
+    from pathlib import Path
+    from MassFlow.database import SpectralDatabase
+
+    store = SpectralDatabase(Path("library.db"))
+    try:
+        rewritten = store.disambiguate_record_ids()
+        print(f"Rewrote {rewritten} duplicate IDs")
+    finally:
+        store.close()
+    ```
+
+    Repair is idempotent. It may change duplicate internal IDs; preserve a copy of the store and review source provenance before repair.
+*   **Hybrid storage limitation.** The SQLite metadata rows and their Zarr references roll back together, so existing and retried records remain logically readable. Peak arrays appended before a failure are not transactionally removed; they remain unreachable trailing storage and later valid appends use later indices. This is not physical atomicity, and storage is not reclaimed automatically. Pure Zarr is not covered.
 
 ---
 

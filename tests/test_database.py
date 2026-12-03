@@ -1,3 +1,4 @@
+import json
 import sqlite3
 from unittest.mock import patch
 
@@ -5,7 +6,7 @@ import numpy as np
 import pytest
 from matchms import Spectrum
 
-from MassFlow.database import SpectralDatabase
+from MassFlow.database import AmbiguousSpectrumIdError, SpectralDatabase
 
 pytestmark = pytest.mark.core
 
@@ -412,6 +413,10 @@ def test_failed_append_rolls_back_new_rows(tmp_path):
                     category="library",
                 )
         assert _ids(db) == ["ref_001"]
+        db.add_spectra(
+            iter([_identity_spectrum("ref_001", 160.0, "B")]), category="library"
+        )
+        assert len(set(_ids(db))) == 2
     finally:
         db.close()
 
@@ -490,6 +495,12 @@ def test_derived_id_avoids_a_preexisting_suffix_like_id(tmp_path):
         assert len(set(ids)) == 3
         # The pre-existing suffix-like id is preserved, not overwritten.
         assert "dup#massflow-merge:2" in ids
+        suffix_record = next(
+            spectrum
+            for spectrum in db.get_spectra()
+            if spectrum.get("compound_name") == "SuffixLike"
+        )
+        assert suffix_record.get("id") == "dup#massflow-merge:2"
     finally:
         db.close()
 
@@ -510,14 +521,24 @@ def test_disambiguate_repairs_a_legacy_store(tmp_path):
     db.close()
 
     conn = sqlite3.connect(path)
-    conn.execute("UPDATE spectra SET original_id = 'dupe'")
+    rows = conn.execute("SELECT id, metadata FROM spectra ORDER BY id").fetchall()
+    for row_id, metadata_json in rows:
+        metadata = json.loads(metadata_json)
+        metadata["id"] = "dupe"
+        conn.execute(
+            "UPDATE spectra SET original_id = ?, metadata = ? WHERE id = ?",
+            ("dupe", json.dumps(metadata), row_id),
+        )
     conn.commit()
     conn.close()
 
     db = SpectralDatabase(path)
     try:
         assert db.disambiguate_record_ids() == 1
-        assert len(set(_ids(db))) == 2
+        ids = _ids(db)
+        assert len(set(ids)) == 2
+        spectra_by_id = {spectrum.get("id"): spectrum for spectrum in db.get_spectra()}
+        assert set(spectra_by_id) == set(ids)
     finally:
         db.close()
 
@@ -571,6 +592,49 @@ def test_merge_preserves_original_source_metadata(tmp_path):
         merged.close()
 
 
+def test_repeated_merge_preserves_source_id_for_prior_generated_id(tmp_path):
+    first = _identity_spectrum("dup", 150.0, "First")
+    first.set("massflow_original_id", "file-first")
+    second = _identity_spectrum("dup", 160.0, "Second")
+    second.set("massflow_original_id", "file-second")
+    third = _identity_spectrum("dup#massflow-merge:2", 170.0, "Third")
+    third.set("massflow_original_id", "file-third")
+    for spectrum, label in (
+        (first, "first"),
+        (second, "second"),
+        (third, "third"),
+    ):
+        spectrum.set("massflow_source_path", f"/data/{label}.mgf")
+        spectrum.set("massflow_source_sha256", f"{label}-sha")
+        spectrum.set("massflow_source_index", 0)
+
+    paths = [tmp_path / f"{label}.db" for label in ("first", "second", "third")]
+    for path, spectrum in zip(paths, (first, second, third)):
+        _store_with_spectra(path, [spectrum])
+
+    merged = SpectralDatabase(tmp_path / "repeated-merge.db")
+    try:
+        merged.merge_from_sqlite(paths[0])
+        merged.merge_from_sqlite(paths[1])
+        prior_generated_id = _ids(merged)[1]
+        assert prior_generated_id == "dup#massflow-merge:2"
+        merged.merge_from_sqlite(paths[2])
+
+        by_source_id = {
+            spectrum.get("massflow_original_id"): spectrum
+            for spectrum in merged.get_spectra()
+        }
+        assert by_source_id["file-second"].get("id") == prior_generated_id
+        assert by_source_id["file-third"].get("id") != prior_generated_id
+        assert (
+            by_source_id["file-third"].get("massflow_source_path") == "/data/third.mgf"
+        )
+        assert by_source_id["file-third"].get("massflow_source_sha256") == "third-sha"
+        assert by_source_id["file-third"].get("massflow_source_index") == 0
+    finally:
+        merged.close()
+
+
 def test_lookup_metadata_and_store_identity_agree(tmp_path):
     a = tmp_path / "a.db"
     b = tmp_path / "b.db"
@@ -609,5 +673,411 @@ def test_add_spectra_midstream_failure_rolls_back(tmp_path):
         # The unrelated commit below must not sweep up the failed append's row.
         db.disambiguate_record_ids()
         assert _ids(db) == ["keep"]
+    finally:
+        db.close()
+
+
+def test_add_spectra_failure_before_first_batch_is_safe(tmp_path):
+    db = SpectralDatabase(tmp_path / "prebatch-failure.db")
+
+    def failing_stream():
+        raise RuntimeError("injected before first batch")
+        yield _identity_spectrum("unreachable", 150.0, "Never")
+
+    try:
+        with pytest.raises(RuntimeError, match="injected before first batch"):
+            db.add_spectra(failing_stream(), category="library", batch_size=1)
+        assert _ids(db) == []
+        db.add_spectra(
+            iter([_identity_spectrum("retry", 160.0, "Retry")]), category="library"
+        )
+        assert _ids(db) == ["retry"]
+    finally:
+        db.close()
+
+
+def test_append_metadata_update_failure_rolls_back_all_rows(tmp_path):
+    path = tmp_path / "append-update-failure.db"
+    db = SpectralDatabase(path)
+    try:
+        assert db.conn is not None
+        db.conn.execute(
+            "CREATE TRIGGER fail_third_id BEFORE UPDATE ON spectra "
+            "WHEN OLD.id = 3 BEGIN "
+            "SELECT RAISE(ABORT, 'injected append metadata update'); END"
+        )
+        db.conn.commit()
+        with pytest.raises(
+            sqlite3.IntegrityError, match="injected append metadata update"
+        ):
+            db.add_spectra(
+                iter(
+                    [
+                        _identity_spectrum("dup", 150.0, "A"),
+                        _identity_spectrum("dup", 160.0, "B"),
+                        _identity_spectrum("dup", 170.0, "C"),
+                    ]
+                ),
+                category="library",
+                batch_size=3,
+            )
+        assert _ids(db) == []
+        db.conn.execute("DROP TRIGGER fail_third_id")
+        db.conn.commit()
+    finally:
+        db.close()
+
+    reopened = SpectralDatabase(path)
+    try:
+        assert _ids(reopened) == []
+    finally:
+        reopened.close()
+
+
+def _make_legacy_duplicate_store(path, *, count=2):
+    """Create valid historical rows whose internal IDs were duplicated by merge."""
+    db = SpectralDatabase(path)
+    db.add_spectra(
+        iter(
+            [
+                _identity_spectrum(f"legacy_{index}", 150.0 + index, f"L{index}")
+                for index in range(count)
+            ]
+        ),
+        category="library",
+    )
+    assert db.conn is not None
+    rows = db.conn.execute("SELECT id, metadata FROM spectra ORDER BY id").fetchall()
+    for row_id, metadata_json in rows:
+        metadata = json.loads(metadata_json)
+        metadata["id"] = "legacy-duplicate"
+        db.conn.execute(
+            "UPDATE spectra SET original_id = ?, metadata = ? WHERE id = ?",
+            ("legacy-duplicate", json.dumps(metadata), row_id),
+        )
+    db.conn.commit()
+    db.close()
+
+
+def test_open_is_non_mutating_and_legacy_identity_reads_fail_explicitly(tmp_path):
+    path = tmp_path / "legacy-duplicates.db"
+    _make_legacy_duplicate_store(path)
+
+    db = SpectralDatabase(path)
+    try:
+        assert _ids(db) == ["legacy-duplicate", "legacy-duplicate"]
+        with pytest.raises(AmbiguousSpectrumIdError, match="disambiguate_record_ids"):
+            db.get_spectrum_by_id("legacy-duplicate")
+        with pytest.raises(AmbiguousSpectrumIdError, match="disambiguate_record_ids"):
+            list(db.get_spectra())
+        with pytest.raises(AmbiguousSpectrumIdError, match="disambiguate_record_ids"):
+            db.get_triage_profile("legacy-duplicate")
+        with pytest.raises(AmbiguousSpectrumIdError, match="disambiguate_record_ids"):
+            db.batch_get_arrays(["legacy-duplicate"])
+        # Store open and failed reads never trigger repair.
+        assert _ids(db) == ["legacy-duplicate", "legacy-duplicate"]
+    finally:
+        db.close()
+
+    reopened = SpectralDatabase(path)
+    try:
+        assert _ids(reopened) == ["legacy-duplicate", "legacy-duplicate"]
+        assert reopened.disambiguate_record_ids() == 1
+        repaired = list(reopened.get_spectra())
+        assert len(repaired) == 2
+        assert len({spectrum.get("id") for spectrum in repaired}) == 2
+        assert reopened.disambiguate_record_ids() == 0
+    finally:
+        reopened.close()
+
+
+def test_unrelated_append_does_not_repair_legacy_duplicates_implicitly(tmp_path):
+    """Legacy repair remains explicit even when a new unrelated record is added."""
+    path = tmp_path / "legacy-append.db"
+    _make_legacy_duplicate_store(path)
+    db = SpectralDatabase(path)
+    try:
+        before = _ids(db)
+        db.add_spectra(
+            iter([_identity_spectrum("unrelated", 180.0, "New")]), category="library"
+        )
+        assert _ids(db) == before + ["unrelated"]
+        with pytest.raises(AmbiguousSpectrumIdError, match="disambiguate_record_ids"):
+            list(db.get_spectra())
+    finally:
+        db.close()
+
+
+@pytest.mark.parametrize("operation", ["add", "merge", "repair"])
+@pytest.mark.parametrize("caller_action", ["commit", "rollback"])
+def test_write_methods_reject_caller_transaction(tmp_path, operation, caller_action):
+    path = tmp_path / f"{operation}-{caller_action}.db"
+    if operation == "repair":
+        _make_legacy_duplicate_store(path)
+    else:
+        _store_with_spectra(path, [_identity_spectrum("existing", 150.0, "Existing")])
+    db = SpectralDatabase(path)
+    source_path = tmp_path / "merge-source.db"
+    if operation == "merge":
+        _store_with_spectra(
+            source_path, [_identity_spectrum("incoming", 160.0, "Incoming")]
+        )
+
+    try:
+        assert db.conn is not None
+        db.conn.execute("UPDATE spectra SET category = 'caller-pending' WHERE id = 1")
+        assert db.conn.in_transaction
+        with pytest.raises(RuntimeError, match="owns its SQLite transaction"):
+            if operation == "add":
+                db.add_spectra(
+                    iter([_identity_spectrum("incoming", 160.0, "Incoming")]),
+                    category="library",
+                )
+            elif operation == "merge":
+                db.merge_from_sqlite(source_path)
+            else:
+                db.disambiguate_record_ids()
+
+        # The failed operation did not consume or roll back the caller's txn.
+        assert db.conn.in_transaction
+        if caller_action == "commit":
+            db.conn.commit()
+            expected_category = "caller-pending"
+        else:
+            db.conn.rollback()
+            expected_category = "library"
+        assert (
+            db.conn.execute("SELECT category FROM spectra WHERE id = 1").fetchone()[0]
+            == expected_category
+        )
+    finally:
+        db.close()
+
+
+def test_disambiguate_metadata_failure_rolls_back_and_retries(tmp_path):
+    path = tmp_path / "repair-failure.db"
+    _make_legacy_duplicate_store(path, count=3)
+    db = SpectralDatabase(path)
+    serializer = json.dumps
+    calls = 0
+
+    def fail_second_serialization(value):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise RuntimeError("injected repair metadata failure")
+        return serializer(value)
+
+    try:
+        with patch(
+            "MassFlow.database._json_serialize_metadata",
+            side_effect=fail_second_serialization,
+        ):
+            with pytest.raises(RuntimeError, match="injected repair metadata failure"):
+                db.disambiguate_record_ids()
+
+        assert _ids(db) == ["legacy-duplicate"] * 3
+        assert db.conn is not None
+        # A later commit cannot accidentally persist a partial ID rewrite.
+        db.conn.execute("UPDATE spectra SET category = 'after-failure' WHERE id = 1")
+        db.conn.commit()
+        assert _ids(db) == ["legacy-duplicate"] * 3
+    finally:
+        db.close()
+
+    reopened = SpectralDatabase(path)
+    try:
+        assert _ids(reopened) == ["legacy-duplicate"] * 3
+        assert reopened.disambiguate_record_ids() == 2
+        assert len(set(_ids(reopened))) == 3
+    finally:
+        reopened.close()
+
+
+def test_merge_metadata_update_failure_rolls_back_all_changes(tmp_path):
+    path = tmp_path / "legacy-merge-target.db"
+    _make_legacy_duplicate_store(path, count=2)
+    source_path = tmp_path / "incoming.db"
+    _store_with_spectra(
+        source_path, [_identity_spectrum("legacy-duplicate", 170.0, "Incoming")]
+    )
+
+    db = SpectralDatabase(path)
+    try:
+        assert db.conn is not None
+        db.conn.execute(
+            "CREATE TRIGGER fail_third_id BEFORE UPDATE ON spectra "
+            "WHEN OLD.id = 3 BEGIN "
+            "SELECT RAISE(ABORT, 'injected metadata update'); END"
+        )
+        db.conn.commit()
+        with pytest.raises(sqlite3.IntegrityError, match="injected metadata update"):
+            db.merge_from_sqlite(source_path)
+        assert _ids(db) == ["legacy-duplicate", "legacy-duplicate"]
+        db.conn.execute("DROP TRIGGER fail_third_id")
+        db.conn.commit()
+    finally:
+        db.close()
+
+    reopened = SpectralDatabase(path)
+    try:
+        assert _ids(reopened) == ["legacy-duplicate", "legacy-duplicate"]
+    finally:
+        reopened.close()
+
+
+def test_append_commit_exception_rolls_back_before_reopen(tmp_path):
+    class CommitFailureConnection:
+        def __init__(self, connection):
+            self._connection = connection
+
+        def __getattr__(self, name):
+            return getattr(self._connection, name)
+
+        def commit(self):
+            raise sqlite3.OperationalError("injected commit failure")
+
+    path = tmp_path / "commit-failure.db"
+    db = SpectralDatabase(path)
+    real_connection = db.conn
+    try:
+        db.conn = CommitFailureConnection(real_connection)
+        with pytest.raises(sqlite3.OperationalError, match="injected commit failure"):
+            db.add_spectra(
+                iter([_identity_spectrum("new", 160.0, "New")]), category="library"
+            )
+    finally:
+        db.conn = real_connection
+        db.close()
+
+    reopened = SpectralDatabase(path)
+    try:
+        assert _ids(reopened) == []
+    finally:
+        reopened.close()
+
+
+def test_merge_commit_exception_rolls_back_before_reopen(tmp_path):
+    class CommitFailureConnection:
+        def __init__(self, connection):
+            self._connection = connection
+
+        def __getattr__(self, name):
+            return getattr(self._connection, name)
+
+        def commit(self):
+            raise sqlite3.OperationalError("injected merge commit failure")
+
+    source_path = tmp_path / "commit-source.db"
+    _store_with_spectra(
+        source_path, [_identity_spectrum("incoming", 160.0, "Incoming")]
+    )
+    target_path = tmp_path / "merge-commit-failure.db"
+    db = SpectralDatabase(target_path)
+    real_connection = db.conn
+    try:
+        db.conn = CommitFailureConnection(real_connection)
+        with pytest.raises(
+            sqlite3.OperationalError, match="injected merge commit failure"
+        ):
+            db.merge_from_sqlite(source_path)
+    finally:
+        db.conn = real_connection
+        db.close()
+
+    reopened = SpectralDatabase(target_path)
+    try:
+        assert _ids(reopened) == []
+    finally:
+        reopened.close()
+
+
+def test_original_id_provenance_fallback_distinguishes_missing_from_null(tmp_path):
+    db = SpectralDatabase(tmp_path / "provenance-fallback.db")
+    verified_duplicate = _identity_spectrum("verified", 151.0, "Verified")
+    verified_duplicate.set("massflow_original_id", "file-record-7")
+    verified_duplicate.set("massflow_source_path", "/data/source.mgf")
+    verified_duplicate.set("massflow_source_sha256", "abc123")
+    verified_duplicate.set("massflow_source_index", 7)
+
+    explicit_null = _identity_spectrum("explicit-null", 153.0, "ExplicitNull")
+    explicit_null.set("massflow_original_id", None)
+
+    try:
+        db.add_spectra(
+            iter(
+                [
+                    _identity_spectrum("verified", 150.0, "VerifiedFirst"),
+                    verified_duplicate,
+                    _identity_spectrum("explicit-null", 152.0, "NullFirst"),
+                    explicit_null,
+                    _identity_spectrum("absent", 154.0, "AbsentFirst"),
+                    _identity_spectrum("absent", 155.0, "AbsentSecond"),
+                ]
+            ),
+            category="library",
+        )
+        by_name = {
+            spectrum.get("compound_name"): spectrum for spectrum in db.get_spectra()
+        }
+        assert by_name["Verified"].get("massflow_original_id") == "file-record-7"
+        assert by_name["Verified"].get("massflow_source_path") == "/data/source.mgf"
+        assert by_name["Verified"].get("massflow_source_sha256") == "abc123"
+        assert by_name["Verified"].get("massflow_source_index") == 7
+        null_record = by_name["ExplicitNull"]
+        assert "massflow_original_id" in null_record.metadata
+        assert null_record.get("massflow_original_id") is None
+        absent_record = by_name["AbsentSecond"]
+        assert absent_record.get("massflow_original_id") == "absent"
+    finally:
+        db.close()
+
+
+def test_original_id_index_is_additive_and_used_by_lookups(tmp_path):
+    path = tmp_path / "indexed.db"
+    db = SpectralDatabase(path)
+    try:
+        assert db.conn is not None
+        indexes = {
+            row["name"]
+            for row in db.conn.execute("PRAGMA index_list(spectra)").fetchall()
+        }
+        assert "spectra_original_id_idx" in indexes
+        plan = " ".join(
+            str(row["detail"])
+            for row in db.conn.execute(
+                "EXPLAIN QUERY PLAN SELECT 1 FROM spectra "
+                "WHERE original_id = ? LIMIT 1",
+                ("probe",),
+            ).fetchall()
+        )
+        assert "spectra_original_id_idx" in plan
+    finally:
+        db.close()
+
+
+def test_open_adds_original_id_index_to_existing_schema(tmp_path):
+    """Existing stores receive the non-unique lookup index without row changes."""
+    path = tmp_path / "existing-unindexed.db"
+    _store_with_spectra(
+        path,
+        [
+            _identity_spectrum("keep-a", 150.0, "A"),
+            _identity_spectrum("keep-b", 160.0, "B"),
+        ],
+    )
+    connection = sqlite3.connect(path)
+    connection.execute("DROP INDEX spectra_original_id_idx")
+    connection.commit()
+    connection.close()
+
+    db = SpectralDatabase(path)
+    try:
+        assert _ids(db) == ["keep-a", "keep-b"]
+        assert db.conn is not None
+        index_names = {
+            row["name"] for row in db.conn.execute("PRAGMA index_list(spectra)")
+        }
+        assert "spectra_original_id_idx" in index_names
     finally:
         db.close()
