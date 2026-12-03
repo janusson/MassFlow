@@ -98,6 +98,16 @@ uv run massflow db merge \
 
 The merged database will retain all the processed spectra and metadata from the inputs.
 
+Record identity stays unambiguous across a merge. When two inputs (or a re-merged store) carry the same explicit record id, the first occurrence is preserved and each later duplicate is rewritten to a unique derived id (`<original>#massflow-merge:<row>`). This mirrors the raw-ingestion policy and keeps `get_spectrum_by_id` and annotation `reference_id` values resolving to one record per spectrum; a warning reports how many ids were rewritten. Sources that do not collide are left untouched.
+
+Details of the contract:
+
+*   **Store identity vs source identity.** The rewrite changes only the store's record id (the `original_id` column and the JSON metadata `id`). The original *source* identifier and provenance — `massflow_original_id`, `massflow_source_path`, `massflow_source_sha256`, `massflow_source_index` — are preserved and remain visible in the CSV `reference_metadata` of annotation results. Chemical identifiers (`inchikey`/`smiles`/`formula`) are never used as record keys.
+*   **Store-local, not reproducible.** Derived ids embed the target row id, so which source keeps the plain id depends on merge order. They guarantee uniqueness within one store; they are not globally stable identifiers across builds. Merge the inputs in a fixed order when ids must be compared across runs.
+*   **Atomic.** The insert (or bulk copy) and the rewrite share one transaction. If either fails, the whole operation rolls back, so a failed build/merge never leaves newly introduced ambiguous identities persisted.
+*   **Missing ids are untouched.** Empty or absent record ids are not identities and are never rewritten.
+*   The same rule applies to appends (`db build` into an existing store) and to the hybrid (SQLite + Zarr) backend. The experimental pure-Zarr backend (`--backend zarr`) is not covered by this rewrite.
+
 ---
 
 ## Using the Database in Annotation

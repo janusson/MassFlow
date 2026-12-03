@@ -26,6 +26,7 @@ import time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 from typing import Generator
+from unittest.mock import patch
 
 import numpy as np
 import pytest
@@ -1730,3 +1731,69 @@ class TestMigrateBlobsToZarr:
             ["--input", str(tmp_path / "does_not_exist.db")]
         )
         assert exit_code_missing == 2
+
+
+# ---------------------------------------------------------------------------
+# Hybrid append/merge record-identity integrity
+# ---------------------------------------------------------------------------
+
+
+def _hybrid_identity_spectrum(spec_id: str, precursor_mz: float, name: str) -> Spectrum:
+    return Spectrum(
+        mz=np.array([100.0, precursor_mz], dtype=np.float64),
+        intensities=np.array([0.5, 1.0], dtype=np.float64),
+        metadata={
+            "id": spec_id,
+            "compound_name": name,
+            "precursor_mz": precursor_mz,
+            "charge": 1,
+            "ionmode": "positive",
+            "adduct": "[M+H]+",
+        },
+    )
+
+
+def test_hybrid_append_disambiguates_and_rolls_back_on_failure(tmp_path: Path) -> None:
+    """Hybrid appends enforce unique ids and roll the whole call back on failure."""
+    db = SpectralDatabase(tmp_path / "hybrid.db", zarr_path=tmp_path / "hybrid.zarr")
+    try:
+        db.add_spectra(
+            iter([_hybrid_identity_spectrum("ref_001", 150.0, "A")]),
+            category="library",
+        )
+
+        # A successful append disambiguates the colliding id.
+        db.add_spectra(
+            iter([_hybrid_identity_spectrum("ref_001", 160.0, "B")]),
+            category="library",
+        )
+        assert db.conn is not None
+        ids = [
+            row[0]
+            for row in db.conn.cursor()
+            .execute("SELECT original_id FROM spectra ORDER BY id")
+            .fetchall()
+        ]
+        assert len(ids) == 2
+        assert len(set(ids)) == 2
+
+        # A failed append leaves the store exactly as it was.
+        with patch.object(
+            SpectralDatabase,
+            "_disambiguate_duplicate_record_ids",
+            side_effect=RuntimeError("injected"),
+        ):
+            with pytest.raises(RuntimeError, match="injected"):
+                db.add_spectra(
+                    iter([_hybrid_identity_spectrum("ref_001", 170.0, "C")]),
+                    category="library",
+                )
+        assert db.conn is not None
+        assert [
+            row[0]
+            for row in db.conn.cursor()
+            .execute("SELECT original_id FROM spectra ORDER BY id")
+            .fetchall()
+        ] == ids
+    finally:
+        db.close()

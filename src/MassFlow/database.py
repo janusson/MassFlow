@@ -1632,8 +1632,36 @@ class SpectralDatabase(SpectralStore):
         category: str = "default",
         batch_size: int = 5000,
     ) -> int:
+        """Add spectra atomically: any failure rolls back every row inserted.
+
+        Rows from earlier batches are executed but not yet committed, so an
+        exception raised mid-stream (e.g. a bad spectrum) must roll them back
+        rather than leave them for the next unrelated commit to persist.
+        See :meth:`_add_spectra_in_transaction` for the insert semantics.
+        """
+        try:
+            return self._add_spectra_in_transaction(spectra, category, batch_size)
+        except Exception:
+            if self.conn is not None:
+                self.conn.rollback()
+            raise
+
+    def _add_spectra_in_transaction(
+        self,
+        spectra: Iterator[Spectrum],
+        category: str = "default",
+        batch_size: int = 5000,
+    ) -> int:
         """
         Add multiple spectra to the database using batch insertion.
+
+        Existing record identifiers are preserved. When an incoming spectrum
+        reuses an id already present in the store, the later record is given a
+        unique derived id (see :meth:`disambiguate_record_ids`) so that record
+        identity stays unambiguous after an append. The insert and that rewrite
+        share one transaction: if either fails, the whole call rolls back and
+        the store is left unchanged rather than holding partially-applied or
+        ambiguous rows.
 
         Parameters
         ----------
@@ -1642,7 +1670,8 @@ class SpectralDatabase(SpectralStore):
         category : str, optional
             Category label for inserted spectra.
         batch_size : int, optional
-            Number of rows to accumulate before committing.
+            Number of rows to accumulate before flushing a batch to SQLite.
+            The whole call commits once, after disambiguation.
 
         Returns
         -------
@@ -1662,7 +1691,9 @@ class SpectralDatabase(SpectralStore):
             raise ConnectionError("Database not connected.")
 
         if self._zarr_arrays is not None:
-            return self._add_spectra_zarr(spectra, category, batch_size)
+            zarr_count = self._add_spectra_zarr(spectra, category, batch_size)
+            self._commit_insert_with_disambiguation()
+            return zarr_count
 
         count = 0
         batch: list[tuple[Any, ...]] = []
@@ -1712,14 +1743,41 @@ class SpectralDatabase(SpectralStore):
 
             if len(batch) >= batch_size:
                 cursor.executemany(insert_query, batch)
-                self.conn.commit()
                 batch = []
 
         if batch:
             cursor.executemany(insert_query, batch)
-            self.conn.commit()
 
+        # A store must never contain two records under the same identifier:
+        # appending a second source that reuses an explicit id would otherwise
+        # shadow the first. The rewrite runs in this call's insert transaction,
+        # so a failure rolls the whole append back (see
+        # :meth:`_commit_insert_with_disambiguation`).
+        self._commit_insert_with_disambiguation()
         return count
+
+    def _commit_insert_with_disambiguation(self) -> int:
+        """Disambiguate duplicate ids and commit, all-or-nothing.
+
+        Shared by the BLOB and hybrid insert paths: the duplicate-id rewrite
+        runs inside the caller's insertion transaction and is committed with
+        it, so a failed write never leaves newly introduced ambiguous record
+        identities persisted in a store the caller was told failed.
+
+        Returns
+        -------
+        int
+            Number of rows whose identifier was rewritten.
+        """
+        if not self.conn:
+            raise ConnectionError("Database not connected.")
+        try:
+            rewritten = self._disambiguate_duplicate_record_ids()
+            self.conn.commit()
+        except Exception:
+            self.conn.rollback()
+            raise
+        return rewritten
 
     def _zarr_insert_columns(self) -> list[str]:
         """
@@ -1913,7 +1971,8 @@ class SpectralDatabase(SpectralStore):
             values.append(tuple(row.get(column) for column in columns))
 
         cursor.executemany(insert_query, values)
-        self.conn.commit()
+        # The caller commits once, after duplicate-id disambiguation, so the
+        # metadata rows stay in one transaction with that rewrite.
 
     def get_spectra(
         self,
@@ -2524,6 +2583,7 @@ class SpectralDatabase(SpectralStore):
         # Determine columns present in the source (attached) database.
         cursor.execute(f"ATTACH DATABASE '{source_abs}' AS _merge_source")
 
+        inserted = 0
         try:
             cursor.execute("PRAGMA _merge_source.table_info(spectra)")
             source_cols = [str(row[1]) for row in cursor.fetchall()]
@@ -2551,7 +2611,6 @@ class SpectralDatabase(SpectralStore):
             common_cols = [c for c in target_cols if c in source_cols and c != "id"]
 
             if not common_cols:
-                cursor.execute("DETACH DATABASE _merge_source")
                 return 0
 
             select_parts: list[str] = []
@@ -2577,15 +2636,131 @@ class SpectralDatabase(SpectralStore):
             )
 
             cursor.execute(query)
+            inserted = cursor.rowcount
+            # Keep record identity unambiguous in the SAME transaction as the
+            # bulk copy. A source record whose ``original_id`` repeats an id
+            # already present in the target would otherwise shadow it
+            # (``get_spectrum_by_id`` returns the first row silently, and
+            # annotation ``reference_id`` values collide). Running this before
+            # the commit means a disambiguation failure rolls the whole merge
+            # back instead of persisting ambiguous identities in a store the
+            # caller was told failed. This mirrors the raw-ingestion policy in
+            # ``io._assign_library_record_ids``: the first occurrence is
+            # preserved and every later duplicate is rewritten to a unique id.
+            self._disambiguate_duplicate_record_ids()
             self.conn.commit()
-
-            return cursor.rowcount
+        except Exception:
+            # A failed merge must leave no partially-applied rows behind.
+            self.conn.rollback()
+            raise
         finally:
             # Always detach, even if an error occurred during the merge.
             try:
                 cursor.execute("DETACH DATABASE _merge_source")
             except sqlite3.Error:
                 pass
+
+        return inserted
+
+    def disambiguate_record_ids(self) -> int:
+        """Rewrite duplicate record identifiers so they are unambiguous.
+
+        A store built from a single source keeps unique ``original_id`` values
+        (see :func:`MassFlow.io._assign_library_record_ids`), but merging or
+        appending stores can reintroduce duplicates when two sources use the
+        same explicit record id. A duplicate id makes record identity
+        ambiguous: :meth:`get_spectrum_by_id` silently returns the first row,
+        and annotation results can carry the same ``reference_id`` for two
+        different spectra.
+
+        This applies the same policy as raw ingestion -- the first occurrence
+        of an id (lowest ``id``, i.e. earliest inserted) is preserved and each
+        later duplicate is rewritten to a unique derived id of the form
+        ``<original>#massflow-merge:<row_id>``. Both the ``original_id`` column
+        and the JSON metadata ``id`` are updated together so that every read
+        path (:meth:`get_spectrum_by_id`, :meth:`get_spectra` and the
+        annotation ``reference_id``) resolves to the same unique record. Rows
+        with a missing or empty id are left untouched.
+
+        Returns
+        -------
+        int
+            Number of rows whose identifier was rewritten.
+
+        Examples
+        --------
+        >>> db.disambiguate_record_ids()
+        0
+        """
+        if not self.conn:
+            raise ConnectionError("Database not connected.")
+        rewritten = self._disambiguate_duplicate_record_ids()
+        self.conn.commit()
+        return rewritten
+
+    def _disambiguate_duplicate_record_ids(self) -> int:
+        """Rewrite duplicate ids without committing the surrounding write.
+
+        The single committed entry point is :meth:`disambiguate_record_ids`.
+        Write paths (``add_spectra``, ``merge_from_sqlite``) call this helper
+        so the rewrite shares their insertion transaction and a failure rolls
+        the whole operation back rather than persisting ambiguous identities.
+        """
+        if not self.conn:
+            raise ConnectionError("Database not connected.")
+
+        # Only :class:`SpectralDatabase` owns the SQLite ``spectra`` table.
+        # The hybrid (Zarr) backend keeps the same metadata table, so this
+        # covers BLOB and hybrid stores alike.
+        cursor = self.conn.cursor()
+        duplicate_ids = [
+            str(row[0])
+            for row in cursor.execute(
+                "SELECT original_id FROM spectra "
+                "WHERE original_id IS NOT NULL AND original_id != '' "
+                "GROUP BY original_id HAVING COUNT(*) > 1"
+            ).fetchall()
+        ]
+        if not duplicate_ids:
+            return 0
+
+        rewritten = 0
+        for duplicate_id in duplicate_ids:
+            rows = cursor.execute(
+                "SELECT id, metadata FROM spectra WHERE original_id = ? ORDER BY id",
+                (duplicate_id,),
+            ).fetchall()
+            # Keep the earliest-inserted row; disambiguate the rest.
+            for row_id, metadata_json in rows[1:]:
+                new_id = f"{duplicate_id}#massflow-merge:{int(row_id)}"
+                while cursor.execute(
+                    "SELECT 1 FROM spectra WHERE original_id = ? LIMIT 1", (new_id,)
+                ).fetchone():
+                    new_id += "'"
+                try:
+                    metadata = json.loads(metadata_json) if metadata_json else {}
+                except (TypeError, ValueError):
+                    metadata = None
+                if isinstance(metadata, dict):
+                    metadata["id"] = new_id
+                    cursor.execute(
+                        "UPDATE spectra SET original_id = ?, metadata = ? WHERE id = ?",
+                        (new_id, _json_serialize_metadata(metadata), int(row_id)),
+                    )
+                else:
+                    cursor.execute(
+                        "UPDATE spectra SET original_id = ? WHERE id = ?",
+                        (new_id, int(row_id)),
+                    )
+                rewritten += 1
+        if rewritten:
+            logger.warning(
+                "Disambiguated %d duplicate record identifier(s) across %d "
+                "colliding id(s) so merged record identity stays unique.",
+                rewritten,
+                len(duplicate_ids),
+            )
+        return rewritten
 
     def batch_get_arrays(
         self,
