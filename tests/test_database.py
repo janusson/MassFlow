@@ -563,6 +563,44 @@ def test_missing_or_empty_ids_are_not_rewritten(tmp_path):
         db.close()
 
 
+def test_empty_identifier_is_absent_for_identity_lookups(tmp_path):
+    """An empty key is "not found", never an ambiguous record identity."""
+    path = tmp_path / "empty-ids.db"
+    db = SpectralDatabase(path)
+    try:
+        db.add_spectra(
+            iter(
+                [
+                    _identity_spectrum("keep", 150.0, "Keep"),
+                    _identity_spectrum("blank", 160.0, "Blank"),
+                ]
+            ),
+            category="library",
+        )
+        # Supported ingestion stores an absent id as NULL; a hand-edited or
+        # historical store can also carry '' rows, which must stay non-entities.
+        assert db.conn is not None
+        db.conn.execute(
+            "UPDATE spectra SET original_id = '' WHERE original_id = ?", ("blank",)
+        )
+        db.conn.commit()
+
+        assert db.get_spectrum_by_id("") is None
+        assert db.get_triage_profile("") is None
+        mz_arrays, intensity_arrays = db.batch_get_arrays([""])
+        assert mz_arrays == [] and intensity_arrays == []
+        # A request mixing one real id and one empty key resolves only the id.
+        mz_arrays, intensity_arrays = db.batch_get_arrays(["keep", ""])
+        assert len(mz_arrays) == 1 and len(intensity_arrays) == 1
+        # The empty row is still a spectrum, just not an addressable identity.
+        assert len(list(db.get_spectra())) == 2
+        assert db.get_spectrum_by_id("keep").get("compound_name") == "Keep"
+        # Repair agrees: empty ids are not duplicates to rewrite.
+        assert db.disambiguate_record_ids() == 0
+    finally:
+        db.close()
+
+
 def test_merge_preserves_original_source_metadata(tmp_path):
     """Rewriting store identity must not discard source provenance."""
     source = tmp_path / "source.db"

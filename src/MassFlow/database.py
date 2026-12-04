@@ -238,6 +238,35 @@ class AmbiguousSpectrumIdError(LookupError):
         )
 
 
+def _is_record_identity(spectrum_id: Any) -> bool:
+    """Return whether ``spectrum_id`` can identify a stored record.
+
+    Empty and missing identifiers are not record identities: ingestion never
+    assigns them, duplicate repair never rewrites them, and identity lookups
+    treat them as absent rather than as an ambiguous id. Every path that
+    distinguishes "no id" from "an id" uses this predicate.
+
+    Parameters
+    ----------
+    spectrum_id : Any
+        Candidate identifier as stored in ``original_id`` or supplied by a
+        caller.
+
+    Returns
+    -------
+    bool
+        ``True`` for a non-empty identifier.
+
+    Examples
+    --------
+    >>> _is_record_identity("") or _is_record_identity(None)
+    False
+    >>> _is_record_identity("ref_001")
+    True
+    """
+    return spectrum_id is not None and str(spectrum_id) != ""
+
+
 def _current_utc_timestamp_for_names() -> str:
     """
     Build a compact UTC timestamp for SQLite backup table names.
@@ -1783,7 +1812,7 @@ class SpectralDatabase(SpectralStore):
             )
             batch.append(row)
             record_id = spectrum.get("id")
-            if record_id is not None and str(record_id) != "":
+            if _is_record_identity(record_id):
                 batch_record_ids.add(str(record_id))
             count += 1
 
@@ -1998,7 +2027,7 @@ class SpectralDatabase(SpectralStore):
             {
                 str(row["original_id"])
                 for row in rows
-                if row["original_id"] is not None and str(row["original_id"]) != ""
+                if _is_record_identity(row["original_id"])
             }
         )
 
@@ -2496,7 +2525,9 @@ class SpectralDatabase(SpectralStore):
         Parameters
         ----------
         spectrum_id : str
-            The ``original_id`` of the desired spectrum.
+            The ``original_id`` of the desired spectrum. An empty identifier is
+            not a record identity and returns ``None`` rather than matching
+            rows that carry no id.
 
         Returns
         -------
@@ -2511,6 +2542,8 @@ class SpectralDatabase(SpectralStore):
         """
         if not self.conn:
             raise ConnectionError("Database not connected.")
+        if not _is_record_identity(spectrum_id):
+            return None
         cursor = self.conn.cursor()
         cursor.execute(
             "SELECT * FROM spectra WHERE original_id = ? LIMIT 2",
@@ -2524,9 +2557,15 @@ class SpectralDatabase(SpectralStore):
         return self._row_to_spectrum(rows[0])
 
     def _require_unique_record_id(self, spectrum_id: str) -> None:
-        """Raise when a stored ID resolves to multiple metadata rows."""
+        """Raise when a stored ID resolves to multiple metadata rows.
+
+        Empty or missing identifiers are not record identities, so they cannot
+        be ambiguous and are ignored here.
+        """
         if not self.conn:
             raise ConnectionError("Database not connected.")
+        if not _is_record_identity(spectrum_id):
+            return
         rows = self.conn.execute(
             "SELECT 1 FROM spectra WHERE original_id = ? LIMIT 2", (spectrum_id,)
         ).fetchall()
@@ -2544,7 +2583,8 @@ class SpectralDatabase(SpectralStore):
         Parameters
         ----------
         spectrum_id : str
-            The ``original_id`` of the spectrum.
+            The ``original_id`` of the spectrum. An empty identifier is not a
+            record identity and returns ``None``.
 
         Returns
         -------
@@ -2558,6 +2598,8 @@ class SpectralDatabase(SpectralStore):
         """
         if not self.conn:
             raise ConnectionError("Database not connected.")
+        if not _is_record_identity(spectrum_id):
+            return None
         cursor = self.conn.cursor()
         cursor.execute(
             "SELECT triage_flags FROM spectra WHERE original_id = ? LIMIT 2",
@@ -2900,7 +2942,8 @@ class SpectralDatabase(SpectralStore):
         ----------
         spectrum_ids : list of str or None
             Specific spectrum IDs to retrieve. If ``None``, all spectra are
-            returned.
+            returned. Empty or missing identifiers are not record identities
+            and are dropped from the request.
 
         Returns
         -------
@@ -2910,22 +2953,30 @@ class SpectralDatabase(SpectralStore):
         if not self.conn:
             raise ConnectionError("Database not connected.")
 
+        requested_ids: Optional[list[str]] = None
         if spectrum_ids is not None:
-            for spectrum_id in set(spectrum_ids):
+            requested_ids = [
+                spectrum_id
+                for spectrum_id in spectrum_ids
+                if _is_record_identity(spectrum_id)
+            ]
+            if not requested_ids:
+                return [], []
+            for spectrum_id in set(requested_ids):
                 self._require_unique_record_id(spectrum_id)
 
         if self._zarr_arrays is not None:
-            return self._batch_get_arrays_zarr(spectrum_ids)
+            return self._batch_get_arrays_zarr(requested_ids)
 
         mz_arrays: list[np.ndarray] = []
         intensity_arrays: list[np.ndarray] = []
 
         cursor = self.conn.cursor()
-        if spectrum_ids is not None:
-            placeholders = ",".join(["?"] * len(spectrum_ids))
+        if requested_ids is not None:
+            placeholders = ",".join(["?"] * len(requested_ids))
             cursor.execute(
                 f"SELECT mz_array, intensity_array FROM spectra WHERE original_id IN ({placeholders})",
-                spectrum_ids,
+                requested_ids,
             )
         else:
             cursor.execute("SELECT mz_array, intensity_array FROM spectra")

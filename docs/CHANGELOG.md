@@ -12,8 +12,9 @@ Unreleased section and current documentation take precedence.
   input. A non-unique `spectra.original_id` index supports targeted duplicate
   checks; IDs from unrelated records are not rewritten. Legacy stores are never
   repaired on open. Identity lookup and spectrum iteration fail explicitly when
-  a legacy store contains duplicate non-empty IDs. `disambiguate_record_ids()`
-  remains an explicit operation.
+  a legacy store contains duplicate non-empty IDs; empty or absent identifiers
+  are not identities and resolve to "not found" instead of an ambiguity error.
+  `disambiguate_record_ids()` remains an explicit operation.
 - **SQLite transaction ownership:** write methods reject an already-active
   caller transaction before mutation and commit or roll back only their own
   operation. For legacy records without a `massflow_original_id` key, explicit
