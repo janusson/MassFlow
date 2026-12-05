@@ -361,16 +361,6 @@ class TestProcessSpectraBatch:
         result = processing.process_spectra_batch([s], cfg)
         assert len(result) == 1
 
-    def test_batch_computes_nominal_offset(self):
-        s = Spectrum(
-            mz=np.array([100.0, 200.0], dtype=np.float64),
-            intensities=np.array([1.0, 1.0], dtype=np.float64),
-            metadata={"id": "nominal", "precursor_mz": 200.55, "charge": 1},
-        )
-        cfg = config.ProcessingConfig(noise_threshold=0.0, min_peaks=1)
-        result = processing.process_spectra_batch([s], cfg)
-        assert len(result) == 1
-
 
 class TestMetadataProcessingEdgeCases:
     """Cover metadata_processing edge case paths."""

@@ -133,7 +133,7 @@ if not _HAS_RDKIT:
 
 - **Never write explicit Python `for` loops over spectral data arrays** in performance-sensitive paths.
 - Use **NumPy vectorized operations** for m/z and intensity array computations (see `similarity.py` — `_ms1_prefilter()` and `_ms1_prefilter_arrays()` for the pattern).
-- Use **Polars DataFrames/LazyFrames** for multi-dimensional metadata operations (see `processing.py:process_spectra_batch()` and `io.py:_build_results_dataframe()`).
+- Use **Polars DataFrames/LazyFrames** for multi-dimensional metadata operations (see `io.py:_build_results_dataframe()`). For a single per-spectrum eligibility check, read only the needed fields.
 - If a loop is unavoidable (e.g., iterating over a small list of Spectrum objects to extract metadata), document why vectorization isn't applicable.
 
 ### 4.3 Naming Conventions

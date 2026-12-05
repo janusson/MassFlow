@@ -16,8 +16,6 @@ import logging
 from typing import Any, Callable, Iterable, Iterator, List, Optional, Tuple
 
 import numpy as np
-import polars as pl
-import pyteomics.mass as pmass
 from matchms import Spectrum
 from matchms.filtering import (
     clean_compound_name,
@@ -40,10 +38,6 @@ from MassFlow.cheminformatics import normalize_adduct
 from MassFlow.config import ProcessingConfig
 from MassFlow.diagnostics import DiagnosticReason, DiagnosticStage, RejectionEvent
 from MassFlow.retention import normalize_retention_time
-
-# Neutral monoisotopic mass of water (H2O), computed once at import time from
-# pyteomics to guarantee SSOT consistency across the codebase.
-_WATER_MASS: float = pmass.calculate_mass(formula="H2O")
 
 logger = logging.getLogger(__name__)
 
@@ -212,7 +206,7 @@ def physical_integrity_reason(spectrum: Spectrum) -> Optional[str]:
         return None
     try:
         precursor_mz = float(precursor_raw)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     if not np.isfinite(precursor_mz) or precursor_mz <= 0:
         return None
@@ -519,18 +513,6 @@ def peak_processing(
     return s
 
 
-def _coerce_batch_precursor_mz(value: object) -> np.float64:
-    """Convert a batch precursor m/z to float64, using NaN when invalid."""
-    if not np.isscalar(value):
-        return np.float64(np.nan)
-    scalar_value: Any = value
-    try:
-        precursor_mz = float(scalar_value)
-    except (TypeError, ValueError, OverflowError):
-        return np.float64(np.nan)
-    return np.float64(precursor_mz) if np.isfinite(precursor_mz) else np.float64(np.nan)
-
-
 def process_spectra_batch(
     spectra: List[Spectrum],
     config: ProcessingConfig,
@@ -538,7 +520,7 @@ def process_spectra_batch(
     diagnostic_reporter: Optional[Callable[[RejectionEvent], None]] = None,
 ) -> List[Spectrum]:
     """
-    Process a batch of spectra using Polars for high-performance metadata operations.
+    Process a batch with optional early peak-count screening.
 
     Parameters
     ----------
@@ -555,97 +537,32 @@ def process_spectra_batch(
     diagnostic_reporter : Callable[[RejectionEvent], None] or None
         Optional typed observer for bounded failure-attribution diagnostics.
     """
-    if not spectra:
-        return []
-
-    # 1. Extract metadata into a Polars LazyFrame for fast batch validation
-    metadata_rows = []
-    for i, s in enumerate(spectra):
-        # Handle cases where charge might be a list or non-numeric
-        raw_charge = s.get("charge", 0)
-        if isinstance(raw_charge, (list, tuple)) and len(raw_charge) > 0:
-            charge = int(raw_charge[0])
-        elif hasattr(raw_charge, "__iter__") and not isinstance(
-            raw_charge, (str, bytes)
-        ):
-            # Handle matchms ChargeList or similar iterables
-            try:
-                charge = int(next(iter(raw_charge)))
-            except (StopIteration, ValueError, TypeError):
-                charge = 0
-        else:
-            try:
-                charge = int(raw_charge) if raw_charge is not None else 0
-            except (ValueError, TypeError):
-                charge = 0
-
-        try:
-            rt = float(s.get("retention_time", 0.0))
-        except (ValueError, TypeError):
-            rt = 0.0
-
-        precursor_mz = _coerce_batch_precursor_mz(s.get("precursor_mz"))
-
-        metadata_rows.append(
-            {
-                "batch_index": i,
-                "id": s.get("id"),
-                "precursor_mz": precursor_mz,
-                "retention_time": rt,
-                "charge": charge,
-                "ionmode": s.get("ionmode"),
-                "peak_count": len(s.peaks) if s.peaks else 0,
-            }
-        )
-
-    # Use LazyFrame to prepare filters without immediate execution
-    lf = pl.LazyFrame(metadata_rows)
-
-    # Batch eligibility uses peak count only. filter_by_mz truncates fragment
-    # peaks later in peak_processing; precursor candidacy belongs to scoring.
-    min_peaks = getattr(config, "min_peaks", 1)
-    batch_filters = []
-    if getattr(config, "filter_min_peaks", False):
-        batch_filters.append(pl.col("peak_count") >= min_peaks)
-
-    if batch_filters:
-        filtered_lf = lf.filter(batch_filters)
-    else:
-        filtered_lf = lf
-
-    # Compute vectorized m/z offsets and neutral losses for the entire batch metadata table
-    # (This represents the relationship of the PRECURSOR to nominal mass ranges)
-    filtered_lf = filtered_lf.with_columns(
-        [
-            (pl.col("precursor_mz") % 1).alias("mz_nominal_offset"),
-            (pl.col("precursor_mz") - _WATER_MASS).alias("theoretical_water_loss"),
-        ]
-    )
-
-    # Materialize the filtered metadata
-    valid_metadata = filtered_lf.collect()
-    valid_indices = valid_metadata.get_column("batch_index").to_list()
-    if diagnostic_reporter is not None and getattr(config, "filter_min_peaks", False):
-        valid_index_set = set(valid_indices)
-        for index, spectrum in enumerate(spectra):
-            if index not in valid_index_set:
+    spectra_to_process = spectra
+    if config.filter_min_peaks:
+        # Only peak count affects batch eligibility. Read it once per spectrum
+        # and leave charge and mass handling to the per-spectrum validators.
+        spectra_to_process = []
+        for spectrum in spectra:
+            peaks = spectrum.peaks
+            peak_count = len(peaks) if peaks is not None else 0
+            if peak_count >= config.min_peaks:
+                spectra_to_process.append(spectrum)
+            elif diagnostic_reporter is not None:
+                spectrum_id = spectrum.get("id")
                 diagnostic_reporter(
                     RejectionEvent(
                         stage=DiagnosticStage.PEAK_PROCESSING,
                         reason=DiagnosticReason.INSUFFICIENT_PEAKS,
-                        detail=(
-                            f"peak_count={len(spectrum.peaks) if spectrum.peaks else 0}; "
-                            f"min_peaks={min_peaks}"
-                        ),
-                        spectrum_id=str(spectrum.get("id"))
-                        if spectrum.get("id") is not None
+                        detail=f"peak_count={peak_count}; min_peaks={config.min_peaks}",
+                        spectrum_id=str(spectrum_id)
+                        if spectrum_id is not None
                         else None,
                     )
                 )
 
     processed_batch = []
-    for idx in valid_indices:
-        spec = spectra[idx]
+    for original_spectrum in spectra_to_process:
+        spec = original_spectrum
 
         try:
             # Apply standard matchms metadata repairs
@@ -657,8 +574,8 @@ def process_spectra_batch(
                             stage=DiagnosticStage.METADATA_PROCESSING,
                             reason=DiagnosticReason.PROCESSING_REJECTED_UNKNOWN,
                             detail="metadata processing returned no spectrum",
-                            spectrum_id=str(spectra[idx].get("id"))
-                            if spectra[idx].get("id") is not None
+                            spectrum_id=str(original_spectrum.get("id"))
+                            if original_spectrum.get("id") is not None
                             else None,
                         )
                     )
@@ -722,8 +639,8 @@ def process_spectra_batch(
                             stage=DiagnosticStage.PEAK_PROCESSING,
                             reason=DiagnosticReason.PROCESSING_REJECTED_UNKNOWN,
                             detail="peak processing returned no spectrum",
-                            spectrum_id=str(spectra[idx].get("id"))
-                            if spectra[idx].get("id") is not None
+                            spectrum_id=str(original_spectrum.get("id"))
+                            if original_spectrum.get("id") is not None
                             else None,
                         )
                     )

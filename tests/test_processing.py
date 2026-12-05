@@ -133,21 +133,6 @@ def test_process_spectra_batch_missing_precursor(processing_config):
     assert len(results) == 3
 
 
-@pytest.mark.parametrize(
-    "value",
-    [None, "None", "not-a-mass", float("nan"), float("inf"), float("-inf")],
-)
-def test_batch_precursor_coercion_normalizes_invalid_values(value):
-    result = processing._coerce_batch_precursor_mz(value)
-
-    assert np.isnan(result)
-
-
-def test_batch_precursor_coercion_rejects_overflow_and_non_scalar_values():
-    assert np.isnan(processing._coerce_batch_precursor_mz(10**10000))
-    assert np.isnan(processing._coerce_batch_precursor_mz([]))
-
-
 def test_process_spectra_batch_fragment_window_does_not_require_precursor(
     processing_config,
 ):
@@ -382,3 +367,35 @@ def test_peak_processing_toggles_disabled():
     assert len(processed.peaks.mz) == 3
     assert np.allclose(processed.peaks.mz, [10.0, 100.0, 2000.0])
     assert np.allclose(processed.peaks.intensities, [1.0, 10.0, 100.0])
+
+
+@pytest.mark.parametrize("invalid_charge", [["not numeric"], float("inf")])
+def test_malformed_charge_does_not_abort_processing_batch(invalid_charge):
+    """A rejected charge belongs to its spectrum, not the whole batch."""
+    bad = Spectrum(
+        mz=np.array([100.0, 150.0], dtype=np.float64),
+        intensities=np.array([3.0, 1.0], dtype=np.float64),
+        metadata={
+            "id": "bad",
+            "precursor_mz": 200.0,
+            "adduct": "[M+H]+",
+            "charge": invalid_charge,
+        },
+        metadata_harmonization=False,
+    )
+    good = Spectrum(
+        mz=np.array([100.0, 150.0], dtype=np.float64),
+        intensities=np.array([3.0, 1.0], dtype=np.float64),
+        metadata={"id": "good", "precursor_mz": 200.0, "charge": 1},
+        metadata_harmonization=False,
+    )
+    config = ProcessingConfig(
+        clean_metadata=False, make_charge_int=False, filter_min_peaks=True, min_peaks=2
+    )
+    reasons: list[str] = []
+
+    processed = processing.process_spectra_batch([bad, good], config, reasons.append)
+
+    assert [result.get("id") for result in processed] == ["good"]
+    assert len(reasons) == 1
+    assert "spectrum bad: charge " in reasons[0]
