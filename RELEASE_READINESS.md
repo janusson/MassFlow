@@ -1,9 +1,14 @@
 # MassFlow Release Readiness — massflow-msms 0.1.0a1
 
-**Assessment date:** 2026-11-17
+**Original assessment date:** 2026-11-17
 **Target version:** `0.1.0a1` (exploratory alpha pre-release; not stable `0.1.0` and not `1.0`)
 **Verified `main` baseline prior to release-prep PR:** `fd36a149433fd2ddc058b03698412d2ccd04bf53` (includes `#144`, `#145`, `#146`, `#147`, `#148`)
-**Assessment:** Exploratory scope defined. Alpha release qualification is pending hosted CI and a successful `release.yml` qualification run on the exact merged SHA. Tagging and publication require separate owner approval.
+**Current disposition:** The publication target is the integrated exploratory
+alpha candidate. Local candidate receipts carry the exact SHA, test counts and
+artifact hashes. The existing hosted qualification of `a47feb7` is historical.
+The integration SHA requires its own hosted CI and `release.yml` qualification.
+Review the exact publication artifacts and release-environment eligibility before
+seeking owner approval to tag or publish.
 
 ---
 

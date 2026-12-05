@@ -3,9 +3,19 @@
 All notable changes to MassFlow will be documented in this file.
 
 Historical entries may describe surfaces later removed or reclassified; the
-Unreleased section and current documentation take precedence.
+Current documentation takes precedence.
 
-## [Unreleased]
+## [0.1.0a1] (unpublished)
+
+### Final candidate changes
+
+- Warn when legacy configuration requests an inert streaming threshold or enables
+  the inert analogue-search flag. Both settings remain accepted.
+- Serialize SQLite merge and its identity check against concurrent writes, and
+  accept source paths containing apostrophes.
+- Reconcile local repository and Repomix excludes, agent instructions, the
+  installed-package tutorial, and release guidance. Pin Hatchling 1.33.0 for
+  qualification and distribution builds.
 
 - **Merged and appended record identity:** `db merge`, `db build` append, and
   `SpectralDatabase.add_spectra()` disambiguate only IDs affected by the current
@@ -25,7 +35,7 @@ Unreleased section and current documentation take precedence.
   Hybrid append is logically consistent, not physically atomic across SQLite and
   Zarr; orphaned arrays are not automatically reclaimed.
 
-## [0.1.0a1] - 2026-11-17
+### Release scope
 
 > **Exploratory alpha scope:** MassFlow `0.1.0a1` is **exploratory MS/MS candidate-retrieval software**, not validated compound-identification software. Statistical FDR calibration and optional experimental capabilities (`[chem]`, `[ml]`, `[hnsw]`, `[watch]`, `[tui]`, non-conformant `mztab` export, `consensus`, `cascade`, routing, Zarr/hybrid stores, and gRPC streaming) remain outside the qualified release.
 

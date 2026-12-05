@@ -76,7 +76,8 @@ cascade = "MassFlow.similarity:CascadeEngine"
 packages = ["src/MassFlow"]
 
 [build-system]
-requires = ["hatchling"]
+# Keep local and hosted qualification on the same build backend.
+requires = ["hatchling==1.33.0"]
 build-backend = "hatchling.build"
 
 [dependency-groups]

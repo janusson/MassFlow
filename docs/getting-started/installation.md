@@ -19,8 +19,7 @@ Then, clone the repository and sync the environment:
 ```shell
 git clone https://github.com/janusson/MassFlow.git
 cd MassFlow
-uv python pin 3.13
-uv sync
+uv sync --locked
 ```
 
 This will automatically create a `.venv` directory, resolve the locked dependencies, and install MassFlow as an editable CLI tool.

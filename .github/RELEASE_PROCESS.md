@@ -20,8 +20,8 @@ The release workflow (`/.github/workflows/release.yml`) is started only by
 8. Non-empty migration and rollback notes.
 9. PyPI publication through GitHub OIDC Trusted Publishing from the same
    protected publish job. No long-lived API token or password is used.
-10. The publish job uploads only the exact wheel and sdist built and verified by
-    qualification. It never rebuilds a distribution for upload.
+10. The publish job uploads the wheel and sdist built by the qualification job
+    in that same dispatch. The protected job verifies them before upload.
 
 A tag alone cannot publish, and a branch push cannot publish. The workflow has
 no `push` trigger.
@@ -67,6 +67,22 @@ artifact. Confirm:
 - The exact qualified wheel and sdist hashes in `SHA256SUMS` match
   `release-provenance.json`; only those two files are staged for PyPI.
 - The evidence URL is complete and does not rely on an uncommitted local run.
+
+### Candidate acceptance
+
+- Record the frozen MassBank per-query comparison on the exact alpha candidate,
+  the strict MkDocs result, and the platforms and artifacts exercised. The release
+  workflow installs the wheel on Linux with Python 3.13. Local sdist or other
+  platform evidence is recorded separately.
+- Keep the SHA, artifact hashes, migration and rollback notes, and evidence
+  somewhere durable. The workflow checks that publish notes are present; the
+  reviewer checks that they apply to the candidate.
+- Each publish dispatch creates a new build. At the protected approval step,
+  compare both artifact hashes with the accepted record. If a hash differs,
+  withhold approval until the new artifact has been inspected, tested and
+  explicitly accepted. Record the actual hashes to be uploaded.
+- Build from a clean checkout. The source declares Hatchling 1.33.0 so metadata
+  generation uses the same backend version in both runs.
 
 The `release` environment requires a reviewer. The owner must choose one of two
 auditable approval models before publication:
@@ -154,6 +170,8 @@ proves a vulnerability was unreachable.
 - Create/confirm the `release` GitHub Environment with a required reviewer.
   Choose Option A (independent reviewer + `prevent_self_review`) or Option B
   (solo-maintainer auditable approval) above.
+- Check that the `release` environment permits the dispatch ref and review
+  whether administrator bypass is allowed.
 - Confirm branch protection prevents direct unreviewed pushes to `main`.
 - Confirm tag protection prevents rewriting release tags.
 - Confirm the qualification evidence is committed or hosted durably.

@@ -161,14 +161,21 @@ if not _HAS_RDKIT:
   - `compound_name`
 - `matchms.Spectrum` objects are **mutable** — flag any operation that silently mutates data in-place.
 
-### 5.2 Precursor Mass Validation (5 ppm Rule)
+### 5.2 Chemical integrity and candidate retrieval
 
-The 5-ppm tolerance is **physically mandated** and **not configurable**:
+The fixed 5 ppm software integrity check applies to declared chemical metadata.
+`MolecularStructure.validate_and_compute_mass()` compares a declared exact mass
+with the formula-derived mass. `SpectrumMetadata.validate_precursor_mass_logic()`
+and `processing.physical_integrity_reason()` check theoretical adduct m/z when
+the necessary structure, charge and adduct context is available. An unsupported
+adduct in that complete context or a contradiction between a known adduct and
+its declared charge fails validation. Missing context can leave the mass check
+unevaluated.
 
-- Enforced in `SpectrumMetadata.validate_precursor_mass_logic()` (see `models.py:178-225`).
-- Enforced in `MolecularStructure.validate_and_compute_mass()` (see `models.py:81-150`).
-- Supported adducts are registered in `cheminformatics.py:compute_adduct_offset()`.
-- Unknown adducts cause `is_physically_valid = False` — this is correct behavior.
+Cosine's candidate search window uses `similarity.ms1_tolerance` in Da
+(default 0.02), with an optional ppm override via `similarity.resolution_ppm`.
+These settings control retrieval; the fixed integrity tolerance still applies
+to complete chemical metadata.
 
 ### 5.3 Isotopic Envelopes
 
@@ -211,8 +218,8 @@ The 5-ppm tolerance is **physically mandated** and **not configurable**:
 
 ```bash
 # Environment
-uv python pin 3.13 && uv sync               # core deps
-uv sync --all-extras                          # developer convenience; optional backends remain experimental/unqualified
+uv sync --locked                            # core deps, Python 3.13
+uv sync --locked --all-extras                # developer convenience; optional backends remain experimental/unqualified
 
 # Testing (mandatory before every change)
 uv run pytest --cov=src/MassFlow --cov-report=xml --cov-fail-under=80 -v

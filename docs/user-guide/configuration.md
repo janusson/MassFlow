@@ -49,6 +49,9 @@ input:
 *   `format`: (Optional) An explicit format hint. If omitted, MassFlow infers the format from the file extension.
 *   `storage_backend`: (Optional) How the reference library is stored: `"sqlite"` (default, BLOB peak arrays), `"zarr"` (pure Zarr), or `"hybrid"` (SQLite metadata + chunked Zarr peak arrays). The setting has **one unambiguous meaning everywhere**: it selects the backend of the library store built for the run — `massflow db build`, the annotation pipeline (`prepare_library`), and the streaming server all honor it. Pre-existing store inputs (`.db`/`.sqlite`/`.zarr`) are opened directly in their own backend. The annotation layer consumes every backend through the single `SpectralStore` interface, so SQLite, Zarr, and hybrid libraries produce identical results (verified by `tests/test_storage_contract.py`).
 
+`input.streaming_threshold_mb` is deprecated. The reference library streams
+from the prepared store in bounded chunks for any value of this setting.
+
 ### `processing`
 Controls how spectra are cleaned and filtered *before* they are scored. See the [Processing & Filtering](processing.md) guide for deep dives into these toggles.
 
@@ -82,7 +85,10 @@ similarity:
 *   `min_matched_peaks`: Minimum number of matched fragment peaks.
 *   `fdr_threshold`: Legacy cutoff for numerical query-level target/decoy estimates. Those estimates are uncalibrated; the cutoff is not a controlled FDR guarantee.
 
-Advanced `similarity` keys include `analog_search`, the `consensus_*` / `cascade_*` engine settings, the `hnsw_*` approximate-candidate retrieval knobs (requires the `hnsw` extra), and `ml_endpoints` for routing Spec2Vec/MS2DeepScore scoring to a remote REST/gRPC service with automatic fallback to the classical engines.
+The legacy `similarity.analog_search` flag has no effect. Select
+`algorithm: modified_cosine` for precursor-shifted analogue search.
+
+Advanced `similarity` keys include the `consensus_*` / `cascade_*` engine settings, the `hnsw_*` approximate-candidate retrieval knobs (requires the `hnsw` extra), and `ml_endpoints` for routing Spec2Vec/MS2DeepScore scoring to a remote REST/gRPC service with automatic fallback to the classical engines.
 
 ### `export`
 Defines the output format.
