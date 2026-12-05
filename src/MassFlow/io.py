@@ -21,7 +21,7 @@ import logging
 import os
 import shutil
 import tempfile
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator, Optional, Sequence
@@ -635,7 +635,22 @@ def load_spectra(
     # Step 2: Determine loading function
     ext = path.suffix.lower()
     fmt = (file_format or ext.lstrip(".")).lower()
-    loader = None
+    if fmt in {"db", "sqlite", "zarr"}:
+        from MassFlow.storage import create_spectral_store
+
+        if fmt == "zarr":
+            backend = "zarr"
+        elif path.with_suffix(".zarr").is_dir():
+            # Read metadata and fragment arrays from the sibling stores.
+            backend = "hybrid"
+        else:
+            backend = "sqlite"
+        with closing(create_spectral_store(path, backend=backend)) as store:
+            yield from _validate_spectra_iterator(
+                store.get_spectra(), path, rejection_reporter, diagnostic_reporter
+            )
+        return
+
     # Disable matchms internal harmonization to allow MassFlow's processing module to handle it
 
     if fmt == "mzml":
@@ -646,33 +661,16 @@ def load_spectra(
         loader = load_from_mgf(str(path), metadata_harmonization=False)
     elif fmt == "mzxml":
         loader = _mzxml_spectra_with_original_time(path)
-    elif fmt in ["db", "sqlite"]:
-        from MassFlow.storage import create_spectral_store
-
-        # A hybrid database is a SQLite file whose peak arrays live in a
-        # sibling `<stem>.zarr` store; attach it so metadata-only reads
-        # still resolve fragment arrays.
-        if path.with_suffix(".zarr").is_dir():
-            store = create_spectral_store(path, backend="hybrid")
-        else:
-            store = create_spectral_store(path, backend="sqlite")
-        loader = store.get_spectra()
-    elif fmt == "zarr":
-        from MassFlow.storage import create_spectral_store
-
-        store = create_spectral_store(path, backend="zarr")
-        loader = store.get_spectra()
     else:
         raise ValueError(f"Format '{fmt}' is not supported by MassFlow.")
 
     # Assign library identity before validation, so rejected records cannot
     # renumber later source records. Raw query records keep their loader IDs
     # and only gain a source ordinal for fallback labelling.
-    if fmt not in {"db", "sqlite", "zarr"}:
-        if assign_record_ids:
-            loader = _assign_library_record_ids(loader, path)
-        else:
-            loader = _tag_query_source_ordinals(loader)
+    if assign_record_ids:
+        loader = _assign_library_record_ids(loader, path)
+    else:
+        loader = _tag_query_source_ordinals(loader)
 
     # Step 3: Yield spectra through the validation layer
     yield from _validate_spectra_iterator(

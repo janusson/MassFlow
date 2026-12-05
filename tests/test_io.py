@@ -10,6 +10,7 @@ import pytest
 from matchms import Spectrum
 
 from MassFlow import io
+from MassFlow.database import SpectralDatabase
 
 
 @pytest.fixture
@@ -88,6 +89,31 @@ def test_load_spectra_db(mock_spectrum, tmp_path):
         assert len(result) == 1
         assert result[0].get("id") == "spec1"
         mock_factory.assert_called_with(p, backend="sqlite")
+
+
+@pytest.mark.core
+@pytest.mark.parametrize("exit_mode", ["exhausted", "closed", "error"])
+def test_load_spectra_releases_native_store(tmp_path, mock_spectrum, exit_mode):
+    path = tmp_path / "source.db"
+    store = SpectralDatabase(path)
+    try:
+        store.add_spectra(iter([mock_spectrum]))
+        with patch("MassFlow.storage.create_spectral_store", return_value=store):
+            spectra = io.load_spectra(path)
+            if exit_mode == "exhausted":
+                assert [spectrum.get("id") for spectrum in spectra] == ["spec1"]
+            elif exit_mode == "closed":
+                assert next(spectra).get("id") == "spec1"
+                spectra.close()
+            else:
+                with patch.object(
+                    store, "get_spectra", side_effect=RuntimeError("read failed")
+                ):
+                    with pytest.raises(RuntimeError, match="read failed"):
+                        next(spectra)
+        assert store.conn is None
+    finally:
+        store.close()
 
 
 @pytest.mark.core
