@@ -1119,3 +1119,53 @@ def test_open_adds_original_id_index_to_existing_schema(tmp_path):
         assert "spectra_original_id_idx" in index_names
     finally:
         db.close()
+
+
+def test_merge_accepts_source_path_with_apostrophe(tmp_path):
+    source = tmp_path / "operator's library.db"
+    _store_with_spectra(source, [_identity_spectrum("shared", 150.0, "Source")])
+    db = SpectralDatabase(tmp_path / "merged.db")
+    try:
+        assert db.merge_from_sqlite(source) == 1
+        assert _ids(db) == ["shared"]
+    finally:
+        db.close()
+
+
+def test_merge_serializes_duplicate_check_with_concurrent_append(tmp_path):
+    source = tmp_path / "source.db"
+    _store_with_spectra(source, [_identity_spectrum("shared", 150.0, "Source")])
+    target = tmp_path / "target.db"
+    db = SpectralDatabase(target)
+    concurrent = SpectralDatabase(target)
+    assert db.conn is not None and concurrent.conn is not None
+    concurrent.conn.execute("PRAGMA busy_timeout = 0")
+    attempted = False
+    append_blocked = False
+
+    def append_before_copy(statement: str) -> None:
+        nonlocal attempted, append_blocked
+        if not statement.startswith("INSERT INTO spectra ("):
+            return
+        attempted = True
+        try:
+            concurrent.add_spectra(
+                iter([_identity_spectrum("shared", 160.0, "Concurrent")])
+            )
+        except sqlite3.OperationalError as error:
+            append_blocked = error.sqlite_errorcode == sqlite3.SQLITE_BUSY
+
+    try:
+        db.conn.set_trace_callback(append_before_copy)
+        assert db.merge_from_sqlite(source) == 1
+        assert attempted
+        if append_blocked:
+            # A blocked writer can retry safely after the merge commits.
+            concurrent.add_spectra(
+                iter([_identity_spectrum("shared", 160.0, "Concurrent")])
+            )
+        assert len(set(_ids(db))) == 2
+    finally:
+        db.conn.set_trace_callback(None)
+        concurrent.close()
+        db.close()

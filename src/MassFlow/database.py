@@ -2688,10 +2688,13 @@ class SpectralDatabase(SpectralStore):
         cursor = connection.cursor()
 
         # Determine columns present in the source (attached) database.
-        cursor.execute(f"ATTACH DATABASE '{source_abs}' AS _merge_source")
+        cursor.execute("ATTACH DATABASE ? AS _merge_source", (source_abs,))
 
         inserted = 0
         try:
+            # Reserve the write transaction before reading the IDs that
+            # determine which rows need disambiguation.
+            cursor.execute("BEGIN IMMEDIATE")
             cursor.execute("PRAGMA _merge_source.table_info(spectra)")
             source_cols = [str(row[1]) for row in cursor.fetchall()]
 
@@ -2718,6 +2721,7 @@ class SpectralDatabase(SpectralStore):
             common_cols = [c for c in target_cols if c in source_cols and c != "id"]
 
             if not common_cols:
+                connection.commit()
                 return 0
 
             affected_record_ids: set[str] = set()
@@ -2824,6 +2828,7 @@ class SpectralDatabase(SpectralStore):
         """
         connection = self._require_transaction_owner("disambiguate_record_ids()")
         try:
+            connection.execute("BEGIN IMMEDIATE")
             rewritten = self._disambiguate_duplicate_record_ids()
             connection.commit()
             return rewritten
