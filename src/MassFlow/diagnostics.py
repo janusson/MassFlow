@@ -16,6 +16,8 @@ class DiagnosticReason(StrEnum):
     PRECURSOR_NONFINITE = "precursor_nonfinite"
     PRECURSOR_NONPOSITIVE = "precursor_nonpositive"
     PRECURSOR_NONNUMERIC = "precursor_nonnumeric"
+    FRAGMENT_MZ_NONFINITE = "fragment_mz_nonfinite"
+    INTENSITY_NONFINITE = "intensity_nonfinite"
     PHYSICAL_INTEGRITY_REJECTED = "physical_integrity_rejected"
     INSUFFICIENT_PEAKS = "insufficient_peaks"
     PROCESSING_REJECTED_UNKNOWN = "processing_rejected_unknown"

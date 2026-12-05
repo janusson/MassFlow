@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 from matchms import Spectrum
 
+from MassFlow.diagnostics import DiagnosticReason, DiagnosticStage, RejectionEvent
 from MassFlow.io import (
     UnsupportedVendorFormatError,
     _validate_spectra_iterator,
@@ -150,3 +151,93 @@ def test_load_spectra_file_not_found():
     """Test that a non-existent file raises FileNotFoundError."""
     with pytest.raises(FileNotFoundError):
         list(load_spectra(Path("nonexistent.mgf")))
+
+
+@pytest.mark.parametrize(
+    "intensities",
+    [
+        pytest.param([1.0, float("nan"), 2.0], id="nan"),
+        pytest.param([1.0, float("inf"), 2.0], id="positive-infinity"),
+        pytest.param([1.0, float("-inf"), 2.0], id="negative-infinity"),
+    ],
+)
+def test_validation_quarantines_nonfinite_intensity_and_reports_reason(
+    tmp_path: Path, intensities: list[float]
+) -> None:
+    """A non-finite intensity must never reach base-peak normalization.
+
+    Normalization divides by the largest intensity, so an infinite intensity
+    normalized every peak to ``0`` or ``NaN`` and the spectrum then produced
+    ``NaN`` similarity scores: no result row, no rejection reason, no count.
+    """
+    spectrum = Spectrum(
+        mz=np.array([100.0, 150.0, 200.0], dtype=np.float64),
+        intensities=np.array(intensities, dtype=np.float64),
+        metadata={"id": "nonfinite-intensity", "precursor_mz": 250.0},
+        metadata_harmonization=False,
+    )
+    rejected: list[str] = []
+    events: list[RejectionEvent] = []
+
+    accepted = list(
+        _validate_spectra_iterator(
+            [spectrum], tmp_path / "input.msp", rejected.append, events.append
+        )
+    )
+
+    assert accepted == []
+    assert rejected == ["Non-finite intensity values"]
+    assert events[0].reason is DiagnosticReason.INTENSITY_NONFINITE
+    assert events[0].stage is DiagnosticStage.INPUT_VALIDATION
+    assert events[0].spectrum_id == "nonfinite-intensity"
+
+
+def test_validation_quarantines_nonfinite_fragment_mz(tmp_path: Path) -> None:
+    """An infinite fragment m/z is accepted by the monotonic check today.
+
+    ``mz = [100, 150, inf]`` has a non-negative difference array, so ordering
+    alone does not reject it (a ``NaN`` m/z cannot even be represented: matchms
+    ``Fragments`` rejects the array as out of order).
+    """
+    spectrum = Spectrum(
+        mz=np.array([100.0, 150.0, float("inf")], dtype=np.float64),
+        intensities=np.array([1.0, 2.0, 3.0], dtype=np.float64),
+        metadata={"id": "nonfinite-mz", "precursor_mz": 250.0},
+        metadata_harmonization=False,
+    )
+    rejected: list[str] = []
+    events: list[RejectionEvent] = []
+
+    accepted = list(
+        _validate_spectra_iterator(
+            [spectrum], tmp_path / "input.msp", rejected.append, events.append
+        )
+    )
+
+    assert accepted == []
+    assert rejected == ["Non-finite fragment m/z values"]
+    assert events[0].reason is DiagnosticReason.FRAGMENT_MZ_NONFINITE
+    assert events[0].stage is DiagnosticStage.INPUT_VALIDATION
+    assert events[0].spectrum_id == "nonfinite-mz"
+
+
+def test_mgf_quarantines_nonfinite_peaks_without_dropping_valid_records(tmp_path: Path):
+    path = tmp_path / "queries.mgf"
+    path.write_text(
+        "BEGIN IONS\nPEPMASS=250\nID=nonfinite-intensity\n"
+        "100 10\n150 inf\n200 20\nEND IONS\n"
+        "BEGIN IONS\nPEPMASS=250\nID=nonfinite-mz\n"
+        "100 10\n150 30\ninf 20\nEND IONS\n"
+        "BEGIN IONS\nPEPMASS=250\nID=valid\n"
+        "100 10\n150 30\n200 20\nEND IONS\n"
+    )
+    rejected: list[str] = []
+
+    accepted = list(load_spectra(path, rejection_reporter=rejected.append))
+
+    assert [spectrum.get("id") for spectrum in accepted] == ["valid"]
+    assert accepted[0].get("massflow_source_index") == 2
+    assert rejected == [
+        "Non-finite intensity values",
+        "Non-finite fragment m/z values",
+    ]

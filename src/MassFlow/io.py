@@ -243,8 +243,9 @@ def _validate_spectra_iterator(
     1. Precursor MZ must exist, be numeric, finite, and positive.
     2. Peak arrays must not be empty.
     3. M/Z and intensity arrays must have matching lengths.
-    4. All intensity values must be positive.
+    4. Fragment M/Z and intensity values must be finite.
     5. M/Z values must be strictly increasing (no exact duplicate fragments).
+    6. All intensity values must be positive.
 
     Parameters
     ----------
@@ -330,6 +331,20 @@ def _validate_spectra_iterator(
                     f"Mismatched array lengths (mz={len(spectrum.peaks.mz)}, "
                     f"int={len(spectrum.peaks.intensities)})"
                 )
+            elif not np.all(np.isfinite(spectrum.peaks.mz)):
+                # A non-finite mass is not a measurable ion. It also defeats the
+                # strictly-increasing check below when it sits at the upper end
+                # of the array.
+                is_valid = False
+                rejection_reason = "Non-finite fragment m/z values"
+                diagnostic_reason = DiagnosticReason.FRAGMENT_MZ_NONFINITE
+            elif not np.all(np.isfinite(spectrum.peaks.intensities)):
+                # Base-peak normalization divides by the largest intensity, so a
+                # non-finite intensity turns the whole spectrum into NaN scores
+                # that silently drop out of every similarity result.
+                is_valid = False
+                rejection_reason = "Non-finite intensity values"
+                diagnostic_reason = DiagnosticReason.INTENSITY_NONFINITE
             elif not np.all(np.diff(spectrum.peaks.mz) >= 0):
                 is_valid = False
                 rejection_reason = "M/Z values are not monotonically increasing"
