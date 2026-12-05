@@ -17,8 +17,10 @@ Covers the memory-model contract:
 
 import csv
 import math
+import os
+from contextlib import closing
 from pathlib import Path
-from typing import Iterator, Literal
+from typing import Any, Iterator, Literal
 
 import numpy as np
 import pytest
@@ -275,6 +277,69 @@ class TestPrepareLibrary:
         assert rebuilt_spec.path == first_spec.path
         assert rebuilt_count == 1
         assert names == ["ref_1"]
+
+    @pytest.mark.core
+    def test_source_replaced_during_build_preserves_previous_cache(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        from MassFlow import library as library_module
+
+        source = tmp_path / "lib.msp"
+        output_directory = tmp_path / "results"
+        write_msp(source, [make_spectrum("original", 200.0)])
+        config = make_config(tmp_path, source)
+        spec, _ = prepare_library(config, output_directory)
+        meta_path = spec.path.with_suffix(".db.meta.json")
+        original_metadata = meta_path.read_bytes()
+
+        write_msp(source, [make_spectrum("build_input", 210.0)])
+        replacement = tmp_path / "replacement.msp"
+        write_msp(replacement, [make_spectrum("replacement", 220.0)])
+        load_spectra = library_module.io.load_spectra
+
+        def replace_after_read(path: Path, **kwargs: Any) -> Iterator[Spectrum]:
+            yield from load_spectra(path, **kwargs)
+            replacement.replace(source)
+
+        with monkeypatch.context() as patch:
+            patch.setattr(library_module.io, "load_spectra", replace_after_read)
+            with pytest.raises(RuntimeError, match="Reference library source changed"):
+                prepare_library(config, output_directory)
+
+        assert meta_path.read_bytes() == original_metadata
+        with closing(open_library(spec, config.processing)) as backend:
+            assert [s.get("compound_name") for s in backend.iter_spectra()] == [
+                "original"
+            ]
+        rebuilt, count = prepare_library(config, output_directory)
+        assert count == 1
+        with closing(open_library(rebuilt, config.processing)) as backend:
+            assert [s.get("compound_name") for s in backend.iter_spectra()] == [
+                "replacement"
+            ]
+
+    @pytest.mark.core
+    def test_same_size_source_replacement_with_original_mtime_rebuilds_cache(
+        self, tmp_path: Path
+    ) -> None:
+        source = tmp_path / "lib.msp"
+        output_directory = tmp_path / "results"
+        write_msp(source, [make_spectrum("first", 200.0)])
+        config = make_config(tmp_path, source)
+        prepare_library(config, output_directory)
+        original = source.stat()
+
+        replacement = tmp_path / "replacement.msp"
+        write_msp(replacement, [make_spectrum("other", 200.0)])
+        os.utime(replacement, ns=(original.st_atime_ns, original.st_mtime_ns))
+        replacement.replace(source)
+        assert source.stat().st_size == original.st_size
+        assert source.stat().st_mtime_ns == original.st_mtime_ns
+
+        spec, count = prepare_library(config, output_directory)
+        assert count == 1
+        with closing(open_library(spec, config.processing)) as backend:
+            assert [s.get("compound_name") for s in backend.iter_spectra()] == ["other"]
 
     @pytest.mark.parametrize(
         "backend_name",

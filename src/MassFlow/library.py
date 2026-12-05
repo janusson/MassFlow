@@ -535,6 +535,19 @@ def log_empty_reference_spectra(
     )
 
 
+def _source_cache_metadata(source_path: Path) -> dict[str, str | int]:
+    """Describe the source file without hashing it on every cache hit."""
+    source_stat = source_path.stat()
+    return {
+        "source": str(source_path),
+        "source_mtime_ns": source_stat.st_mtime_ns,
+        "source_ctime_ns": source_stat.st_ctime_ns,
+        "source_size": source_stat.st_size,
+        "source_device": source_stat.st_dev,
+        "source_inode": source_stat.st_ino,
+    }
+
+
 def _store_is_fresh(
     store_path: Path,
     source_path: Path,
@@ -550,13 +563,14 @@ def _store_is_fresh(
         meta = json.loads(meta_path.read_text())
     except (OSError, json.JSONDecodeError):
         return False
-    source_stat = source_path.stat()
     return (
-        meta.get("source") == str(source_path)
-        and meta.get("source_mtime_ns") == source_stat.st_mtime_ns
-        and meta.get("source_size") == source_stat.st_size
+        isinstance(meta, dict)
         and meta.get("fingerprint") == fingerprint
         and meta.get("backend") == backend
+        and all(
+            meta.get(key) == value
+            for key, value in _source_cache_metadata(source_path).items()
+        )
     )
 
 
@@ -593,6 +607,9 @@ def _build_prepared_library_store(
     fingerprint: str,
 ) -> int:
     """Build, validate, and promote a staged prepared-library cache."""
+    # Keep the pre-read identity so a changed source cannot make the staged
+    # store appear fresh for bytes it did not consume.
+    source_metadata = _source_cache_metadata(library_path)
     with io.temporary_directory(
         store_path.parent, prefix=".massflow-cache-build-"
     ) as staging_directory:
@@ -698,16 +715,13 @@ def _build_prepared_library_store(
                 f"expected {count} spectra, found {validated_count}."
             )
 
-        source_stat = library_path.stat()
         staged_meta_path = staged_store_path.with_suffix(
             staged_store_path.suffix + ".meta.json"
         )
         staged_meta_path.write_text(
             json.dumps(
                 {
-                    "source": str(library_path),
-                    "source_mtime_ns": source_stat.st_mtime_ns,
-                    "source_size": source_stat.st_size,
+                    **source_metadata,
                     "fingerprint": fingerprint,
                     "backend": backend_name,
                 }
@@ -716,7 +730,10 @@ def _build_prepared_library_store(
         if not _store_is_fresh(
             staged_store_path, library_path, fingerprint, backend_name
         ):
-            raise RuntimeError("Prepared library cache metadata validation failed.")
+            raise RuntimeError(
+                f"Reference library source changed while preparing its cache, "
+                f"or the staged metadata is invalid: {library_path}"
+            )
         _promote_prepared_store(
             staged_store_path, staged_meta_path, store_path, backend_name
         )

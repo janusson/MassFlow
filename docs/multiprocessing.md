@@ -39,9 +39,11 @@ The refactored architecture never sends spectral payloads to workers:
 1. **`prepare_library(config, output_dir)`** runs once in the parent and
    normalizes any raw library (mzML/mzXML/MGF/MSP) into a MassFlow SQLite
    store (`<stem>_library.db`). The build streams — it never materializes the
-   library — and is cached by a `.meta.json` fingerprint (source path, mtime,
-   size, processing-config hash). Store inputs (`.db`/`.sqlite`/`.zarr`) are
-   used directly.
+   library. The `.meta.json` sidecar records the source path, filesystem
+   identity, timestamps, size, backend and processing-config hash. A detected
+   source change during the build discards the staged cache and preserves any
+   previous cache. Older sidecars without these fields rebuild on the next use.
+   Store inputs (`.db`/`.sqlite`/`.zarr`) are used directly.
 2. Only a compact **`LibrarySpec`** — a frozen dataclass `(path, kind,
    storage_backend)` — crosses the process boundary (~185 B pickled,
    37k–377k× smaller than the old payload).
