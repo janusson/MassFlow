@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -10,7 +11,7 @@ import pytest
 import yaml
 from matchms import Spectrum
 
-from MassFlow import io, processing
+from MassFlow import io, processing, similarity
 from MassFlow.config import (
     InputConfig,
     MassFlowConfig,
@@ -24,7 +25,7 @@ from MassFlow.diagnostics import (
     RejectionEvent,
     RejectionSummary,
 )
-from MassFlow.similarity import SimilarityEngine
+from MassFlow.similarity import SimilarityEngine, generate_decoys
 from MassFlow.workflow import FileExecutionResult, _write_analysis_report
 
 
@@ -261,6 +262,75 @@ def test_lazy_library_diagnostics_merge_chunk_counts(monkeypatch) -> None:
     aggregate_target = engine.retrieval_diagnostics["pair_stages"]["target"]
     assert aggregate_target["reference_pairs_total"] == 2
     assert sum(aggregate_target["score_distribution"]["counts"]) == 1
+
+
+@pytest.mark.core
+@pytest.mark.parametrize(("top_n", "expected_decoy_hits"), [(None, 1), (1, 0)])
+def test_streamed_decoy_diagnostics_follow_the_final_hits(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    top_n: int | None,
+    expected_decoy_hits: int,
+) -> None:
+    def one_reference_per_chunk(
+        references: Iterable[Spectrum], chunk_size: int
+    ) -> Iterator[list[Spectrum]]:
+        for reference in references:
+            yield [reference]
+
+    monkeypatch.setattr(similarity, "yield_fixed_chunks", one_reference_per_chunk)
+    source = _spectrum("z-source", 200.0)
+    (decoy,) = generate_decoys([source])
+    query = Spectrum(
+        mz=decoy.peaks.mz,
+        intensities=decoy.peaks.intensities,
+        metadata={"id": "query", "precursor_mz": 200.0},
+    )
+    tied_target = Spectrum(
+        mz=decoy.peaks.mz,
+        intensities=decoy.peaks.intensities,
+        metadata={"id": "a-target", "precursor_mz": 200.0},
+    )
+    references = [source, tied_target, _spectrum("far", 400.0)]
+    engine = SimilarityEngine(_cosine_config(ms2_tolerance=1e-6))
+
+    for library in (references, iter(references)):
+        caplog.clear()
+        results = engine.search([query], library, top_n=top_n)
+
+        assert sorted(row["reference_id"] for row in results) == (
+            ["a-target", "z-source_decoy"] if top_n is None else ["a-target"]
+        )
+        diagnostics = engine.decoy_diagnostics
+        assert diagnostics["n_decoy_pairs_scored"] == 2
+        assert diagnostics["n_decoy_scores_above_gates"] == 1
+        assert diagnostics["n_decoy_hits"] == expected_decoy_hits
+        assert diagnostics["decoy_null_empty"] == (expected_decoy_hits == 0)
+        assert engine.degraded_mode_flags == (
+            [] if expected_decoy_hits else ["decoy_null_empty"]
+        )
+        empty_null_warnings = [
+            record
+            for record in caplog.records
+            if record.getMessage().startswith("Empty decoy null:")
+        ]
+        assert len(empty_null_warnings) == (0 if expected_decoy_hits else 1)
+
+
+@pytest.mark.core
+def test_empty_stream_clears_previous_search_state() -> None:
+    engine = SimilarityEngine(_cosine_config(collect_retrieval_diagnostics=True))
+    query = _spectrum("query", 200.0)
+    engine.search([query], [_spectrum("far", 400.0)])
+    assert engine.retrieval_diagnostics
+    assert engine.decoy_diagnostics
+    assert engine.degraded_mode_flags == ["decoy_null_empty"]
+
+    assert engine.search([query], iter(())) == []
+
+    assert engine.retrieval_diagnostics == {}
+    assert engine.decoy_diagnostics == {}
+    assert engine.degraded_mode_flags == []
 
 
 def test_typed_rejection_events_are_bounded_and_preserve_details(
