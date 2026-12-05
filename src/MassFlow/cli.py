@@ -14,6 +14,7 @@ dispatch for the major operational surfaces in the package:
 from __future__ import annotations
 
 import logging
+from contextlib import closing
 from pathlib import Path
 from typing import Any, List, Literal, Optional
 
@@ -683,6 +684,8 @@ def run_db_inspect(
         # Auto-detect backend from path. A hybrid database is a SQLite file
         # with a sibling `<stem>.zarr` array store.
         path = Path(file)
+        if not path.exists():
+            raise FileNotFoundError(f"Database does not exist: {path}")
         if path.suffix == ".zarr" or (path.is_dir() and (path / ".zgroup").exists()):
             backend = "zarr"
         elif path.with_suffix(".zarr").is_dir():
@@ -690,40 +693,40 @@ def run_db_inspect(
         else:
             backend = "sqlite"
 
-        store = create_spectral_store(path, backend=backend)
-        total = store.get_total_spectra_count()
+        with closing(create_spectral_store(path, backend=backend)) as store:
+            total = store.get_total_spectra_count()
 
-        table = Table(title=f"Database Inspection: {file}", show_header=False)
-        table.add_column("Property", style="cyan", no_wrap=True)
-        table.add_column("Value", style="magenta")
+            table = Table(title=f"Database Inspection: {file}", show_header=False)
+            table.add_column("Property", style="cyan", no_wrap=True)
+            table.add_column("Value", style="magenta")
 
-        if total == 0:
-            table.add_row("Status", "Empty (0 spectra)")
-            console.print(table)
-        else:
-            mz_min, mz_max = store.get_precursor_mz_range()
-            cat_counts = store.get_category_counts()
-
-            table.add_row("Total Spectra", str(total))
-            table.add_row("Precursor m/z Range", f"{mz_min:.4f} to {mz_max:.4f}")
-
-            console.print(table)
-
-            cat_table = Table(title="Categories")
-            cat_table.add_column("Category", style="cyan")
-            cat_table.add_column("Count", justify="right", style="green")
-
-            if cat_counts:
-                for cat, count in cat_counts.items():
-                    cat_table.add_row(cat, str(count))
+            if total == 0:
+                table.add_row("Status", "Empty (0 spectra)")
+                console.print(table)
             else:
-                cat_table.add_row("(None)", "0")
+                mz_min, mz_max = store.get_precursor_mz_range()
+                cat_counts = store.get_category_counts()
 
-            console.print(cat_table)
+                table.add_row("Total Spectra", str(total))
+                table.add_row("Precursor m/z Range", f"{mz_min:.4f} to {mz_max:.4f}")
 
-        # Lineage: store metadata, build history, processing parameters, and
-        # the recorded target-decoy configuration.
-        _print_store_provenance(store)
+                console.print(table)
+
+                cat_table = Table(title="Categories")
+                cat_table.add_column("Category", style="cyan")
+                cat_table.add_column("Count", justify="right", style="green")
+
+                if cat_counts:
+                    for cat, count in cat_counts.items():
+                        cat_table.add_row(cat, str(count))
+                else:
+                    cat_table.add_row("(None)", "0")
+
+                console.print(cat_table)
+
+            # Lineage: store metadata, build history, processing parameters, and
+            # the recorded target-decoy configuration.
+            _print_store_provenance(store)
 
     except Exception as e:
         logger.error(f"Database inspection failed: {e}", exc_info=True)
@@ -759,6 +762,7 @@ def run_db_merge(
     ),
 ):
     """Merge multiple local spectral databases into a single new database."""
+    out_store = None
     try:
         from MassFlow.database import SpectralDatabase
         from MassFlow.storage import create_spectral_store
@@ -766,10 +770,16 @@ def run_db_merge(
         # Pre-flight: every input must exist and be a MassFlow store BEFORE
         # the output database is created (a missing input would otherwise be
         # silently opened/created as an empty SQLite file).
-        _preflight_db_merge_inputs([Path(p) for p in inputs])
+        input_paths = [Path(path) for path in inputs]
+        _preflight_db_merge_inputs(input_paths)
+        output_path = Path(output)
+        if output_path.exists() and any(
+            output_path.samefile(input_path) for input_path in input_paths
+        ):
+            raise ValueError(f"Merge output aliases an input database: {output_path}")
 
         logger.info(f"Initializing merged {backend} database at {output}")
-        out_store = create_spectral_store(Path(output), backend=backend)
+        out_store = create_spectral_store(output_path, backend=backend)
 
         total_added = 0
         merge_sources: list[dict[str, Any]] = []
@@ -860,7 +870,6 @@ def run_db_merge(
                 logger.info("Added %d spectra from %s", added, input_db_path)
 
         if total_added == 0:
-            out_store.close()
             raise ValueError("No valid spectra were merged from the input databases.")
 
         # Record the merge in the output store's provenance history: the
@@ -876,7 +885,6 @@ def run_db_merge(
             storage_backend=backend,
             details={"merged_sources": merge_sources},
         )
-        out_store.close()
         logger.info("Recorded merge build #%s in %s.", build_id, output)
 
         console.print(
@@ -887,6 +895,9 @@ def run_db_merge(
         logger.error(f"Database merge failed: {e}", exc_info=True)
         _print_run_failure("Database merge failed", e)
         raise typer.Exit(1)
+    finally:
+        if out_store is not None:
+            out_store.close()
 
 
 def _run_stream_server_impl(

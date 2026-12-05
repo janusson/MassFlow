@@ -14,7 +14,7 @@ pytestmark = pytest.mark.core
 
 
 @patch("MassFlow.database.SpectralDatabase")
-def test_run_db_inspect(mock_db_class):
+def test_run_db_inspect(mock_db_class, tmp_path):
     mock_db = mock_db_class.return_value
     mock_db.get_total_spectra_count.return_value = 100
     mock_db.get_category_counts.return_value = {"ref": 50, "test": 50}
@@ -50,9 +50,12 @@ def test_run_db_inspect(mock_db_class):
     ]
 
     runner = CliRunner()
-    result = runner.invoke(cli.app, ["db", "inspect", "dummy.db"])
+    path = tmp_path / "dummy.db"
+    path.touch()
+    result = runner.invoke(cli.app, ["db", "inspect", str(path)])
 
     assert result.exit_code == 0
+    mock_db.close.assert_called_once()
     assert "Total Spectra" in result.output
     assert "100" in result.output
     # Lineage sections are part of the inspect surface. Rich folds long
@@ -68,9 +71,11 @@ def test_run_db_inspect(mock_db_class):
 
 
 @patch("MassFlow.database.SpectralDatabase", side_effect=Exception("DB Error"))
-def test_db_inspect_error(mock_db):
+def test_db_inspect_error(mock_db, tmp_path):
+    path = tmp_path / "fake.sqlite"
+    path.touch()
     runner = CliRunner()
-    result = runner.invoke(cli.app, ["db", "inspect", "fake.sqlite"])
+    result = runner.invoke(cli.app, ["db", "inspect", str(path)])
     assert result.exit_code == 1
 
 
@@ -244,3 +249,27 @@ def test_db_inspect_empty(tmp_path):
     result = runner.invoke(cli.app, ["db", "inspect", str(db_path)])
     assert result.exit_code == 0
     assert "Empty (0 spectra)" in result.output
+
+
+def test_db_inspect_missing_store_does_not_create_it(tmp_path):
+    path = tmp_path / "absent.db"
+    result = CliRunner().invoke(cli.app, ["db", "inspect", str(path)])
+    assert result.exit_code == 1, result.output
+    assert not path.exists()
+
+
+def test_db_merge_rejects_output_aliasing_input(tmp_path):
+    from MassFlow.database import SpectralDatabase
+
+    source = tmp_path / "source.db"
+    db = SpectralDatabase(source)
+    db.close()
+    output_alias = tmp_path / "same-file.db"
+    output_alias.hardlink_to(source)
+    unchanged = source.read_bytes()
+    result = CliRunner().invoke(
+        cli.app, ["db", "merge", "--inputs", str(source), "--output", str(output_alias)]
+    )
+    assert result.exit_code == 1, result.output
+    assert "aliases" in result.output
+    assert source.read_bytes() == unchanged
