@@ -1117,6 +1117,18 @@ def _process_single_file(
         return result
 
 
+def _available_artifact_stem(
+    directory: Path, input_stem: str, kind: str, suffixes: tuple[str, ...]
+) -> str:
+    """Choose an unused stem for all files in a per-input report."""
+    stem = f"{input_stem}_{kind}"
+    counter = 1
+    while any((directory / f"{stem}{suffix}").exists() for suffix in suffixes):
+        stem = f"{input_stem}_{counter}_{kind}"
+        counter += 1
+    return stem
+
+
 def _handle_file_results(
     result: FileExecutionResult,
     config: MassFlowConfig,
@@ -1131,12 +1143,14 @@ def _handle_file_results(
     ``<stem>_results.<ext>`` table plus the provenance sidecar, which records
     the status, spectrum counts, warnings, and degraded-mode flags.
     """
+    directory = config.output_directory
+    input_stem = result.input_path.stem
     if result.status == "failed":
-        failure_report = (
-            config.output_directory / f"{result.input_path.stem}_failed.report.yaml"
+        stem = _available_artifact_stem(
+            directory, input_stem, "failed", (".report.yaml", ".diagnostics.json")
         )
         _write_analysis_report(
-            report_path=failure_report,
+            report_path=directory / f"{stem}.report.yaml",
             config=config,
             result=result,
             config_path=config_path,
@@ -1152,20 +1166,15 @@ def _handle_file_results(
         logger.warning(f"No valid spectra extracted from {result.input_path}.")
         return
 
-    # Save intermediate results for this file (Collision Prevention)
-    base_stem = result.input_path.stem
     export_format = config.export.format.lower()
-    ext_map = {
-        "csv": "csv",
-        "mztab": "mztab",
-    }
-    ext = ext_map.get(export_format, "csv")
-
-    out_file = config.output_directory / f"{base_stem}_results.{ext}"
-    counter = 1
-    while out_file.exists():
-        out_file = config.output_directory / f"{base_stem}_{counter}_results.{ext}"
-        counter += 1
+    ext = "mztab" if export_format == "mztab" else "csv"
+    stem = _available_artifact_stem(
+        directory,
+        input_stem,
+        "results",
+        (".csv", ".mztab", ".report.yaml", ".diagnostics.json"),
+    )
+    out_file = directory / f"{stem}.{ext}"
 
     results_dict = cast(List[Dict[str, Any]], result.results)
     # A run whose decoy null was empty supports no FDR claim: its q-values are
@@ -1191,7 +1200,7 @@ def _handle_file_results(
 
     result.output_path = out_file
 
-    report_file = config.output_directory / f"{out_file.stem}.report.yaml"
+    report_file = directory / f"{stem}.report.yaml"
     _write_analysis_report(
         report_path=report_file,
         config=config,

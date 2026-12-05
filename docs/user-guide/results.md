@@ -173,7 +173,7 @@ The status is recorded in the provenance sidecar, so a degraded or partially fai
 
 * **`success`** — the file was fully processed with the configured pipeline.
 * **`degraded`** — results were produced, but part of the configured pipeline fell back (engine fallback, uncalibrated FDR); the flags explain what changed.
-* **`failed`** — the file's data were not processed. **No results CSV is written for a failed file** (an empty CSV would be mistaken for a successful annotation); instead an explicit `<stem>_failed.report.yaml` records the fatal errors.
+* **`failed`** — the file's data were not processed. **No results CSV is written for a failed file** (an empty CSV would be mistaken for a successful annotation); instead an explicit `<stem>_failed.report.yaml` records the fatal errors. If a stem is already in use, MassFlow adds a numeric suffix to the input stem and keeps the earlier report.
 
 Batch runs continue across files: one bad file does not stop the others, but the CLI exits **nonzero** when any file failed, and the per-file summary printed by `massflow annotate` accounts for every input. Unsupported vendor formats (`.raw`, `.d`, `.wiff`, ...) are never silently ignored: a vendor raw **library** or a direct single-file/`.d` query input aborts at **pre-flight** (before any store is built, with the conversion hint), while vendor files inside a scanned input directory are announced at run start and reported as explicit per-file failures with a conversion hint — they never silently disappear from a batch. See [the annotation guide](annotation.md) (Pre-flight validation) for the full contract.
 

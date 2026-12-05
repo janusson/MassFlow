@@ -374,7 +374,10 @@ class TestHandleFileResults:
                 )
                 mock_save.assert_called_once()
 
-    def test_collision_prevention(self, tmp_path):
+    @pytest.mark.parametrize(
+        "suffix", [".csv", ".mztab", ".report.yaml", ".diagnostics.json"]
+    )
+    def test_collision_prevention(self, tmp_path, suffix):
         cfg = MassFlowConfig(
             project=ProjectConfig(output_directory=tmp_path),
             input=InputConfig(input_path=tmp_path / "q.mgf"),
@@ -382,7 +385,7 @@ class TestHandleFileResults:
         q = make_spectrum("query1", 200.0)
         results = [{"query_id": "query1", "score": 0.95}]
 
-        expected = tmp_path / "q_results.csv"
+        expected = tmp_path / f"q_results{suffix}"
         expected.touch()
 
         with patch("MassFlow.workflow.io.save_match_results") as mock_save:

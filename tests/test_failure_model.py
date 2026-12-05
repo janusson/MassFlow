@@ -550,3 +550,34 @@ class TestWorkerCrash:
         assert not list(out_dir.glob("*_results.csv"))
         assert (out_dir / "a_failed.report.yaml").exists()
         assert (out_dir / "b_failed.report.yaml").exists()
+
+
+def test_failed_files_with_shared_stem_preserve_each_report(
+    tmp_path: Path, pipeline_config: MassFlowConfig
+) -> None:
+    """A batch and its rerun retain attribution for every failed acquisition."""
+    import yaml
+
+    inputs = tmp_path / "inputs"
+    for directory in ("first", "second"):
+        acquisition = inputs / directory
+        acquisition.mkdir(parents=True)
+        write_mgf(acquisition / "sample.mgf", [query_spectrum(directory, 0.0)])
+
+    for _ in range(2):
+        results = run_annotation_pipeline(pipeline_config)
+        assert len(results) == 2 and all(
+            result.status == "failed" for result in results
+        )
+
+    output = pipeline_config.output_directory
+    reports = [
+        yaml.safe_load(path.read_text())
+        for path in output.glob("sample*_failed.report.yaml")
+    ]
+    assert sorted(report["query_file"] for report in reports) == sorted(
+        str(inputs / directory / "sample.mgf")
+        for directory in ("first", "second")
+        for _ in range(2)
+    )
+    assert not list(output.glob("*.csv"))
