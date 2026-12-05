@@ -25,6 +25,7 @@ from datetime import datetime
 from pathlib import Path
 
 import numpy as np
+import pytest
 import yaml
 from matchms import Spectrum
 from matchms.exporting import save_as_mgf, save_as_msp
@@ -201,6 +202,61 @@ class TestDatabaseProvenanceSchema:
             assert builds[0]["details"] == {
                 "merged_sources": [{"path": "a.db", "spectra_added": 2}]
             }
+        finally:
+            db.close()
+
+    def test_build_lineage_rejects_active_caller_transaction(
+        self, tmp_path: Path
+    ) -> None:
+        db = SpectralDatabase(tmp_path / "lib.db")
+        try:
+            assert db.conn is not None
+            db.conn.execute("CREATE TABLE caller_state (value TEXT)")
+            db.conn.execute("INSERT INTO caller_state VALUES ('pending')")
+            with pytest.raises(RuntimeError, match="owns its SQLite transaction"):
+                db.record_library_build(
+                    spectrum_count=0, category="library", storage_backend="sqlite"
+                )
+            assert db.conn.in_transaction
+            assert db.conn.execute("SELECT value FROM caller_state").fetchone()[0] == (
+                "pending"
+            )
+            db.conn.rollback()
+            assert db.conn.execute("SELECT value FROM caller_state").fetchall() == []
+            assert db.get_library_builds() == []
+        finally:
+            db.close()
+
+    def test_failed_build_lineage_commit_rolls_back(self, tmp_path: Path) -> None:
+        db = SpectralDatabase(tmp_path / "lib.db")
+        try:
+            assert db.conn is not None
+            db.conn.executescript(
+                f"""
+                PRAGMA foreign_keys = ON;
+                CREATE TABLE known_categories (id TEXT PRIMARY KEY);
+                CREATE TABLE build_categories (
+                    category TEXT REFERENCES known_categories(id)
+                        DEFERRABLE INITIALLY DEFERRED
+                );
+                CREATE TRIGGER check_category AFTER INSERT ON {LIBRARY_BUILDS_TABLE}
+                BEGIN
+                    INSERT INTO build_categories VALUES (new.category);
+                END;
+                """
+            )
+            with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY constraint"):
+                db.record_library_build(
+                    spectrum_count=0, category="library", storage_backend="sqlite"
+                )
+            assert not db.conn.in_transaction
+            assert db.get_library_builds() == []
+            db.conn.execute("INSERT INTO known_categories VALUES ('library')")
+            db.conn.commit()
+            db.record_library_build(
+                spectrum_count=0, category="library", storage_backend="sqlite"
+            )
+            assert len(db.get_library_builds()) == 1
         finally:
             db.close()
 

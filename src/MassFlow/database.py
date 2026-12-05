@@ -2396,6 +2396,8 @@ class SpectralDatabase(SpectralStore):
         JSON, the processing fingerprint, the effective-config digest, and an
         exact UTC timestamp. Plain ``add_spectra`` calls never create history
         rows, so scientific payload bytes are unaffected by provenance.
+        This method owns its SQLite transaction and rejects an already-active
+        caller transaction before writing.
 
         Parameters
         ----------
@@ -2432,48 +2434,47 @@ class SpectralDatabase(SpectralStore):
         int
             The new ``library_builds.id`` row identifier.
         """
-        if not self.conn:
-            raise ConnectionError("Database not connected.")
-        _ensure_provenance_schema(self.conn)
+        connection = self._require_transaction_owner("record_library_build()")
 
         source = Path(source_path) if source_path is not None else None
         if source_sha256 is None and source is not None and source.is_file():
             source_sha256 = _stream_file_sha256(source)
         version = massflow_version or _installed_massflow_version()
 
-        cursor = self.conn.cursor()
-        cursor.execute(
-            f"""
-            INSERT INTO {LIBRARY_BUILDS_TABLE} (
-                built_at, massflow_version, source_path, source_sha256,
-                source_size, category, spectrum_count, storage_backend,
-                processing_config, similarity_config, processing_fingerprint,
-                config_digest_sha256, details
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                datetime.now(timezone.utc).isoformat(),
-                version,
-                str(source) if source is not None else None,
-                source_sha256,
-                source.stat().st_size
-                if source is not None and source.is_file()
-                else None,
-                category,
-                int(spectrum_count),
-                storage_backend,
-                _json_value(processing_config),
-                _json_value(similarity_config),
-                processing_fingerprint,
-                config_digest_sha256,
-                _json_value(details),
-            ),
-        )
-        self.conn.commit()
-        row_id = cursor.lastrowid
-        if row_id is None:
-            raise RuntimeError("Library build row was not assigned an id.")
-        return int(row_id)
+        _ensure_provenance_schema(connection)
+        with connection:
+            cursor = connection.cursor()
+            cursor.execute(
+                f"""
+                INSERT INTO {LIBRARY_BUILDS_TABLE} (
+                    built_at, massflow_version, source_path, source_sha256,
+                    source_size, category, spectrum_count, storage_backend,
+                    processing_config, similarity_config, processing_fingerprint,
+                    config_digest_sha256, details
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    datetime.now(timezone.utc).isoformat(),
+                    version,
+                    str(source) if source is not None else None,
+                    source_sha256,
+                    source.stat().st_size
+                    if source is not None and source.is_file()
+                    else None,
+                    category,
+                    int(spectrum_count),
+                    storage_backend,
+                    _json_value(processing_config),
+                    _json_value(similarity_config),
+                    processing_fingerprint,
+                    config_digest_sha256,
+                    _json_value(details),
+                ),
+            )
+            row_id = cursor.lastrowid
+            if row_id is None:
+                raise RuntimeError("Library build row was not assigned an id.")
+            return int(row_id)
 
     def get_library_builds(self, limit: int = 20) -> list[dict[str, Any]]:
         """Return recorded build-history rows, newest first.
