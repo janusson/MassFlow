@@ -444,3 +444,18 @@ def test_textual_missing_library_ids_receive_source_record_ids(tmp_path: Path) -
         "None",
         "null",
     ]
+
+
+@pytest.mark.parametrize("ids", [("x", "x_decoy"), ("x_decoy", "x")])
+def test_streamed_search_rejects_decoy_collision_across_chunks(ids, monkeypatch):
+    from MassFlow import similarity
+
+    monkeypatch.setattr(
+        similarity,
+        "yield_fixed_chunks",
+        lambda spectra, chunk_size: ([s] for s in spectra),
+    )
+    references = _records(ids)
+    engine = SimilarityEngine(SimilarityConfig(algorithm="cosine", min_score=0.0))
+    with pytest.raises(ValueError, match="generated decoy id"):
+        engine.search([references[0]], iter(references), include_decoys=True)

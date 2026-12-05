@@ -140,16 +140,24 @@ def _require_reference_record_ids(
         )
     current_ids = [str(identifier) for identifier in identifiers]
     prior_ids = seen_ids if seen_ids is not None else set()
-    if len(set(current_ids)) != len(current_ids) or any(
+    current_id_set = set(current_ids)
+    if len(current_id_set) != len(current_ids) or any(
         identifier in prior_ids for identifier in current_ids
     ):
         raise ValueError(
             "Reference spectra require unique record id values; chemical identity is not "
             "spectral-record identity. Rebuild the library from raw sources."
         )
-    all_ids = prior_ids | set(current_ids)
+    # Earlier chunks were already checked. Only look for collisions that
+    # involve an ID in this chunk, including decoys generated from earlier IDs.
     if include_decoys and any(
-        f"{identifier}_decoy" in all_ids for identifier in all_ids
+        f"{identifier}_decoy" in current_id_set
+        or f"{identifier}_decoy" in prior_ids
+        or (
+            identifier.endswith("_decoy")
+            and identifier.removesuffix("_decoy") in prior_ids
+        )
+        for identifier in current_ids
     ):
         raise ValueError(
             "Reference record IDs collide with generated decoy id values; rename source "
