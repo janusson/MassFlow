@@ -77,9 +77,9 @@ Tests that **can** use formula-based fallbacks (via `pyteomics`) should have **t
 
 ## 3. Dependency Boundaries
 
-### 3.1 Heavy Dependencies Are Always Optional
+### 3.1 Direct Dependency Boundaries
 
-The following dependencies **must never** become required for the core annotation workflow:
+Do not introduce new direct core requirements for the following optional feature dependencies. The supported no-extra installation is **not RDKit-free**: the locked `matchms` dependency requires RDKit transitively. Keep MassFlow's own RDKit dependency declaration in `chem` and preserve the guarded fallback for environments where RDKit is unavailable. See [the core installation contract](docs/getting-started/installation.md#core-installation-contract).
 
 | Extra | Packages | Guard Variable | Fallback Behavior |
 |---|---|---|---|
@@ -201,8 +201,8 @@ The 5-ppm tolerance is **physically mandated** and **not configurable**:
 
 ### 6.3 Multiprocessing Awareness
 
-- The parent process generates decoys and loads the reference library into shared memory **once**.
-- Workers search queries against the shared-memory library in chunks.
+- The parent prepares or resolves the reference store once. Only the compact `LibrarySpec` crosses the worker process boundary, not spectral arrays or a full reference library.
+- Workers open the store and stream bounded reference chunks. The search engine generates deterministic per-chunk decoys; candidate and confidence aggregation must remain chunk-invariant.
 - Be careful with module-level state: anything placed at module scope will be copied into every worker process.
 
 ---
@@ -246,7 +246,7 @@ uv run massflow db merge --inputs <a.db> --inputs <b.db> --output merged.db
 | Casting m/z arrays to `float32` | Loss of precision; violates 5-ppm guarantee | Always use `np.array(..., dtype=np.float64)` |
 | Using `0` for missing precursor_mz | Ambiguous: a real precursor could be near zero | Use `NaN` |
 | `for peak in spectrum.peaks:` in hot paths | O(n) Python overhead on large spectral arrays | Use NumPy vectorized ops or Polars |
-| Importing RDKit at module top-level without a try/except | Crashes the core pipeline when `chem` extra isn't installed | Use `_HAS_RDKIT` guard pattern |
+| Importing RDKit at module top-level without a try/except | Breaks the guarded fallback if RDKit is unavailable, irrespective of the `chem` extra | Use `_HAS_RDKIT` guard pattern |
 | Mocking `pyteomics.mass.calculate_mass` in tests | Defeats the purpose of physics validation | Use real formula strings (e.g., `"C6H6"`) |
 | Hardcoding file paths in source | Breaks reproducibility | Use config-driven paths via `MassFlowConfig` |
 | Adding SQL queries outside `database.py` | Schema changes become untraceable | Centralize all SQL in `database.py` |
