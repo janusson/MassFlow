@@ -80,7 +80,7 @@ similarity:
 *   `algorithm`: The core engine. Stable choices are `"cosine"` and `"modified_cosine"`; `"spec2vec"` and `"ms2deepscore"` require the `ml` extra; `"consensus"` and `"cascade"` combine multiple engines (see the [Similarity API](../api/similarity.md)).
 *   `ms1_tolerance`: Precursor mass tolerance (in `Da`).
 *   `resolution_ppm`: Optional precursor mass tolerance in ppm. For cosine's sparse MS1 prefilter, this overrides `ms1_tolerance`. When both precursor masses are positive and finite, a pair is eligible for scoring if `abs(query_mz - reference_mz) / reference_mz * 1e6 <= resolution_ppm` in float64. The window is inclusive. Use a finite, non-negative tolerance. Missing precursor metadata follows the existing bypass rules.
-*   `ms2_tolerance`: Fragment mass tolerance (typically in `Da`).
+*   `ms2_tolerance`: Fragment mass tolerance in Da. All mass windows must be finite and non-negative. Zero is valid.
 *   `min_score`: The absolute minimum score required to keep a hit.
 *   `min_matched_peaks`: Minimum number of matched fragment peaks.
 *   `fdr_threshold`: Legacy cutoff for numerical query-level target/decoy estimates. Those estimates are uncalibrated; the cutoff is not a controlled FDR guarantee.

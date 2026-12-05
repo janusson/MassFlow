@@ -569,3 +569,18 @@ def test_analog_search_disabled_is_quiet(
     assert not [
         record for record in caplog.records if "analog_search" in record.getMessage()
     ]
+
+
+@pytest.mark.parametrize(
+    "field", ["ms1_tolerance", "ms2_tolerance", "resolution_ppm", "tolerance"]
+)
+@pytest.mark.parametrize("value", [float("nan"), float("inf")])
+def test_mass_windows_reject_nonfinite_settings(field: str, value: float) -> None:
+    with pytest.raises(ValueError, match=f"{field} must be finite"):
+        SimilarityConfig(**{field: value})
+
+
+def test_ppm_window_accepts_zero_and_rejects_negative_values() -> None:
+    assert SimilarityConfig(resolution_ppm=0).resolution_ppm == 0
+    with pytest.raises(ValueError, match="resolution_ppm cannot be negative"):
+        SimilarityConfig(resolution_ppm=-1)
