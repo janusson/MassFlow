@@ -171,7 +171,12 @@ class InputConfig(MassFlowBaseModel):
     )
     streaming_threshold_mb: int = Field(
         default=500,
-        description="Threshold (in MB) above which the library is streamed from disk instead of loaded into memory.",
+        description=(
+            "Deprecated and inert. The reference library is always streamed "
+            "from its prepared store in bounded chunks, so this value does "
+            "not select an in-memory path. Retained only so existing "
+            "configuration files remain valid."
+        ),
     )
     storage_backend: Literal["sqlite", "zarr", "hybrid"] = Field(
         default="sqlite",
@@ -183,6 +188,18 @@ class InputConfig(MassFlowBaseModel):
             "a chunked Zarr store referenced by zarr_ref/zarr_index."
         ),
     )
+
+    @model_validator(mode="after")
+    def warn_inert_streaming_threshold(self) -> "InputConfig":
+        """Report the obsolete threshold instead of silently ignoring it."""
+        if "streaming_threshold_mb" in self.model_fields_set:
+            logger.warning(
+                "streaming_threshold_mb=%d has no effect: the reference "
+                "library is always streamed from its prepared store in "
+                "bounded chunks. Remove the setting to silence this warning.",
+                self.streaming_threshold_mb,
+            )
+        return self
 
     @property
     def reference_library(self) -> Optional[Path]:
@@ -531,7 +548,15 @@ class SimilarityConfig(MassFlowBaseModel):
         return self
 
     min_score: float = 0.6
-    analog_search: bool = False
+    analog_search: bool = Field(
+        default=False,
+        description=(
+            "Deprecated and inert. Precursor-shift (analog) matching is "
+            "selected with algorithm='modified_cosine', so this flag does "
+            "not change scoring. Retained only so existing configuration "
+            "files remain valid."
+        ),
+    )
     min_matched_peaks: int = 3
     collect_retrieval_diagnostics: bool = Field(
         default=False,
@@ -559,6 +584,17 @@ class SimilarityConfig(MassFlowBaseModel):
         return self.rt_tolerance * (
             60.0 if self.rt_tolerance_unit == "minutes" else 1.0
         )
+
+    @model_validator(mode="after")
+    def warn_inert_analog_search(self) -> "SimilarityConfig":
+        """Report the unused analog-search flag instead of silently ignoring it."""
+        if "analog_search" in self.model_fields_set and self.analog_search:
+            logger.warning(
+                "analog_search=True has no effect: precursor-shift (analog) "
+                "matching requires algorithm='modified_cosine'. Remove the "
+                "setting to silence this warning."
+            )
+        return self
 
     @model_validator(mode="after")
     def warn_legacy_retention_tolerance(self) -> "SimilarityConfig":
