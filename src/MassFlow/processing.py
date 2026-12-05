@@ -574,6 +574,9 @@ def process_spectra_batch(
                             stage=DiagnosticStage.METADATA_PROCESSING,
                             reason=DiagnosticReason.PROCESSING_REJECTED_UNKNOWN,
                             detail="metadata processing returned no spectrum",
+                            source_ordinal=original_spectrum.get(
+                                "massflow_source_index"
+                            ),
                             spectrum_id=str(original_spectrum.get("id"))
                             if original_spectrum.get("id") is not None
                             else None,
@@ -587,6 +590,7 @@ def process_spectra_batch(
                         stage=DiagnosticStage.METADATA_PROCESSING,
                         reason=DiagnosticReason.PROCESSING_REJECTED_UNKNOWN,
                         detail=f"{type(e).__name__}: {e}",
+                        source_ordinal=original_spectrum.get("massflow_source_index"),
                         spectrum_id=str(spec.get("id"))
                         if spec.get("id") is not None
                         else None,
@@ -622,6 +626,7 @@ def process_spectra_batch(
                         stage=DiagnosticStage.PHYSICAL_INTEGRITY,
                         reason=DiagnosticReason.PHYSICAL_INTEGRITY_REJECTED,
                         detail=physics_reason,
+                        source_ordinal=original_spectrum.get("massflow_source_index"),
                         spectrum_id=str(spec.get("id"))
                         if spec.get("id") is not None
                         else None,
@@ -639,6 +644,9 @@ def process_spectra_batch(
                             stage=DiagnosticStage.PEAK_PROCESSING,
                             reason=DiagnosticReason.PROCESSING_REJECTED_UNKNOWN,
                             detail="peak processing returned no spectrum",
+                            source_ordinal=original_spectrum.get(
+                                "massflow_source_index"
+                            ),
                             spectrum_id=str(original_spectrum.get("id"))
                             if original_spectrum.get("id") is not None
                             else None,
@@ -652,6 +660,7 @@ def process_spectra_batch(
                         stage=DiagnosticStage.PEAK_PROCESSING,
                         reason=DiagnosticReason.PROCESSING_REJECTED_UNKNOWN,
                         detail=f"{type(e).__name__}: {e}",
+                        source_ordinal=original_spectrum.get("massflow_source_index"),
                         spectrum_id=str(spec.get("id"))
                         if spec.get("id") is not None
                         else None,

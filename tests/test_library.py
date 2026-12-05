@@ -108,6 +108,17 @@ def assert_csv_rows_equivalent(actual_path: Path, expected_path: Path) -> None:
             }:
                 assert actual["confidence_state"] == "estimated_uncalibrated"
                 expected_value = "Uncalibrated"
+            if column == "mass_error_ppm" and not expected_value:
+                query_mz = _as_float(expected["query_precursor_mz"])
+                reference_mz = _as_float(expected["reference_precursor_mz"])
+                if (
+                    query_mz is not None
+                    and reference_mz is not None
+                    and reference_mz > 0
+                ):
+                    expected_value = str(
+                        abs(query_mz - reference_mz) / reference_mz * 1e6
+                    )
             actual_number = _as_float(actual_value)
             expected_number = _as_float(expected_value)
             if actual_number is None or expected_number is None:

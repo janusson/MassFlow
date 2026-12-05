@@ -676,3 +676,23 @@ def test_modified_cosine_diagnostics_preserve_full_candidate_domain() -> None:
     assert engine.retrieval_diagnostics["candidate_generation"] == "full_scoring"
     assert query_funnel["target"]["prefilter_pairs"] == 2
     assert query_funnel["target"]["score_distribution"]["counts"][-1] == 2
+
+
+def test_pair_counts_separate_computed_zero_from_unevaluated() -> None:
+    engine = SimilarityEngine(
+        _cosine_config(
+            min_score=0, min_matched_peaks=0, collect_retrieval_diagnostics=True
+        )
+    )
+    query = _spectrum("query", 200.0, fragment_mz=(20.0, 40.0, 60.0))
+    references = [
+        _spectrum("scored-zero", 200.0, fragment_mz=(21.0, 41.0, 61.0)),
+        _spectrum("prefilter-rejected", 500.0),
+    ]
+    hits = engine.search([query], iter(references), include_decoys=False)
+    counts = engine.retrieval_diagnostics["pair_stages"]["target"]
+    assert counts["scored_zero_pairs"] == 1
+    assert counts["unevaluated_pairs"] == 1
+    assert counts["eligible_before_top_n"] == 1
+    assert hits[0]["mass_error_ppm"] == 0.0
+    assert hits[0]["matched_peaks"] == 0

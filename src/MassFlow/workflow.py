@@ -124,6 +124,7 @@ class FileExecutionResult:
     library_provenance: dict[str, Any] | None = field(default=None, repr=False)
     retrieval_diagnostics: dict[str, Any] | None = field(default=None, repr=False)
     raw_input_rejections: dict[str, Any] | None = field(default=None, repr=False)
+    search_execution: dict[str, Any] = field(default_factory=dict, repr=False)
 
 
 _worker_engine: SimilarityEngine | _MLEngineBase | MLEngineProtocol | None = None
@@ -766,6 +767,7 @@ def _process_single_file(
             )
 
         if not query_spectra:
+            result.search_execution["zero_hit_reason"] = "no_analyzable_queries"
             # The file yielded no analyzable spectra: its data were NOT
             # processed. This is a file-level failure, not a success.
             reasons = "; ".join(rejection_collector.reasons) or "none recorded"
@@ -964,6 +966,16 @@ def _process_single_file(
         # MassFlow.similarity.calculate_fdr for the full contract).
         from MassFlow.confidence import assess_confidence
 
+        selected_similarity = getattr(active_engine, "config", None)
+        result.search_execution = {
+            "configured_algorithm": config.similarity.algorithm,
+            "effective_similarity": selected_similarity.model_dump(mode="json")
+            if isinstance(selected_similarity, SimilarityConfig)
+            else None,
+            "target_candidates_before_confidence": sum(
+                not row.get("is_decoy", False) for row in all_results
+            ),
+        }
         assessment = assess_confidence(all_results)
         result.confidence_summary = assessment.metadata()
         if assessment.state == "invalid":
@@ -1116,6 +1128,22 @@ def _process_single_file(
                 exported_query_ids = {
                     str(row.get("query_id")) for row in fdr_filtered_results
                 }
+                for spectrum in query_spectra:
+                    query_diagnostic = search_queries.get(str(spectrum.get("id")))
+                    if query_diagnostic is not None:
+                        source_id = spectrum.get("massflow_source_id")
+                        rt_source = spectrum.get("retention_time_source")
+                        query_diagnostic["source"] = {
+                            "source_id": source_id,
+                            "source_index": spectrum.get("massflow_source_index"),
+                            "display_id_disambiguated": source_id is not None
+                            and source_id != spectrum.get("id"),
+                            "retention_time_status": rt_source.get("status")
+                            if isinstance(rt_source, dict)
+                            else "unknown",
+                            "ionmode": spectrum.get("ionmode"),
+                            "adduct": spectrum.get("adduct"),
+                        }
                 for query_id, query_diagnostic in search_queries.items():
                     query_diagnostic["confidence_state"] = assessment.state
                     confidence_state_counts[assessment.state] = (
@@ -1162,6 +1190,16 @@ def _process_single_file(
             result.retrieval_diagnostics["unknown_or_unattributable"] = unknown_count
 
         result.hits_produced = len(fdr_filtered_results)
+        if result.hits_produced == 0:
+            result.search_execution["zero_hit_reason"] = (
+                "confidence_filter_removed_targets"
+                if result.search_execution["target_candidates_before_confidence"]
+                else "no_target_returned_by_search"
+            )
+            if result.retrieval_diagnostics is not None:
+                result.search_execution["terminal_query_outcomes"] = (
+                    result.retrieval_diagnostics["terminal_query_outcomes"]
+                )
         result.query_spectra = query_spectra
         result.results = fdr_filtered_results
 
@@ -1320,6 +1358,8 @@ def _write_analysis_report(
         "config": config.normalized_config(),
     }
 
+    if result.search_execution:
+        report_payload["search_execution"] = result.search_execution
     if result.raw_input_rejections is not None:
         report_payload["raw_input_rejections"] = result.raw_input_rejections
 
@@ -1726,6 +1766,13 @@ def _build_library_provenance(
                     "processing_fingerprint": latest.get("processing_fingerprint"),
                     "massflow_version": latest.get("massflow_version"),
                 }
+                details = latest.get("details")
+                if isinstance(details, dict):
+                    raw_rejections = details.get("raw_ingestion_rejections")
+                    if isinstance(raw_rejections, dict):
+                        payload["build"]["raw_ingestion_rejections"] = dict(
+                            sorted(raw_rejections.items())
+                        )
     finally:
         backend.close()
     return payload

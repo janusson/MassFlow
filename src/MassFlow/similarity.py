@@ -316,6 +316,8 @@ _SEARCH_PAIR_COUNT_FIELDS = (
     "reference_pairs_total",
     "prefilter_pairs",
     "scored_pairs",
+    "scored_zero_pairs",
+    "unevaluated_pairs",
     "score_threshold_pass_pairs",
     "matched_peak_pass_pairs",
     "polarity_compatible_pairs",
@@ -331,6 +333,8 @@ def _empty_search_pair_counts(reference_pairs: int) -> dict[str, Any]:
         "reference_pairs_total": reference_pairs,
         "prefilter_pairs": 0,
         "scored_pairs": 0,
+        "scored_zero_pairs": 0,
+        "unevaluated_pairs": 0,
         "score_threshold_pass_pairs": 0,
         "matched_peak_pass_pairs": 0,
         "polarity_compatible_pairs": 0,
@@ -366,6 +370,9 @@ def _effective_decoy_mask(
 
 def _finish_search_pair_counts(counts: dict[str, Any]) -> None:
     """Derive disjoint rejection counts and flag non-monotone observations."""
+    counts["unevaluated_pairs"] = max(
+        counts["reference_pairs_total"] - counts["scored_pairs"], 0
+    )
     stages = (
         ("prefilter_rejected", "reference_pairs_total", "prefilter_pairs"),
         ("score_below_threshold", "scored_pairs", "score_threshold_pass_pairs"),
@@ -2014,6 +2021,9 @@ class SimilarityEngine:
                 pair_groups = pair_cols * 2 + pair_classes
                 group_count = np.bincount(pair_groups, minlength=n_queries * 2)
                 pair_scores = numeric_scores[pair_rows, pair_cols]
+                zero_group_count = np.bincount(
+                    pair_groups[pair_scores == 0.0], minlength=n_queries * 2
+                )
                 pair_matches = matches_count[pair_rows, pair_cols]
                 score_pass = pair_scores >= cutoff
                 match_pass = score_pass & (
@@ -2076,6 +2086,9 @@ class SimilarityEngine:
                         }
                         stage_counts["prefilter_pairs"] = int(group_count[group_index])
                         stage_counts["scored_pairs"] = int(group_count[group_index])
+                        stage_counts["scored_zero_pairs"] = int(
+                            zero_group_count[group_index]
+                        )
                         stage_counts["score_threshold_pass_pairs"] = int(
                             score_group_count[group_index]
                         )
@@ -2107,6 +2120,9 @@ class SimilarityEngine:
                     )
                     stage_counts["matched_peak_pass_pairs"] = int(
                         np.count_nonzero(match_pass)
+                    )
+                    stage_counts["scored_zero_pairs"] = int(
+                        np.count_nonzero(scores_for_class == 0.0)
                     )
                     stage_counts["score_distribution"] = _score_distribution(
                         scores_for_class
@@ -2184,6 +2200,17 @@ class SimilarityEngine:
                 ref_mz = ref.get("precursor_mz")
                 ref_mz_val = float(ref_mz) if ref_mz is not None else None
 
+                precursor_error_ppm = None
+                if (
+                    q_mz_val is not None
+                    and ref_mz_val is not None
+                    and 0 < q_mz_val < float("inf")
+                    and 0 < ref_mz_val < float("inf")
+                ):
+                    observed_error = calculate_mass_error_ppm(q_mz_val, ref_mz_val)
+                    if np.isfinite(observed_error):
+                        precursor_error_ppm = observed_error
+
                 is_decoy = bool(effective_decoy_mask[idx])
 
                 query_results.append(
@@ -2207,7 +2234,7 @@ class SimilarityEngine:
                         "p_value": None,  # Will be updated by empirical p-value calculation
                         "annotation_tier": None,
                         "structural_similarity": None,
-                        "mass_error_ppm": None,
+                        "mass_error_ppm": precursor_error_ppm,
                         "score_breakdown": None,
                     }
                 )

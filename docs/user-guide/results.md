@@ -220,3 +220,27 @@ That warning is not a scientifically validated minimum size, and no decoy count
 threshold establishes FDR control. A sparse or unrepresentative decoy null should
 be reported with its confidence state and limitations; relaxing `fdr_threshold`
 changes which candidates are retained, not the validity of the estimate.
+
+### Explaining a result or an empty result
+
+When the raw reader rejects a query record, the report links a streaming JSONL
+ledger under `raw_input_rejections`. Each row identifies the input path and
+zero-based loader ordinal, and includes the observed ID when available, a
+stable reason, and the original diagnostic detail. Non-finite precursors
+distinguish NaN, positive infinity and negative infinity in the reason counts.
+Compare the ledger ordinal with `query_source_index` for accepted raw queries.
+The parser can stop before yielding a malformed record; the report marks an
+interrupted scan as partial and cannot identify records the parser never yielded.
+The ledger digest identifies the written events. A source digest is recorded
+when the file remained available and its observed identity did not change.
+
+The report's `search_execution` section identifies the effective engine settings
+when available, counts target candidates before confidence filtering, and
+explains whether a zero-hit file yielded no target or lost the returned targets
+at the confidence gate. Set `similarity.collect_retrieval_diagnostics: true`
+for query-level stage counts, exact scored zeros, unevaluated pairs, and observed
+metadata such as conflicting retention-time declarations or a disambiguated
+display ID. Classical matched-peak counts reflect the actual scorer. When both
+precursors are finite and positive, `mass_error_ppm` is their absolute difference
+relative to the reference precursor. For modified cosine this is observed
+precursor separation, which can include an analogue shift.
