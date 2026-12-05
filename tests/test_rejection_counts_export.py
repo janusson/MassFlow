@@ -108,3 +108,55 @@ def test_failed_file_report_keeps_rejection_categories(tmp_path: Path) -> None:
     report = _run(tmp_path, [("nan", "nan"), ("missing", None)])
     assert report["status"] == "failed"
     assert sum(report["rejection_counts"].values()) == report["spectra_rejected"] == 2
+
+
+def test_raw_rejection_ledger_preserves_ordinals_and_hashes_on_rerun(tmp_path: Path):
+    import hashlib
+    import json
+
+    report = _run(tmp_path, [("invalid", "nan"), ("valid", "195.0877")])
+    raw = report["raw_input_rejections"]
+    ledger = Path(raw["ledger_path"])
+    data = ledger.read_bytes()
+    (event,) = [json.loads(line) for line in data.splitlines()]
+    assert event["source_ordinal"] == 0
+    assert event["reason"] == "precursor_nonfinite"
+    assert raw["reason_counts"] == {"precursor_nan": 1}
+    assert raw["input_scan_complete"] is True
+    assert raw["ledger_sha256"] == hashlib.sha256(data).hexdigest()
+    assert (
+        raw["source_sha256"]
+        == hashlib.sha256((tmp_path / "queries.mgf").read_bytes()).hexdigest()
+    )
+    assert (
+        Path(report["results_csv"])
+        .read_text()
+        .splitlines()[1]
+        .startswith("queries_query_1,,1,")
+    )
+    raw_source = tmp_path / "queries.mgf"
+    raw_source.write_text(raw_source.read_text().replace("PEPMASS=nan", "PEPMASS=inf"))
+    from MassFlow.workflow import run_annotation_pipeline
+
+    config = MassFlowConfig.model_validate(report["config"]["effective_config"])
+    run_annotation_pipeline(config)
+    assert ledger.read_bytes() == data
+    assert len(list(ledger.parent.glob("*_raw_rejections*.jsonl"))) == 2
+
+
+def test_parser_failure_marks_rejection_ledger_partial(tmp_path: Path):
+    report = _run(tmp_path, [("nan", "nan"), ("bad", "abc")])
+    assert report["status"] == "failed"
+    assert report["spectra_rejected"] == 1
+    assert report["raw_input_rejections"]["input_scan_complete"] is False
+    assert report["raw_input_rejections"]["reason_counts"] == {"precursor_nan": 1}
+
+
+def test_zero_hit_report_distinguishes_search_from_confidence(tmp_path: Path):
+    report = _run(tmp_path, [("outside-window", "500.0")])
+    assert report["hits_produced"] == 0
+    evidence = report["search_execution"]
+    assert evidence["effective_similarity"]["algorithm"] == "cosine"
+    assert evidence["effective_similarity"]["ms2_tolerance"] == 0.02
+    assert evidence["target_candidates_before_confidence"] == 0
+    assert evidence["zero_hit_reason"] == "no_target_returned_by_search"

@@ -24,7 +24,7 @@ import tempfile
 from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Iterable, Iterator, Optional, Sequence
+from typing import Any, Callable, Iterable, Iterator, Optional, Sequence, TextIO
 
 import numpy as np
 import polars as pl
@@ -226,6 +226,52 @@ def is_loadable_spectral_input(path: Path) -> bool:
 quarantine_logger = logging.getLogger("quarantine")
 
 
+class RawRejectionLedger:
+    """Stream complete raw-ingestion rejection events without retaining them in RAM."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self.count = 0
+        self._handle: Optional[TextIO] = None
+
+    def __enter__(self) -> "RawRejectionLedger":
+        return self
+
+    def record(self, event: RejectionEvent) -> None:
+        """Append one rejection; materialize the ledger only when needed."""
+        if self._handle is None:
+            self._handle = self._open_new_ledger()
+        self._handle.write(json.dumps(event.as_dict(), sort_keys=True) + "\n")
+        self.count += 1
+
+    def _open_new_ledger(self) -> TextIO:
+        """Allocate a ledger without replacing one linked by an earlier report."""
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        requested_path = self.path
+        candidate_path = requested_path
+        collision_index = 1
+        while True:
+            try:
+                handle = candidate_path.open("x", encoding="utf-8")
+            except FileExistsError:
+                candidate_path = requested_path.with_stem(
+                    f"{requested_path.stem}_{collision_index}"
+                )
+                collision_index += 1
+            else:
+                self.path = candidate_path
+                return handle
+
+    def close(self) -> None:
+        """Close the output handle, if any."""
+        if self._handle is not None:
+            self._handle.close()
+            self._handle = None
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        self.close()
+
+
 def _validate_spectra_iterator(
     spectra: Iterable[Spectrum],
     source_path: Path,
@@ -265,7 +311,7 @@ def _validate_spectra_iterator(
     Spectrum
         A valid spectrum object that has passed all checks.
     """
-    for spectrum in spectra:
+    for source_ordinal, spectrum in enumerate(spectra):
         if spectrum is None:
             continue
 
@@ -288,6 +334,7 @@ def _validate_spectra_iterator(
         is_valid = True
         rejection_reason = ""
         diagnostic_reason = DiagnosticReason.INPUT_INVALID
+        precursor_detail = None
 
         # 0. Contradictory polarity declarations (mzML reader) fail closed.
         polarity_conflict = spectrum.get("massflow_polarity_conflict")
@@ -311,11 +358,17 @@ def _validate_spectra_iterator(
                     is_valid = False
                     rejection_reason = f"Non-finite precursor_mz: {precursor_mz}"
                     diagnostic_reason = DiagnosticReason.PRECURSOR_NONFINITE
+                    if np.isnan(precursor_value):
+                        precursor_detail = "precursor_nan"
+                    elif np.isposinf(precursor_value):
+                        precursor_detail = "precursor_positive_infinity"
+                    else:
+                        precursor_detail = "precursor_negative_infinity"
                 elif precursor_value <= 0:
                     is_valid = False
                     rejection_reason = f"Non-positive precursor_mz: {precursor_mz}"
                     diagnostic_reason = DiagnosticReason.PRECURSOR_NONPOSITIVE
-            except (ValueError, TypeError):
+            except (ValueError, TypeError, OverflowError):
                 is_valid = False
                 rejection_reason = f"Non-numeric precursor_mz: {precursor_mz}"
                 diagnostic_reason = DiagnosticReason.PRECURSOR_NONNUMERIC
@@ -370,9 +423,17 @@ def _validate_spectra_iterator(
                         reason=diagnostic_reason,
                         detail=rejection_reason,
                         spectrum_id=(
-                            str(spectrum.get("id") or spectrum.get("spectrum_id") or "")
+                            str(
+                                spectrum.get("id")
+                                or spectrum.get("spectrum_id")
+                                or spectrum.get("scans")
+                                or ""
+                            )
                             or None
                         ),
+                        source_path=str(source_path),
+                        source_ordinal=source_ordinal,
+                        reason_detail=precursor_detail,
                     )
                 )
             quarantine_logger.warning(
