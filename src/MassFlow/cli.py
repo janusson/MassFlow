@@ -14,6 +14,9 @@ dispatch for the major operational surfaces in the package:
 from __future__ import annotations
 
 import logging
+import os
+import sqlite3
+import tempfile
 from pathlib import Path
 from typing import Any, List, Literal, Optional
 
@@ -104,6 +107,118 @@ def _preflight_db_merge_inputs(input_paths: List[Path]) -> None:
                 f"Merge input is not a MassFlow database: {input_path} "
                 f"(expected .db/.sqlite/.zarr store)."
             )
+
+
+def _sqlite_sidecar_paths(database_path: Path) -> list[Path]:
+    """Return the journal sidecar paths SQLite may leave beside a database."""
+    return [
+        database_path.with_name(database_path.name + suffix)
+        for suffix in ("-wal", "-shm", "-journal")
+    ]
+
+
+def _discard_sqlite_merge_stage(stage_path: Path) -> None:
+    """Remove a staging database and any journal sidecars it produced."""
+    for path in [stage_path, *_sqlite_sidecar_paths(stage_path)]:
+        path.unlink(missing_ok=True)
+
+
+def _create_sqlite_merge_stage(destination: Path) -> Path:
+    """Create the staging database a SQLite ``db merge`` builds into.
+
+    The staging file lives in the destination's directory so that publishing
+    it is a single atomic rename on one filesystem. When the destination
+    already exists, it is snapshotted with SQLite's online backup API instead
+    of being copied as bytes: a byte copy of a WAL database omits committed
+    pages that still live in the ``-wal`` sidecar, whereas the backup API
+    reads a consistent snapshot through a connection and includes them. The
+    destination itself is opened read-only and is never modified.
+    """
+    destination = Path(destination)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    file_descriptor, stage_name = tempfile.mkstemp(
+        suffix=".db",
+        prefix="massflow_merge_",
+        dir=destination.parent,
+    )
+    os.close(file_descriptor)
+    stage_path = Path(stage_name)
+
+    if destination.is_dir():
+        _discard_sqlite_merge_stage(stage_path)
+        raise IsADirectoryError(f"Merge output is a directory: {destination}")
+
+    if not destination.exists():
+        # Drop the empty file mkstemp created; the store creates the database.
+        stage_path.unlink()
+        return stage_path
+
+    try:
+        source_connection = sqlite3.connect(
+            destination.resolve().as_uri() + "?mode=ro", uri=True
+        )
+        try:
+            stage_connection = sqlite3.connect(stage_path)
+            try:
+                source_connection.backup(stage_connection)
+            finally:
+                stage_connection.close()
+        finally:
+            source_connection.close()
+    except BaseException:
+        _discard_sqlite_merge_stage(stage_path)
+        raise
+
+    return stage_path
+
+
+def _publish_sqlite_merge_stage(stage_path: Path, destination: Path) -> None:
+    """Publish a fully built staging database as *destination*.
+
+    Publication is a required postcondition of a successful merge, so a
+    staging database that is missing or is not a usable SQLite store raises
+    instead of leaving the destination silently unwritten.
+
+    Notes
+    -----
+    The staged file is made self-contained before it replaces the
+    destination: a WAL-mode database keeps committed pages in its ``-wal``
+    sidecar until checkpointed, so renaming it without the sidecar would
+    publish an incomplete file. Journal sidecars of the *replaced* database
+    are removed only after the rename, because SQLite would otherwise replay
+    those stale frames over the new file; removing them first would corrupt
+    the existing destination if the rename then failed.
+    """
+    stage_path = Path(stage_path)
+    destination = Path(destination)
+
+    if not stage_path.is_file():
+        raise FileNotFoundError(
+            "Staging database is missing; refusing to report a successful "
+            f"merge without publishing {destination}: {stage_path}"
+        )
+
+    connection = sqlite3.connect(stage_path)
+    try:
+        journal_mode = connection.execute("PRAGMA journal_mode=DELETE").fetchone()
+        if journal_mode is None or str(journal_mode[0]).lower() != "delete":
+            raise RuntimeError(
+                "Could not checkpoint the staging database to a self-contained "
+                f"file (journal mode {journal_mode!r}): {stage_path}"
+            )
+        has_spectra_table = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'spectra'"
+        ).fetchone()
+        if has_spectra_table is None:
+            raise RuntimeError(
+                f"Staging database is not a usable MassFlow store: {stage_path}"
+            )
+    finally:
+        connection.close()
+
+    os.replace(stage_path, destination)
+    for sidecar in _sqlite_sidecar_paths(destination):
+        sidecar.unlink(missing_ok=True)
 
 
 def setup_logging() -> None:
@@ -759,6 +874,8 @@ def run_db_merge(
     ),
 ):
     """Merge multiple local spectral databases into a single new database."""
+    out_store = None
+    stage_path: Optional[Path] = None
     try:
         from MassFlow.database import SpectralDatabase
         from MassFlow.storage import create_spectral_store
@@ -768,8 +885,17 @@ def run_db_merge(
         # silently opened/created as an empty SQLite file).
         _preflight_db_merge_inputs([Path(p) for p in inputs])
 
+        out_path = Path(output)
+        merge_path = out_path
+        if backend == "sqlite":
+            # Build into a staging database beside the destination; it is
+            # published with one atomic rename only after every input has
+            # merged and the lineage row is recorded.
+            stage_path = _create_sqlite_merge_stage(out_path)
+            merge_path = stage_path
+
         logger.info(f"Initializing merged {backend} database at {output}")
-        out_store = create_spectral_store(Path(output), backend=backend)
+        out_store = create_spectral_store(merge_path, backend=backend)
 
         total_added = 0
         merge_sources: list[dict[str, Any]] = []
@@ -861,6 +987,7 @@ def run_db_merge(
 
         if total_added == 0:
             out_store.close()
+            out_store = None
             raise ValueError("No valid spectra were merged from the input databases.")
 
         # Record the merge in the output store's provenance history: the
@@ -877,6 +1004,11 @@ def run_db_merge(
             details={"merged_sources": merge_sources},
         )
         out_store.close()
+        out_store = None
+        if stage_path is not None:
+            _publish_sqlite_merge_stage(stage_path, out_path)
+            stage_path = None
+
         logger.info("Recorded merge build #%s in %s.", build_id, output)
 
         console.print(
@@ -884,6 +1016,13 @@ def run_db_merge(
             f"into {output}.[/bold green]"
         )
     except Exception as e:
+        if out_store is not None:
+            try:
+                out_store.close()
+            except Exception:
+                pass
+        if stage_path is not None:
+            _discard_sqlite_merge_stage(stage_path)
         logger.error(f"Database merge failed: {e}", exc_info=True)
         _print_run_failure("Database merge failed", e)
         raise typer.Exit(1)
