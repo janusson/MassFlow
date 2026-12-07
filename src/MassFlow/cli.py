@@ -768,8 +768,28 @@ def run_db_merge(
         # silently opened/created as an empty SQLite file).
         _preflight_db_merge_inputs([Path(p) for p in inputs])
 
+        import os
+        import shutil
+        import tempfile
+
+        out_path = Path(output)
+        stage_path = out_path
+        is_sqlite_atomicity = backend == "sqlite"
+
+        if is_sqlite_atomicity:
+            out_path.parent.mkdir(parents=True, exist_ok=True)
+            fd, tmp_stage_path = tempfile.mkstemp(
+                suffix=".db", prefix="massflow_merge_", dir=out_path.parent
+            )
+            os.close(fd)
+            stage_path = Path(tmp_stage_path)
+            if out_path.exists():
+                shutil.copy2(out_path, stage_path)
+            else:
+                stage_path.unlink(missing_ok=True)
+
         logger.info(f"Initializing merged {backend} database at {output}")
-        out_store = create_spectral_store(Path(output), backend=backend)
+        out_store = create_spectral_store(stage_path, backend=backend)
 
         total_added = 0
         merge_sources: list[dict[str, Any]] = []
@@ -877,6 +897,9 @@ def run_db_merge(
             details={"merged_sources": merge_sources},
         )
         out_store.close()
+        if is_sqlite_atomicity and stage_path.exists():
+            os.replace(stage_path, out_path)
+
         logger.info("Recorded merge build #%s in %s.", build_id, output)
 
         console.print(
@@ -884,6 +907,18 @@ def run_db_merge(
             f"into {output}.[/bold green]"
         )
     except Exception as e:
+        if "out_store" in locals():
+            try:
+                out_store.close()
+            except Exception:
+                pass
+        if (
+            "is_sqlite_atomicity" in locals()
+            and is_sqlite_atomicity
+            and "stage_path" in locals()
+            and stage_path.exists()
+        ):
+            stage_path.unlink()
         logger.error(f"Database merge failed: {e}", exc_info=True)
         _print_run_failure("Database merge failed", e)
         raise typer.Exit(1)
