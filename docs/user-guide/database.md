@@ -98,6 +98,13 @@ uv run massflow db merge \
 
 The merged database will retain all the processed spectra and metadata from the inputs.
 
+Merging into an existing database is additive: its spectra and build history are
+kept and the new merge is appended as another build. The merged database is
+built in a staging file beside the destination and published in a single atomic
+rename only after every input has merged and the merge itself is recorded. A
+failure on any input, or while recording the build, therefore leaves an
+existing destination unchanged and creates no new destination.
+
 ---
 
 ## Using the Database in Annotation

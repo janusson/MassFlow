@@ -7,6 +7,18 @@ Unreleased section and current documentation take precedence.
 
 ## [Unreleased]
 
+### Fixed
+
+- `massflow db merge` now builds the merged SQLite database in a staging file
+  beside the destination and publishes it with one atomic rename after every
+  input has merged and the merge lineage row is recorded. A failure on a later
+  input, or while recording lineage, no longer leaves a partially merged
+  destination behind and preserves any existing destination and its history.
+  An existing destination is snapshotted through SQLite's backup API, so
+  committed pages that still live in a write-ahead log are included, and the
+  published file is a self-contained rollback-journal database. Zarr output
+  keeps its previous direct-write behaviour.
+
 ## [0.1.0a1] - 2026-11-17
 
 > **Exploratory alpha scope:** MassFlow `0.1.0a1` is **exploratory MS/MS candidate-retrieval software**, not validated compound-identification software. Statistical FDR calibration and optional experimental capabilities (`[chem]`, `[ml]`, `[hnsw]`, `[watch]`, `[tui]`, non-conformant `mztab` export, `consensus`, `cascade`, routing, Zarr/hybrid stores, and gRPC streaming) remain outside the qualified release.
