@@ -1,113 +1,165 @@
-# 5-Minute Tutorial: Your First Annotation
+# Tutorial: A First Run with the Installed Package
 
 !!! abstract "Goal"
-    By the end of this 5-minute guide, you'll have MassFlow installed and you will successfully match your mass spectra against a reference library to create a clean, easy-to-read Excel/CSV report.
+    Run one complete, reproducible candidate-retrieval analysis with the
+    installed `massflow` command, then read the result table and its
+    provenance. Nothing here needs a source checkout.
 
-Welcome! We designed MassFlow specifically for chemists and researchers. There are no confusing menus to click through, and no hidden "black box" math.
+!!! warning "Synthetic data, exploratory scope"
+    The two library entries and two query spectra below are **constructed
+    examples**, not measured reference standards. They exercise the workflow;
+    they say nothing about identification accuracy. MassFlow `0.1.0a1` ranks
+    library candidates by spectral similarity. It does not confirm molecular
+    identity, and its target-decoy q-values are uncalibrated diagnostics.
 
 ---
 
-## 1. Get the Software
+## 1. Install
 
-First, let's download MassFlow. We use a modern, lightning-fast package manager called `uv` to safely install the software without breaking any existing Python setups on your computer. (Requires Python 3.13+).
+MassFlow requires Python 3.13. In a new, empty directory:
 
-Open your terminal and copy-paste these commands:
-
-```shell title="Terminal"
-git clone https://github.com/ericjanusson/MassFlow.git
-cd MassFlow
-uv python pin 3.13
-uv sync
+```shell
+uv venv --python 3.13
+uv pip install massflow-msms
+source .venv/bin/activate
+massflow --version
 ```
 
-!!! info "Don't have your own data yet?"
-    To run this tutorial, you normally need your own experiment file (like `.mzML`) and a reference library (like `.msp`). If you just want to test if the software works right now, you can run `uv run pytest` to watch MassFlow analyze our built-in mock data!
+Until the package is published, install the wheel from a qualified release
+artifact instead (`uv pip install massflow_msms-<version>-py3-none-any.whl`).
 
 ---
 
-## 2. Create Your Settings File
+## 2. Create a library and a query file
 
-MassFlow is controlled by a single, readable text file. This means you can share this file with a colleague, and they will get the exact same scientific results you did.
+Save this as `library.msp`. It holds two synthetic reference spectra.
 
-Let's generate your default settings:
+```text title="library.msp"
+NAME: Synthetic compound A
+PRECURSORMZ: 250.1000
+PRECURSORTYPE: [M+H]+
+IONMODE: positive
+Num Peaks: 4
+91.0540 300
+119.0490 1000
+147.0440 650
+232.0900 200
 
-```shell title="Terminal"
-uv run massflow init --output my_config.yaml
+NAME: Synthetic compound B
+PRECURSORMZ: 310.2000
+PRECURSORTYPE: [M+H]+
+IONMODE: positive
+Num Peaks: 4
+85.0280 500
+129.0550 1000
+183.0810 400
+292.1900 150
+
 ```
 
-!!! success "Output"
-    `[INFO] Initialized new MassFlow configuration at: my_config.yaml`
+Save this as `queries.mgf`. The first query is a noisy version of compound A;
+the second resembles nothing in the library.
+
+```text title="queries.mgf"
+BEGIN IONS
+TITLE=query_A_like
+PEPMASS=250.1003
+CHARGE=1+
+IONMODE=positive
+RTINSECONDS=95.0
+91.0541 280
+119.0489 1000
+147.0442 610
+232.0903 230
+END IONS
+
+BEGIN IONS
+TITLE=query_unmatched
+PEPMASS=410.3000
+CHARGE=1+
+IONMODE=positive
+RTINSECONDS=140.0
+101.0600 900
+155.0700 1000
+230.1200 300
+END IONS
+```
 
 ---
 
-## 3. Point MassFlow to Your Data
+## 3. Write the configuration
 
-Open that new `my_config.yaml` file in any simple text editor (like Notepad, TextEdit, or VS Code).
+Save this as `tutorial_config.yaml`. Relative paths are resolved against the
+directory that contains the configuration file.
 
-Don't worry about all the advanced math settings at the bottom yet! For now, just look at the `input` section near the top. Change the paths so they point to where your actual files are saved on your computer:
-
-```yaml title="my_config.yaml"
+```yaml title="tutorial_config.yaml"
 project:
-  name: "My_First_Annotation"
+  name: "first_run"
   output_directory: "results"
 
 input:
-  # Change these to match your actual files!
-  input_path: "path/to/your/experiment.mzML"
-  library_path: "path/to/your/library.msp"
-  format: "mzml"
+  input_path: "queries.mgf"
+  library_path: "library.msp"
+  format: "mgf"
 
-# ... leave the rest of the file exactly as it is!
+processing:
+  clean_metadata: true
+  normalize_intensity: true
+  filter_min_peaks: true
+  min_peaks: 3
+
+similarity:
+  algorithm: "cosine"
+  ms1_tolerance: 0.02
+  ms2_tolerance: 0.02
+  min_score: 0.1
+  min_matched_peaks: 3
+  fdr_threshold: 1.0
+
+export:
+  format: "csv"
 ```
 
-Save the file and close your editor.
+`massflow init` writes a fuller starting template with the same structure.
+Unknown keys are rejected, so a misspelled setting fails loudly instead of being
+ignored.
 
 ---
 
-## 4. Let it Run!
+## 4. Run
 
-Now, tell MassFlow to start the analysis using the settings you just saved:
-
-```shell title="Terminal"
-uv run massflow annotate --config my_config.yaml
+```shell
+massflow annotate --config tutorial_config.yaml
 ```
 
-**What is MassFlow doing right now?**
-1. **Cleaning:** It reads both your library and your experiment, automatically filtering out baseline noise and fixing broken metadata.
-2. **Matching:** It compares your experimental spectra against the library using the classic `cosine` scoring algorithm.
-3. **Checking:** It calculates statistical confidence (False Discovery Rate) to filter out bad or lucky matches.
-
-!!! success "Expected Terminal Output"
-    ```text
-    [INFO] Loading configuration from my_config.yaml
-    [INFO] Processing reference library: path/to/your/library.msp
-    [INFO] Processing experimental file: path/to/your/experiment.mzML
-    [INFO] Running Cosine similarity search...
-    [INFO] Results saved to results/experiment_results.csv
-    ```
+The run finishes with a **DEGRADED** status such as
+`decoy_null_empty, fdr_uncalibrated`. That is expected and honest. A
+two-spectrum library cannot produce a meaningful decoy null, so MassFlow
+retains the score-ranked candidates and marks them as not confidence-filtered.
+It does not invent an error rate.
 
 ---
 
-## 5. View Your Results
+## 5. Read the outputs
 
-Go to the `results/` folder on your computer. You will find two new files:
+`results/` now contains:
 
-1.  `experiment_results.csv`: Your final annotations. You can open this right up in Excel or Pandas!
-2.  `experiment_results.report.yaml`: A "receipt" that saves the exact timestamps and settings used to create your CSV. Keep this for your publication records.
+| File | Contents |
+|---|---|
+| `queries_results.csv` | One row per retrieved candidate (`query_id`, `reference_name`, `score`, `matched_peaks`, `confidence_state` and further evidence columns), plus an empty-candidate row for every query that retrieved nothing |
+| `queries_results.report.yaml` | Per-file counts, warnings, degraded-mode flags, the effective configuration and the confidence semantics |
+| `run_provenance.json` | Configuration digest, resolved dependency versions, decoy seed and absolute input paths |
+| `library_library.db` and `.db.meta.json` | The SQLite library store built from `library.msp` for this run, and its build lineage |
 
-**What your CSV looks like:**
-```csv title="experiment_results.csv"
-query_id,query_precursor_mz,reference_id,reference_name,score,Annotation_Status
-query_01,304.15,ref_89,Cocaine,0.95,Matched
-query_02,137.05,,,,Unknown
-```
-*(Tip: Even if MassFlow doesn't find a match for a spectrum, it still lists it as `Unknown`. This proves to you that the spectrum wasn't accidentally skipped!)*
+For this example, the first query (`queries_query_0`) retrieves
+`Synthetic compound A` with a cosine score of about 0.999 and 4 matched peaks,
+and `confidence_state` is `unavailable`. The second query (`queries_query_1`)
+has no library precursor inside the 0.02 Da window, so its row lists no
+candidate. Query IDs come from the file name and the spectrum's position in the
+file, so they stay stable when other spectra are rejected. Read the score as similarity evidence for a candidate, not as
+an identification. See [Results](../user-guide/results.md) and
+[Confidence Semantics](../user-guide/confidence-semantics.md) for every column.
 
----
-
-## 🎉 You did it!
-
-Now that you've run a basic annotation, check out the user guides to unlock MassFlow's full power:
-
-*   🚀 **Make it 10x faster:** Learn how to convert slow `.msp` libraries into lightning-fast databases using the [`massflow db build`](../user-guide/database.md) command.
-*   ⚙️ **Tweak the math:** Explore the powerful noise filters available in the [Configuration Guide](../user-guide/configuration.md).
+Next, point `input_path` and `library_path` at your own open-format files
+(mzML, mzXML, MGF, MSP, or a MassFlow SQLite library). To reuse a large library
+across runs, build it once with [`massflow db build`](../user-guide/database.md).

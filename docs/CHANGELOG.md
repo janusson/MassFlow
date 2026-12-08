@@ -35,6 +35,22 @@ Unreleased section and current documentation take precedence.
   failed appends, but previously appended Zarr arrays can remain unreachable.
   Hybrid append is logically consistent, not physically atomic across SQLite and
   Zarr; orphaned arrays are not automatically reclaimed.
+- A file in which processing drops only some query spectra now records a warning
+  in the result and report sidecar. The warning gives the processing-drop count
+  separately from input-validation rejections. Previously only the merged
+  `spectra_rejected` count showed the loss. A total drop remains a file failure.
+
+### Documentation
+
+- The getting-started tutorial now runs entirely against the installed package,
+  using self-contained synthetic files, and states the exploratory scope. It
+  replaces a source-checkout walkthrough with an invalid configuration key and
+  overstated FDR claims.
+- `RELEASE_PROCESS.md` adds the acceptance criteria of issue #109 that the
+  automated gates do not cover, and explains that publish mode uploads newly
+  built artifacts and why the sdist hash can vary.
+- `docs/release/1.0-readiness.md` is labelled as a historical record of
+  October 2026, separate from the current `0.1.0a1` qualification.
 
 ## [0.1.0a1] - 2026-11-17
 
