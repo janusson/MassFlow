@@ -428,9 +428,12 @@ or the fixed 5 ppm chemical-consistency policy. The pipeline's default algorithm
 is unchanged; the interactive wizard now defaults to the same `cosine` value as
 `SimilarityConfig` (it previously disagreed with the pipeline default).
 
-- **Base (`origin/main`, verified by `git ls-remote`):**
+- **Base (`origin/main` at the start, verified by `git ls-remote`):**
   `a685b859b6190cfb6f85fb1dd074c5ce255d757e` (merge of PR #162).
-- **Code head verified below:** `47420c7747b4d4a729eb07a4cd51bb661926fa51`.
+- **Current `origin/main` merged in:** `431c146a29087d67050da642a8685f2c88183269`
+  (owner 1.0 vision and terminology; documentation and the `pyproject.toml`
+  description only, no source changes), merged at `bd9f8f3`.
+- **Code head verified below:** `bd9f8f3c2d9fcc319c9c2019836b413c66341bd6`.
 - **Candidate tip:** branch `release/1.0-convergence`. The commits above the
   verified code head change documentation and validation logs only; they do not
   alter code.
@@ -497,7 +500,7 @@ Behaviour change to note for users: prepared caches written by earlier versions
 at the old `<stem>_library.*` paths are no longer reused. They are left on disk
 and can be deleted manually.
 
-### 11.3 Regression-test evidence added
+### 11.3 Regression tests added
 
 - `tests/test_library.py`: same-basename sources in one output directory get
   distinct generations and read their own data; processing changes and source
@@ -520,7 +523,7 @@ and can be deleted manually.
   `test_cli_db_merge_atomicity.py`, `test_zarr_hybrid.py`) were re-run unchanged
   against the combined tree.
 
-### 11.4 Verification actually run on `47420c7`
+### 11.4 Verification actually run on `bd9f8f3`
 
 All commands were run from the candidate worktree on macOS 27 arm64, Python
 3.13.18, with `uv sync --all-extras --frozen`.
@@ -541,7 +544,7 @@ All commands were run from the candidate worktree on macOS 27 arm64, Python
 ### 11.5 Installed-artifact verification
 
 `uv build` produced `dist/massflow_msms-0.1.0a1-py3-none-any.whl`
-(SHA-256 `c252be1057a4017660fdf8093172255b64628bade1cb59c494703cd23990ccd6`) and
+(SHA-256 `d1dbf79b9acf3b1a98fa3fd72fe6b11bdba5a1a486bd45eac68d08bffcd9cad5`) and
 the sdist. The wheel was installed without extras into a fresh Python 3.13
 virtual environment outside the checkout (`/tmp/massflow-final-venv`):
 
