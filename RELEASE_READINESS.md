@@ -423,8 +423,10 @@ branch `claude/charming-thompson-mwwpck`, commits `1767792`…`7b8aa6a` on top o
 
 Consolidated review candidate for the next release step. It integrates the
 outstanding engineering corrections and closes issue #159. It does **not**
-change scoring mathematics, default algorithms, scientific thresholds, FDR or
-confidence semantics, or the fixed 5 ppm chemical-consistency policy.
+change scoring mathematics, scientific thresholds, FDR or confidence semantics,
+or the fixed 5 ppm chemical-consistency policy. The pipeline's default algorithm
+is unchanged; the interactive wizard now defaults to the same `cosine` value as
+`SimilarityConfig` (it previously disagreed with the pipeline default).
 
 - **Base (`origin/main`, verified by `git ls-remote`):**
   `a685b859b6190cfb6f85fb1dd074c5ce255d757e` (merge of PR #162).
@@ -474,12 +476,20 @@ Details:
   so an active run's `LibrarySpec` keeps reading its own data.
 - Superseded generations are retained. There is no automatic deletion; remove a
   generation directory only when no run uses it.
-- `LibrarySpec` carries `managed_generation`. The per-file sidecar
-  (`library.store.managed_generation`), `run_provenance.json`
-  (`prepared_library`), and `library_builds.details` name the same generation
-  and source digest that the workers opened.
+- `LibrarySpec` carries `managed_generation` and the generation's source
+  `managed_source_sha256`. The per-file sidecar
+  (`library.store.managed_generation` / `source_sha256`), `run_provenance.json`
+  (`prepared_library`), and `library_builds.details` name the same generation and
+  source digest that the workers opened.
+- A published generation is validated against the manifest it was published
+  with: the manifest's `spectrum_count` must match the store, and a missing,
+  truncated, or empty store is reported instead of being opened (opening would
+  create a SQLite schema or Zarr group inside the immutable directory).
 - User-supplied `.db`/`.sqlite`/`.zarr` stores are still opened where the user
-  put them, are never rewritten, and report `managed_generation: null`.
+  put them, their records are never reprocessed or rewritten, and they report
+  `managed_generation: null`. Opening a SQLite store still applies MassFlow's
+  own additive schema/index upgrade in place (as documented at the top of
+  `database.py`), so a read-only library file must be writable or copied first.
 - Zarr and hybrid generations keep their companion arrays inside the same
   immutable directory. No new storage architecture or cleanup policy was added.
 

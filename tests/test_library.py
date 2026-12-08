@@ -383,6 +383,8 @@ class TestPrepareLibrary:
         one; staging is cleaned up by the next successful attempt."""
         import os
 
+        from MassFlow import io as io_module
+
         from MassFlow import library as library_module
 
         library_path = tmp_path / "lib.msp"
@@ -393,17 +395,23 @@ class TestPrepareLibrary:
         previous_spec, _ = prepare_library(config, output_dir)
 
         config.processing.min_peaks = 2
-        original_rename = os.rename
+        generation_root = output_dir / library_module._MANAGED_LIBRARY_DIRECTORY
+        original_replace = os.replace
 
-        def fail_publication(source: Path, destination: Path) -> None:
-            raise failure
+        def fail_publication(
+            source: Path, destination: Path, *args: object, **kwargs: object
+        ) -> None:
+            # Only the single publish rename is blocked; zarr's internal
+            # atomic writes target files inside the staging directory.
+            if Path(destination).parent == generation_root:
+                raise failure
+            original_replace(source, destination, *args, **kwargs)
 
-        monkeypatch.setattr(library_module.os, "rename", fail_publication)
+        monkeypatch.setattr(io_module.os, "replace", fail_publication)
         with pytest.raises(type(failure)):
             prepare_library(config, output_dir)
-        monkeypatch.setattr(library_module.os, "rename", original_rename)
+        monkeypatch.setattr(io_module.os, "replace", original_replace)
 
-        generation_root = output_dir / library_module._MANAGED_LIBRARY_DIRECTORY
         published = [
             path
             for path in generation_root.iterdir()
@@ -509,6 +517,53 @@ class TestPrepareLibrary:
         assert not missing.exists()
         assert sorted(path.name for path in spec.path.parent.iterdir()) == snapshot
 
+    @pytest.mark.parametrize("backend_name", ["sqlite", "hybrid"])
+    def test_damaged_generation_is_rejected_not_trusted(
+        self,
+        tmp_path: Path,
+        backend_name: Literal["sqlite", "hybrid"],
+    ) -> None:
+        """Reuse must compare the store against the manifest it published."""
+        import sqlite3
+
+        library_path = tmp_path / "lib.msp"
+        write_msp(
+            library_path,
+            [make_spectrum("ref_1", 200.0), make_spectrum("ref_2", 300.0)],
+        )
+        output_dir = tmp_path / "results"
+        config = make_config(tmp_path, library_path)
+        config.input.storage_backend = backend_name
+        spec, count = prepare_library(config, output_dir)
+        assert count == 2
+
+        connection = sqlite3.connect(spec.path)
+        try:
+            connection.execute(
+                "DELETE FROM spectra WHERE id = (SELECT MAX(id) FROM spectra)"
+            )
+            connection.commit()
+        finally:
+            connection.close()
+
+        with pytest.raises(RuntimeError, match="manifest records 2 spectra"):
+            prepare_library(config, output_dir)
+
+    def test_truncated_store_is_not_recreated_in_place(self, tmp_path: Path) -> None:
+        """A zero-byte store must fail instead of being re-initialized."""
+        library_path = tmp_path / "lib.msp"
+        write_msp(library_path, [make_spectrum("ref_1", 200.0)])
+        output_dir = tmp_path / "results"
+        config = make_config(tmp_path, library_path)
+        spec, _ = prepare_library(config, output_dir)
+
+        spec.path.write_bytes(b"")
+
+        with pytest.raises(RuntimeError, match="not a usable SQLite database"):
+            prepare_library(config, output_dir)
+        assert spec.path.stat().st_size == 0
+        assert spec.path.parent.joinpath("generation.json").exists()
+
     def test_long_library_name_uses_bounded_staging_directory_prefix(
         self, tmp_path: Path
     ) -> None:
@@ -598,6 +653,7 @@ class TestPrepareLibrary:
         manifest = json.loads(manifest_path.read_text())
         expected_sha256 = hashlib.sha256(library_path.read_bytes()).hexdigest()
         assert manifest["generation"] == spec.managed_generation
+        assert spec.managed_source_sha256 == expected_sha256
         assert manifest["generation"] == spec.path.parent.name
         assert manifest["source_path"] == str(library_path.resolve())
         assert manifest["source_sha256"] == expected_sha256

@@ -39,7 +39,6 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-import os
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -105,6 +104,12 @@ class LibrarySpec:
 
     ``None`` for user-supplied persistent stores and raw-file specs, which
     MassFlow opens where the user put them.
+    """
+    managed_source_sha256: Optional[str] = None
+    """Source content digest the managed generation was built from.
+
+    ``None`` unless a managed generation was prepared; it ties the opened
+    store to the content recorded in run provenance.
     """
 
 
@@ -562,15 +567,6 @@ def log_empty_reference_spectra(
     )
 
 
-def _source_sha256(path: Path, chunk_size: int = 1024 * 1024) -> str:
-    """Return the SHA-256 digest of a raw source file."""
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(chunk_size), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
 def library_generation_id(
     source_path: Path,
     source_sha256: str,
@@ -627,12 +623,15 @@ def _store_resource_paths(store_path: Path, backend: str) -> list[Path]:
     return paths
 
 
-def _count_store_spectra(store_path: Path, backend: str) -> int:
-    """Open an existing store and return its recorded spectrum count.
+_SQLITE_HEADER = b"SQLite format 3\x00"
 
-    Opening a missing store would create it (SQLite file, Zarr group), so the
-    expected resources are checked first: validating a generation must never
-    add files to it.
+
+def _require_existing_store(store_path: Path, backend: str) -> None:
+    """Reject a missing, empty, or mislabelled store before opening it.
+
+    Opening a missing SQLite file or Zarr group creates it, and opening a
+    zero-byte SQLite file writes a new schema. Both would modify an immutable
+    published generation, so the on-disk shape is checked first.
     """
     missing = [
         path for path in _store_resource_paths(store_path, backend) if not path.exists()
@@ -644,6 +643,35 @@ def _count_store_spectra(store_path: Path, backend: str) -> int:
             "An incomplete generation is never used or deleted automatically; "
             "remove it and rerun."
         )
+    if backend in {"sqlite", "hybrid"}:
+        with store_path.open("rb") as handle:
+            header = handle.read(len(_SQLITE_HEADER))
+        if header != _SQLITE_HEADER:
+            raise RuntimeError(
+                f"Prepared library store is not a usable SQLite database: "
+                f"{store_path}. An incomplete generation is never used or "
+                "deleted automatically; remove it and rerun."
+            )
+    array_store_paths = (
+        [store_path.with_suffix(".zarr")] if backend == "hybrid" else [store_path]
+    )
+    if backend in {"hybrid", "zarr"}:
+        for array_store_path in array_store_paths:
+            if not array_store_path.is_dir() or not any(array_store_path.iterdir()):
+                raise RuntimeError(
+                    "Prepared library peak-array store is empty: "
+                    f"{array_store_path}. An incomplete generation is never "
+                    "used or deleted automatically; remove it and rerun."
+                )
+
+
+def _count_store_spectra(store_path: Path, backend: str) -> int:
+    """Open an existing store and return its recorded spectrum count.
+
+    The expected on-disk resources are verified first, so validation cannot
+    add files to a generation (see :func:`_require_existing_store`).
+    """
+    _require_existing_store(store_path, backend)
     store = create_spectral_store(store_path, backend=backend)
     try:
         return store.spectrum_count()
@@ -671,39 +699,41 @@ def _validate_generation(
             f"{_GENERATION_MANIFEST_NAME}. An incomplete generation is never "
             "used or deleted automatically; remove the directory and rerun."
         )
-    store_path = generation_directory / store_name
-    count = _count_store_spectra(store_path, backend)
-    if expected_count is not None and count != expected_count:
+    try:
+        manifest = json.loads(manifest_path.read_text())
+    except (OSError, ValueError) as error:
+        raise RuntimeError(
+            f"Managed library generation {generation_directory} has an "
+            "unreadable manifest; remove the directory and rerun."
+        ) from error
+    recorded_count = (
+        manifest.get("spectrum_count") if isinstance(manifest, dict) else None
+    )
+    if (
+        not isinstance(recorded_count, int)
+        or isinstance(recorded_count, bool)
+        or recorded_count < 1
+    ):
+        raise RuntimeError(
+            f"Managed library generation {generation_directory} records an "
+            f"invalid spectrum count ({recorded_count!r}); remove the directory "
+            "and rerun."
+        )
+    if expected_count is not None and recorded_count != expected_count:
         raise RuntimeError(
             f"Managed library generation {generation_directory} is invalid: "
-            f"expected {expected_count} spectra, found {count}."
+            f"the manifest records {recorded_count} spectra but the build "
+            f"produced {expected_count}."
+        )
+    store_path = generation_directory / store_name
+    count = _count_store_spectra(store_path, backend)
+    if count != recorded_count:
+        raise RuntimeError(
+            f"Managed library generation {generation_directory} is invalid: "
+            f"the manifest records {recorded_count} spectra but the store has "
+            f"{count}. Remove the directory and rerun to rebuild it."
         )
     return count
-
-
-def _publish_generation(
-    staging_directory: Path,
-    generation_directory: Path,
-    store_name: str,
-    backend: str,
-    expected_count: int,
-) -> int:
-    """Publish a fully built generation with one atomic directory rename.
-
-    A concurrent preparation of the same generation may publish first; that
-    one is validated and reused rather than replaced. Nothing is ever
-    removed, so a run that already opened a previous generation keeps its
-    data.
-    """
-    try:
-        os.rename(staging_directory, generation_directory)
-    except OSError:
-        if not generation_directory.is_dir():
-            raise
-        return _validate_generation(
-            generation_directory, store_name, backend, expected_count
-        )
-    return expected_count
 
 
 def _build_prepared_library_generation(
@@ -821,7 +851,7 @@ def _build_prepared_library_generation(
         # The source must still be the file the generation is bound to. A
         # build that streamed a changing file would otherwise publish a store
         # whose recorded content digest does not describe its spectra.
-        if _source_sha256(library_path) != source_sha256:
+        if io.file_sha256(library_path) != source_sha256:
             raise LibrarySourceChangedError(
                 f"Raw library {library_path} changed while the prepared "
                 "generation was being built; nothing was published. Rerun "
@@ -841,16 +871,20 @@ def _build_prepared_library_generation(
             "spectrum_count": count,
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
-        (staging_directory / _GENERATION_MANIFEST_NAME).write_text(
-            json.dumps(manifest, indent=2, sort_keys=True) + "\n"
-        )
-        published_count = _publish_generation(
+        # Publication is one directory rename of the complete, validated
+        # staging build. A concurrent build of the same generation publishes
+        # first; that generation is validated and reused, never replaced.
+        if io.publish_prepared_generation(
             staging_directory,
             generation_directory,
-            store_name,
-            backend_name,
-            count,
-        )
+            manifest,
+            _GENERATION_MANIFEST_NAME,
+        ):
+            published_count = count
+        else:
+            published_count = _validate_generation(
+                generation_directory, store_name, backend_name, count
+            )
         logger.info(
             "Library generation %s published with %d spectra (build #%s).",
             generation_id[:12],
@@ -935,7 +969,7 @@ def prepare_library(
     )
     output_directory.mkdir(parents=True, exist_ok=True)
     fingerprint = _processing_fingerprint(config.processing)
-    source_sha256 = _source_sha256(library_path)
+    source_sha256 = io.file_sha256(library_path)
     generation_id = library_generation_id(
         library_path, source_sha256, fingerprint, backend_name
     )
@@ -970,6 +1004,7 @@ def prepare_library(
             kind="store",
             storage_backend=backend_name,
             managed_generation=generation_id,
+            managed_source_sha256=source_sha256,
         ),
         count,
     )

@@ -18,6 +18,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import tempfile
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -326,12 +327,84 @@ def _validate_spectra_iterator(
             )
 
 
+def file_sha256(path: Path, chunk_size: int = 1024 * 1024) -> str:
+    """Return the SHA-256 digest of a file's content.
+
+    Parameters
+    ----------
+    path : Path
+        File to read. Missing or unreadable files raise the usual OS error.
+    chunk_size : int, default=1048576
+        Streaming read size, so large libraries are never loaded at once.
+
+    Returns
+    -------
+    str
+        Lowercase hexadecimal digest.
+
+    Examples
+    --------
+    >>> len(file_sha256(Path("library.msp")))
+    64
+    """
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(chunk_size), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def publish_prepared_generation(
+    staging_directory: Path,
+    generation_directory: Path,
+    manifest: dict[str, Any],
+    manifest_name: str,
+) -> bool:
+    """Write a prepared-library manifest and atomically publish its directory.
+
+    The staging directory must be complete and validated by the caller. Its
+    write into the manifest plus one directory rename is the publication
+    boundary; a reader either sees the previous state or the whole generation.
+
+    Parameters
+    ----------
+    staging_directory : Path
+        Validated staging directory on the destination's filesystem.
+    generation_directory : Path
+        Final immutable generation directory.
+    manifest : dict
+        JSON-serializable generation manifest.
+    manifest_name : str
+        File name of the manifest inside the generation directory.
+
+    Returns
+    -------
+    bool
+        ``True`` when this call published the generation; ``False`` when a
+        concurrent preparation published the same directory first, in which
+        case the staging directory is left for the caller to discard.
+
+    Examples
+    --------
+    >>> publish_prepared_generation(stage, final, {"generation": "id"}, "generation.json")  # doctest: +SKIP
+    """
+    (staging_directory / manifest_name).write_text(
+        json.dumps(manifest, indent=2, sort_keys=True) + "\n"
+    )
+    try:
+        os.replace(staging_directory, generation_directory)
+    except OSError:
+        if not generation_directory.is_dir():
+            raise
+        return False
+    return True
+
+
 def _assign_library_record_ids(
     spectra: Iterable[Spectrum], source_path: Path
 ) -> Iterator[Spectrum]:
     """Clone library records with source locators and unambiguous per-file IDs."""
-    with source_path.open("rb") as handle:
-        source_sha256 = hashlib.file_digest(handle, "sha256").hexdigest()
+    source_sha256 = file_sha256(source_path)
     seen_ids: set[str] = set()
     # Source ordinals precede validation/filtering; chemistry never keys records.
     for source_index, spectrum in enumerate(spectra):

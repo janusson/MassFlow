@@ -1541,6 +1541,7 @@ def _build_run_provenance(
                 "kind": library_spec.kind,
                 "storage_backend": library_spec.storage_backend or backend,
                 "managed_generation": library_spec.managed_generation,
+                "source_sha256": library_spec.managed_source_sha256,
                 "spectrum_count": library_size,
             }
             if library_spec is not None
@@ -1694,6 +1695,7 @@ def _build_library_provenance(
             "kind": library_spec.kind,
             "storage_backend": library_spec.storage_backend or "sqlite",
             "managed_generation": library_spec.managed_generation,
+            "source_sha256": library_spec.managed_source_sha256,
             "spectrum_count": library_size,
         },
         "build": None,
