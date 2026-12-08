@@ -503,9 +503,7 @@ class TestRunAnnotationPipelineStreaming:
 
         cfg = MassFlowConfig(
             project=ProjectConfig(output_directory=tmp_path / "results"),
-            input=InputConfig(
-                input_path=exp_path, library_path=lib_path, streaming_threshold_mb=0
-            ),
+            input=InputConfig(input_path=exp_path, library_path=lib_path),
             similarity=SimilarityConfig(fdr_threshold=1.0, min_score=0.0),
         )
 
@@ -528,9 +526,7 @@ class TestRunAnnotationPipelineStreaming:
 
         cfg = MassFlowConfig(
             project=ProjectConfig(output_directory=tmp_path / "results"),
-            input=InputConfig(
-                input_path=exp_path, library_path=lib_path, streaming_threshold_mb=0
-            ),
+            input=InputConfig(input_path=exp_path, library_path=lib_path),
             processing=ProcessingConfig(min_peaks=1),
             similarity=SimilarityConfig(fdr_threshold=1.0, min_score=0.0),
         )
