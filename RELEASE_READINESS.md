@@ -428,7 +428,7 @@ confidence semantics, or the fixed 5 ppm chemical-consistency policy.
 
 - **Base (`origin/main`, verified by `git ls-remote`):**
   `a685b859b6190cfb6f85fb1dd074c5ce255d757e` (merge of PR #162).
-- **Code head verified below:** `3633719fb407899517879c9e5a01276551e345c3`.
+- **Code head verified below:** `b3f61a4779de845f771c22e88c74d61cdfb1888c`.
 - **Candidate tip:** branch `release/1.0-convergence`. The commits above the
   verified code head change documentation and validation logs only; they do not
   alter code.
@@ -509,14 +509,14 @@ and can be deleted manually.
   `test_cli_db_merge_atomicity.py`, `test_zarr_hybrid.py`) were re-run unchanged
   against the combined tree.
 
-### 11.4 Verification actually run on `3633719`
+### 11.4 Verification actually run on `b3f61a4`
 
 All commands were run from the candidate worktree on macOS 27 arm64, Python
 3.13.18, with `uv sync --all-extras --frozen`.
 
 | Command | Exit | Result |
 | --- | --- | --- |
-| `uv run pytest --cov=src/MassFlow --cov-report=xml --cov-fail-under=80 -v` | 0 | 1983 passed, 8 skipped, 35 deselected; coverage 84.89% |
+| `uv run pytest --cov=src/MassFlow --cov-report=xml --cov-fail-under=80 -v` | 0 | 1985 passed, 8 skipped, 35 deselected; coverage 84.91% |
 | `uv run pytest -m scientific -v` | 0 | 495 passed |
 | `uv run pytest -m core -v` | 0 | 485 passed |
 | `uv run ruff check .` | 0 | clean |
@@ -525,12 +525,12 @@ All commands were run from the candidate worktree on macOS 27 arm64, Python
 | `uv lock --check` | 0 | lock in sync (unchanged) |
 | `uv run mkdocs build --strict` | 0 | built |
 | `git diff --check` | 0 | clean on the working tree and on `origin/main...HEAD` |
-| targeted storage/backend suites (`test_zarr_hybrid`, `test_zarr_store`, `test_storage_contract`, `test_library`, `test_cli_library_build`, `test_fragment_window`, `test_retention_cache_integration`, `test_charge_adduct_consistency`, `test_spectral_record_provenance`, `test_retention_time_units`, `test_db_combined_correctness`, `test_cli_db_merge_atomicity`, `test_database`) | 0 | 396 passed, 1 deselected |
+| targeted storage/backend suites (`test_zarr_hybrid`, `test_zarr_store`, `test_storage_contract`, `test_library`, `test_cli_library_build`, `test_fragment_window`, `test_retention_cache_integration`, `test_charge_adduct_consistency`, `test_spectral_record_provenance`, `test_retention_time_units`, `test_db_combined_correctness`, `test_cli_db_merge_atomicity`, `test_database`) | 0 | 398 passed, 1 deselected |
 
 ### 11.5 Installed-artifact verification
 
 `uv build` produced `dist/massflow_msms-0.1.0a1-py3-none-any.whl`
-(SHA-256 `716d5a9b5abb86f3deb41c5e7e9178e9a1ed29171d31bf2c02e96d09aa184860`) and
+(SHA-256 `1d268443183e3d08f342e4dd91be6bc37c9a9b41addb1ced2824cf5ca3c4c68e`) and
 the sdist. The wheel was installed without extras into a fresh Python 3.13
 virtual environment outside the checkout (`/tmp/massflow-final-venv`):
 
