@@ -428,7 +428,7 @@ confidence semantics, or the fixed 5 ppm chemical-consistency policy.
 
 - **Base (`origin/main`, verified by `git ls-remote`):**
   `a685b859b6190cfb6f85fb1dd074c5ce255d757e` (merge of PR #162).
-- **Code head verified below:** `2b60e021d464929760fb8cf5f7b5c117407ff6b7`.
+- **Code head verified below:** `3633719fb407899517879c9e5a01276551e345c3`.
 - **Candidate tip:** the documentation commit directly above the code head on
   branch `release/1.0-convergence`; the exact tip SHA is recorded on the draft
   pull request. That commit changes documentation only.
@@ -509,7 +509,7 @@ and can be deleted manually.
   `test_cli_db_merge_atomicity.py`, `test_zarr_hybrid.py`) were re-run unchanged
   against the combined tree.
 
-### 11.4 Verification actually run on `2b60e02`
+### 11.4 Verification actually run on `3633719`
 
 All commands were run from the candidate worktree on macOS 27 arm64, Python
 3.13.18, with `uv sync --all-extras --frozen`.
@@ -530,17 +530,17 @@ All commands were run from the candidate worktree on macOS 27 arm64, Python
 ### 11.5 Installed-artifact verification
 
 `uv build` produced `dist/massflow_msms-0.1.0a1-py3-none-any.whl`
-(SHA-256 `7a46ff792e77be0c0bd1f27081afac4a92dbb6b0efa59edc39687b885344e71d`) and
+(SHA-256 `716d5a9b5abb86f3deb41c5e7e9178e9a1ed29171d31bf2c02e96d09aa184860`) and
 the sdist. The wheel was installed without extras into a fresh Python 3.13
-virtual environment outside the checkout (`/tmp/massflow-core-verify`):
+virtual environment outside the checkout (`/tmp/massflow-final-venv`):
 
 - the package imported from that environment's `site-packages`; core does not
   require RDKit directly and the streaming protobuf modules imported;
 - `massflow --help` and `massflow init` succeeded;
-- `massflow db build` produced two real stores, `massflow db inspect` reported
-  their configuration, and `massflow db merge` merged them after a record id was
-  forced to collide: the destination held three records with three unique ids
-  and each precursor stayed with its own spectrum;
+- `massflow db build` produced real stores and `massflow db inspect` reported
+  their configuration; `massflow db merge` then merged two stores after a record
+  id was forced to collide: the destination held four records with four unique
+  ids and each precursor stayed with its own spectrum;
 - `massflow annotate` over a raw MSP library published one generation and wrote
   a sidecar and `run_provenance.json` whose `prepared_library` names that
   generation; the report status was the expected `degraded` (`decoy_null_empty`,
@@ -548,7 +548,8 @@ virtual environment outside the checkout (`/tmp/massflow-core-verify`):
 - a second source also named `library.msp`, in a different directory, produced a
   second generation; both specs kept reading their own compound names;
 - editing the source produced a third generation with the new record while the
-  first generation still read its original two records;
+  first generation still read its original two records; rerunning the unchanged
+  source left every published manifest byte-identical;
 - `storage_backend: hybrid` published a generation containing
   `generation.json`, the SQLite metadata store, and its paired `.zarr`;
 - pointing `library_path` at a user-supplied `.db` opened it in place, reported
