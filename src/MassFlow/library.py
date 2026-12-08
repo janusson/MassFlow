@@ -39,8 +39,10 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import re
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Iterator, Literal, Optional
 
@@ -67,6 +69,24 @@ PROCESSING_SEMANTICS_REVISION = 7
 # Extension of MassFlow-native stores (opened directly by workers).
 _STORE_EXTENSIONS = {".db", ".sqlite", ".zarr"}
 
+# Managed prepared libraries are immutable generations below the run's output
+# directory: ``<output>/libraries/<generation id>/<stem>_library.db|.zarr``.
+# A generation is published by one atomic rename of a validated staging build
+# and is never replaced, so a worker that opened it keeps reading exactly the
+# spectra recorded in the run provenance. Superseded generations are retained;
+# delete a generation directory only when no run is using it.
+_MANAGED_LIBRARY_DIRECTORY = "libraries"
+_GENERATION_MANIFEST_NAME = "generation.json"
+_GENERATION_SCHEMA_VERSION = 1
+
+
+class LibrarySourceChangedError(RuntimeError):
+    """Raised when a raw library changes while its generation is being built.
+
+    The prepared store would no longer describe the file content its
+    generation identity and provenance record, so nothing is published.
+    """
+
 
 @dataclass(frozen=True)
 class LibrarySpec:
@@ -80,6 +100,12 @@ class LibrarySpec:
     kind: Literal["store", "file"]
     storage_backend: Optional[str] = None
     """For ``kind == "store"``: ``sqlite``, ``zarr``, or ``hybrid``."""
+    managed_generation: Optional[str] = None
+    """Identity of the immutable managed generation, when one was prepared.
+
+    ``None`` for user-supplied persistent stores and raw-file specs, which
+    MassFlow opens where the user put them.
+    """
 
 
 class RawFileLibraryStore(SpectralStore):
@@ -536,72 +562,148 @@ def log_empty_reference_spectra(
     )
 
 
-def _store_is_fresh(
-    store_path: Path,
+def _source_sha256(path: Path, chunk_size: int = 1024 * 1024) -> str:
+    """Return the SHA-256 digest of a raw source file."""
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(chunk_size), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def library_generation_id(
     source_path: Path,
+    source_sha256: str,
     fingerprint: str,
     backend: str,
-) -> bool:
-    """A cached temp store is reusable only if the source, the processing
-    pipeline, AND the backend that built it are unchanged."""
-    meta_path = store_path.with_suffix(store_path.suffix + ".meta.json")
-    if not store_path.exists() or not meta_path.exists():
-        return False
-    try:
-        meta = json.loads(meta_path.read_text())
-    except (OSError, json.JSONDecodeError):
-        return False
-    source_stat = source_path.stat()
-    return (
-        meta.get("source") == str(source_path)
-        and meta.get("source_mtime_ns") == source_stat.st_mtime_ns
-        and meta.get("source_size") == source_stat.st_size
-        and meta.get("fingerprint") == fingerprint
-        and meta.get("backend") == backend
-    )
+) -> str:
+    """Identify one prepared-library generation.
 
+    A generation is the immutable store built from exactly one source file's
+    content under one processing pipeline and one backend. The identity
+    covers all four inputs, so editing the source file, changing processing
+    semantics, or switching backends yields a new generation instead of
+    rewriting the store an active run is reading. The resolved source path is
+    included so two different files that happen to share content and basename
+    still keep separate lineage.
 
-def _promote_prepared_store(
-    staged_store_path: Path,
-    staged_meta_path: Path,
-    store_path: Path,
-    backend: str,
-) -> None:
-    """Replace a managed cache only after its staged build is complete.
+    Parameters
+    ----------
+    source_path : Path
+        Raw library file the generation is built from.
+    source_sha256 : str
+        Content digest of that file at preparation time.
+    fingerprint : str
+        :func:`processing_fingerprint` of the processing configuration.
+    backend : str
+        Storage backend that built (and will open) the generation.
 
-    Store payloads and their freshness metadata are moved on the same
-    filesystem. If a promotion step raises, already moved files are rolled
-    back so the previous cache remains available.
+    Returns
+    -------
+    str
+        Deterministic hexadecimal SHA-256 identity.
+
+    Examples
+    --------
+    >>> len(library_generation_id(Path("lib.msp"), "0" * 64, "1" * 64, "sqlite"))
+    64
     """
-    meta_path = store_path.with_suffix(store_path.suffix + ".meta.json")
-    resources: list[tuple[Optional[Path], Path]] = [(staged_store_path, store_path)]
-    if backend == "hybrid":
-        staged_zarr_path = staged_store_path.with_suffix(".zarr")
-        zarr_path = store_path.with_suffix(".zarr")
-        resources.append((staged_zarr_path, zarr_path))
-        resources.append((None, zarr_path.with_suffix(zarr_path.suffix + ".meta.json")))
-    elif store_path.suffix.lower() in {".db", ".sqlite"}:
-        resources.append((None, store_path.with_suffix(".zarr")))
-    resources.append((staged_meta_path, meta_path))
-    io.promote_cache_resources(resources, store_path.parent)
+    payload = {
+        "schema_version": _GENERATION_SCHEMA_VERSION,
+        "source_path": str(source_path.resolve()),
+        "source_sha256": source_sha256,
+        "processing_fingerprint": fingerprint,
+        "storage_backend": backend,
+    }
+    canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def _build_prepared_library_store(
+def _count_store_spectra(store_path: Path, backend: str) -> int:
+    """Open a store and return its recorded spectrum count."""
+    store = create_spectral_store(store_path, backend=backend)
+    try:
+        return store.spectrum_count()
+    finally:
+        store.close()
+
+
+def _validate_generation(
+    generation_directory: Path,
+    store_name: str,
+    backend: str,
+    expected_count: Optional[int],
+) -> int:
+    """Open a published generation and confirm its recorded spectrum count.
+
+    Publication only happens through one atomic rename of a validated
+    staging directory, so a generation directory is expected to be complete.
+    A directory without its manifest, or with a different spectrum count, is
+    reported instead of being silently trusted or deleted.
+    """
+    manifest_path = generation_directory / _GENERATION_MANIFEST_NAME
+    if not manifest_path.is_file():
+        raise RuntimeError(
+            f"Managed library generation {generation_directory} has no "
+            f"{_GENERATION_MANIFEST_NAME}. An incomplete generation is never "
+            "used or deleted automatically; remove the directory and rerun."
+        )
+    store_path = generation_directory / store_name
+    count = _count_store_spectra(store_path, backend)
+    if expected_count is not None and count != expected_count:
+        raise RuntimeError(
+            f"Managed library generation {generation_directory} is invalid: "
+            f"expected {expected_count} spectra, found {count}."
+        )
+    return count
+
+
+def _publish_generation(
+    staging_directory: Path,
+    generation_directory: Path,
+    store_name: str,
+    backend: str,
+    expected_count: int,
+) -> int:
+    """Publish a fully built generation with one atomic directory rename.
+
+    A concurrent preparation of the same generation may publish first; that
+    one is validated and reused rather than replaced. Nothing is ever
+    removed, so a run that already opened a previous generation keeps its
+    data.
+    """
+    try:
+        os.rename(staging_directory, generation_directory)
+    except OSError:
+        if not generation_directory.is_dir():
+            raise
+        return _validate_generation(
+            generation_directory, store_name, backend, expected_count
+        )
+    return expected_count
+
+
+def _build_prepared_library_generation(
     config: MassFlowConfig,
     library_path: Path,
-    store_path: Path,
+    generation_root: Path,
+    generation_id: str,
+    store_name: str,
     backend_name: str,
     fingerprint: str,
+    source_sha256: str,
 ) -> int:
-    """Build, validate, and promote a staged prepared-library cache."""
+    """Build, validate, and atomically publish one prepared-library generation."""
+    generation_root.mkdir(parents=True, exist_ok=True)
+    generation_directory = generation_root / generation_id
     with io.temporary_directory(
-        store_path.parent, prefix=".massflow-cache-build-"
+        generation_root, prefix=f".staging-{generation_id[:12]}-"
     ) as staging_directory:
-        staged_store_path = staging_directory / store_path.name
+        staged_store_path = staging_directory / store_name
         logger.info(
             "Building worker library store (%s): %s (source %s, %d MiB)",
             backend_name,
-            store_path,
+            generation_directory,
             library_path,
             library_path.stat().st_size // (1024 * 1024),
         )
@@ -662,14 +764,18 @@ def _build_prepared_library_store(
         from MassFlow.database import record_library_build_provenance
 
         normalized = config.normalized_config()
-        build_details: dict[str, Any] = {"annotate_prepared_store": True}
+        build_details: dict[str, Any] = {
+            "annotate_prepared_store": True,
+            "managed_generation": generation_id,
+            "source_sha256": source_sha256,
+        }
         if ingestion_rejections:
             build_details["raw_ingestion_rejections"] = dict(ingestion_rejections)
         if empty_reference_count:
             build_details["empty_references_after_processing"] = empty_reference_count
         build_id = record_library_build_provenance(
             store,
-            logger_tag=f"annotate library store {store_path}",
+            logger_tag=f"annotate library store {generation_directory}",
             source_path=library_path,
             spectrum_count=count,
             category="library",
@@ -682,48 +788,53 @@ def _build_prepared_library_store(
         )
         store.close()
 
-        validation_store = open_library(
-            LibrarySpec(
-                path=staged_store_path,
-                kind="store",
-                storage_backend=backend_name,
-            ),
-            config.processing,
-        )
-        try:
-            validated_count = validation_store.spectrum_count()
-        finally:
-            validation_store.close()
+        validated_count = _count_store_spectra(staged_store_path, backend_name)
         if validated_count != count:
             raise RuntimeError(
                 "Prepared library store validation failed: "
                 f"expected {count} spectra, found {validated_count}."
             )
 
-        source_stat = library_path.stat()
-        staged_meta_path = staged_store_path.with_suffix(
-            staged_store_path.suffix + ".meta.json"
-        )
-        staged_meta_path.write_text(
-            json.dumps(
-                {
-                    "source": str(library_path),
-                    "source_mtime_ns": source_stat.st_mtime_ns,
-                    "source_size": source_stat.st_size,
-                    "fingerprint": fingerprint,
-                    "backend": backend_name,
-                }
+        # The source must still be the file the generation is bound to. A
+        # build that streamed a changing file would otherwise publish a store
+        # whose recorded content digest does not describe its spectra.
+        if _source_sha256(library_path) != source_sha256:
+            raise LibrarySourceChangedError(
+                f"Raw library {library_path} changed while the prepared "
+                "generation was being built; nothing was published. Rerun "
+                "against a stable source file."
             )
+
+        manifest = {
+            "schema_version": _GENERATION_SCHEMA_VERSION,
+            "generation": generation_id,
+            "source_path": str(library_path.resolve()),
+            "source_sha256": source_sha256,
+            "source_size": library_path.stat().st_size,
+            "processing_fingerprint": fingerprint,
+            "processing_semantics_revision": PROCESSING_SEMANTICS_REVISION,
+            "storage_backend": backend_name,
+            "store_name": store_name,
+            "spectrum_count": count,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        (staging_directory / _GENERATION_MANIFEST_NAME).write_text(
+            json.dumps(manifest, indent=2, sort_keys=True) + "\n"
         )
-        if not _store_is_fresh(
-            staged_store_path, library_path, fingerprint, backend_name
-        ):
-            raise RuntimeError("Prepared library cache metadata validation failed.")
-        _promote_prepared_store(
-            staged_store_path, staged_meta_path, store_path, backend_name
+        published_count = _publish_generation(
+            staging_directory,
+            generation_directory,
+            store_name,
+            backend_name,
+            count,
         )
-        logger.info("Library store built with %d spectra (build #%s).", count, build_id)
-        return count
+        logger.info(
+            "Library generation %s published with %d spectra (build #%s).",
+            generation_id[:12],
+            published_count,
+            build_id,
+        )
+        return published_count
 
 
 def prepare_library(
@@ -735,11 +846,15 @@ def prepare_library(
 
     * Store inputs (``.db``/``.sqlite``/``.zarr``) are used directly in
       their own backend.
-    * Raw open-format files are processed and written to a temporary store
-      in ``output_directory`` whose backend is ``config.input.storage_backend``
-      (``<stem>_library.db`` for ``sqlite``/``hybrid``, ``<stem>_library.zarr``
-      for ``zarr``).  The store is reused on later runs when the source file,
-      the processing pipeline, AND the backend are unchanged.
+    * Raw open-format files are processed into an immutable managed
+      *generation* below ``output_directory`` whose backend is
+      ``config.input.storage_backend``:
+      ``<output_directory>/libraries/<generation id>/<stem>_library.db``
+      (``sqlite``/``hybrid``) or ``/<stem>_library.zarr`` (``zarr``). The
+      generation identity binds the resolved source path, the source content
+      SHA-256, the processing fingerprint and the backend, so a rebuilt or
+      renamed source produces a new generation instead of overwriting the
+      store an active run is reading. Published generations are retained.
 
     Returns the compact :class:`LibrarySpec` handed to workers (pickle-safe,
     constant-size) and the exact processed spectrum count. Memory stays
@@ -751,7 +866,7 @@ def prepare_library(
         Full pipeline configuration (``input.library_path``,
         ``input.storage_backend``, ``processing``).
     output_directory : Path
-        Directory for the temporary store (created if missing).
+        Directory that holds managed library generations (created if missing).
 
     Returns
     -------
@@ -762,6 +877,8 @@ def prepare_library(
     ------
     ValueError
         If the library path is missing or yields no valid spectra.
+    LibrarySourceChangedError
+        If a raw source file changes while its generation is being built.
     """
     if not config.input.library_path:
         raise ValueError("Library path not specified in configuration.")
@@ -784,32 +901,52 @@ def prepare_library(
             backend.close()
         return spec, count
 
-    # Raw open-format file: build (or reuse) a temporary store in the
-    # configured backend.  `storage_backend` has exactly one meaning here:
-    # it selects the backend of the library store this run builds.
+    # Raw open-format file: reuse or build one immutable generation in the
+    # configured backend. ``storage_backend`` has exactly one meaning here: it
+    # selects the backend of the library store this run builds.
     backend_name = config.input.storage_backend
-    if backend_name == "zarr":
-        store_path = output_directory / f"{library_path.stem}_library.zarr"
-    else:
-        store_path = output_directory / f"{library_path.stem}_library.db"
+    store_name = (
+        f"{library_path.stem}_library.zarr"
+        if backend_name == "zarr"
+        else f"{library_path.stem}_library.db"
+    )
     output_directory.mkdir(parents=True, exist_ok=True)
     fingerprint = _processing_fingerprint(config.processing)
+    source_sha256 = _source_sha256(library_path)
+    generation_id = library_generation_id(
+        library_path, source_sha256, fingerprint, backend_name
+    )
+    generation_root = output_directory / _MANAGED_LIBRARY_DIRECTORY
+    generation_directory = generation_root / generation_id
 
-    if not _store_is_fresh(store_path, library_path, fingerprint, backend_name):
-        count = _build_prepared_library_store(
-            config, library_path, store_path, backend_name, fingerprint
+    if generation_directory.is_dir():
+        count = _validate_generation(
+            generation_directory, store_name, backend_name, None
+        )
+        logger.info(
+            "Reusing library generation %s at %s (%d spectra).",
+            generation_id[:12],
+            generation_directory,
+            count,
         )
     else:
-        backend = open_library(
-            LibrarySpec(path=store_path, kind="store", storage_backend=backend_name),
-            config.processing,
+        count = _build_prepared_library_generation(
+            config,
+            library_path,
+            generation_root,
+            generation_id,
+            store_name,
+            backend_name,
+            fingerprint,
+            source_sha256,
         )
-        try:
-            count = backend.spectrum_count()
-        finally:
-            backend.close()
-        logger.info("Reusing cached library store %s (%d spectra).", store_path, count)
 
-    return LibrarySpec(
-        path=store_path, kind="store", storage_backend=backend_name
-    ), count
+    return (
+        LibrarySpec(
+            path=generation_directory / store_name,
+            kind="store",
+            storage_backend=backend_name,
+            managed_generation=generation_id,
+        ),
+        count,
+    )

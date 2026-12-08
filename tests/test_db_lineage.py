@@ -20,6 +20,7 @@ Contract under test:
 """
 
 import hashlib
+import json
 import sqlite3
 from datetime import datetime
 from pathlib import Path
@@ -527,6 +528,14 @@ class TestAnnotateLineageSidecar:
         assert store_path.name == "library_library.db"
         assert store_path.exists()
         assert library_section["store"]["kind"] == "store"
+        # It is one immutable managed generation, and its manifest binds the
+        # store to the exact source content this run prepared.
+        assert library_section["store"]["managed_generation"] == (
+            store_path.parent.name
+        )
+        manifest = json.loads((store_path.parent / "generation.json").read_text())
+        assert manifest["generation"] == store_path.parent.name
+        assert manifest["source_path"] == str(library.resolve())
         assert library_section["store"]["storage_backend"] == "sqlite"
         assert library_section["store"]["schema_version"] == PROVENANCE_SCHEMA_VERSION
         assert library_section["store"]["created_at"] is not None

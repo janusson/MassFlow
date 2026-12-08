@@ -248,24 +248,58 @@ def test_old_managed_time_cache_rebuilds_once(tmp_path: Path) -> None:
         processing=ProcessingConfig(min_peaks=1),
     )
     output = tmp_path / "results"
-    spec, _ = prepare_library(config, output)
-    cache_metadata_path = spec.path.with_suffix(spec.path.suffix + ".meta.json")
-    metadata = json.loads(cache_metadata_path.read_text())
-    metadata["fingerprint"] = hashlib.sha256(
-        config.processing.model_dump_json().encode()
-    ).hexdigest()
-    cache_metadata_path.write_text(json.dumps(metadata))
-    first_mtime = spec.path.stat().st_mtime_ns
-    rebuilt, _ = prepare_library(config, output)
-    assert rebuilt.path.stat().st_mtime_ns > first_mtime
-    store = create_spectral_store(rebuilt.path, backend="sqlite")
+    output.mkdir()
+    # A prepared cache written by a pre-generation MassFlow version, with the
+    # then-current fingerprint (no semantics revision) recorded beside it.
+    legacy_store_path = output / "library_library.db"
+    legacy_store = create_spectral_store(legacy_store_path, backend="sqlite")
     try:
-        assert next(store.get_spectra()).get("retention_time") == 120.0
+        legacy_store.add_spectra(
+            iter(
+                [
+                    Spectrum(
+                        mz=np.array([50.0, 70.0, 90.0], dtype=np.float64),
+                        intensities=np.ones(3, dtype=np.float64),
+                        metadata={"id": "stale-record", "precursor_mz": 200.0},
+                        metadata_harmonization=False,
+                    )
+                ]
+            )
+        )
+    finally:
+        legacy_store.close()
+    legacy_metadata_path = legacy_store_path.with_suffix(".db.meta.json")
+    legacy_metadata_path.write_text(
+        json.dumps(
+            {
+                "source": str(library),
+                "source_mtime_ns": library.stat().st_mtime_ns,
+                "source_size": library.stat().st_size,
+                "fingerprint": hashlib.sha256(
+                    config.processing.model_dump_json().encode()
+                ).hexdigest(),
+                "backend": "sqlite",
+            }
+        )
+    )
+
+    spec, _ = prepare_library(config, output)
+    # The pre-generation cache is ignored rather than reused or rewritten.
+    assert spec.path.parent != output
+    assert legacy_metadata_path.exists()
+    store = create_spectral_store(spec.path, backend="sqlite")
+    try:
+        spectrum = next(store.get_spectra())
+        assert spectrum.get("retention_time") == 120.0
+        assert spectrum.get("id") != "stale-record"
     finally:
         store.close()
-    rebuilt_mtime = rebuilt.path.stat().st_mtime_ns
+
+    manifest_path = spec.path.parent / "generation.json"
+    manifest_mtime = manifest_path.stat().st_mtime_ns
     reused, _ = prepare_library(config, output)
-    assert reused.path.stat().st_mtime_ns == rebuilt_mtime
+    assert reused == spec
+    assert manifest_path.stat().st_mtime_ns == manifest_mtime
 
 
 def test_explicit_seconds_and_disabled_gate_do_not_warn(

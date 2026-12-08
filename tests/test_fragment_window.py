@@ -119,7 +119,8 @@ def test_fragment_revision_rebuilds_managed_cache_once(
     backend: Literal["sqlite", "zarr", "hybrid"],
     legacy_revision: int | None,
 ) -> None:
-    """Old caches rebuild without mixing stale spectra, then remain reusable."""
+    """Legacy caches are never reused; a fresh generation is published once and
+    then reused unchanged."""
     source = tmp_path / "library.msp"
     save_as_msp([_spectrum()], str(source))
     config = MassFlowConfig(
@@ -177,10 +178,22 @@ def test_fragment_revision_rebuilds_managed_cache_once(
         np.testing.assert_array_equal(spectra[0].peaks.mz, [50.0, 100.0, 500.0])
     finally:
         store.close()
-    assert json.loads(metadata_path.read_text())["fingerprint"] != old_fingerprint
-    first_mtime_ns = metadata_path.stat().st_mtime_ns
+    # The pre-generation cache was neither reused nor rewritten: its own
+    # stale fingerprint is still on disk, while the run resolved elsewhere.
+    assert spec.path.parent != output
+    assert json.loads(metadata_path.read_text())["fingerprint"] == old_fingerprint
+    manifest_path = spec.path.parent / library._GENERATION_MANIFEST_NAME
+    manifest = json.loads(manifest_path.read_text())
+    assert manifest["processing_fingerprint"] == library.processing_fingerprint(
+        config.processing
+    )
+    assert (
+        manifest["processing_semantics_revision"]
+        == library.PROCESSING_SEMANTICS_REVISION
+    )
+    first_mtime_ns = manifest_path.stat().st_mtime_ns
     assert library.prepare_library(config, output) == (spec, 1)
-    assert metadata_path.stat().st_mtime_ns == first_mtime_ns
+    assert manifest_path.stat().st_mtime_ns == first_mtime_ns
 
 
 def test_semantics_revision_changes_fingerprint(

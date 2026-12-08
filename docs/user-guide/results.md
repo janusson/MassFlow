@@ -97,11 +97,12 @@ results came from and which build produced that database:
 
 ```yaml
 library:
-  configured_library_path: results/master_library.db   # what the config pointed at
+  configured_library_path: data/libraries/example_library.msp  # what the config pointed at
   store:
-    path: results/master_library.db                    # the store actually searched
+    path: results/libraries/3f2a…/example_library_library.db  # the store actually searched
     kind: store
     storage_backend: sqlite
+    managed_generation: 3f2a…          # immutable generation id (null for a store you supplied)
     spectrum_count: 15420
     schema_version: 1
     created_at: 2026-09-06T10:00:00+00:00
@@ -146,6 +147,7 @@ contains:
 | `decoy_seed` / `decoy_config` | The decoy-generation seed and parameters |
 | `input_file_hashes` | SHA-256 of every experimental input file |
 | `reference_library_sha256` / `reference_library_kind` | The reference-library digest |
+| `prepared_library` | The exact prepared store every worker opened: `path`, `kind`, `storage_backend`, `managed_generation`, `spectrum_count` (`null` for a raw-file spec) |
 | `run_started_at` / `completed_at` | Explicitly time-varying timestamps (UTC ISO-8601) |
 | `results` | Completion summary: per-status counts, aggregated warnings, degraded-mode flags, failed files |
 

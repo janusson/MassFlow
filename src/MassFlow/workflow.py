@@ -1474,6 +1474,8 @@ def _build_run_provenance(
     config: MassFlowConfig,
     input_files: list[Path],
     backend: str,
+    library_spec: LibrarySpec | None = None,
+    library_size: int | None = None,
 ) -> dict[str, Any]:
     """Assemble the run-level provenance payload (static part).
 
@@ -1530,6 +1532,20 @@ def _build_run_provenance(
         ),
         "reference_library_sha256": library_digest,
         "reference_library_kind": library_kind,
+        # The exact prepared store every worker opens: a managed library
+        # generation is immutable, so this path keeps resolving to the data
+        # this run recorded even if the source is edited or rebuilt later.
+        "prepared_library": (
+            {
+                "path": str(library_spec.path),
+                "kind": library_spec.kind,
+                "storage_backend": library_spec.storage_backend or backend,
+                "managed_generation": library_spec.managed_generation,
+                "spectrum_count": library_size,
+            }
+            if library_spec is not None
+            else None
+        ),
         "run_started_at": datetime.now(timezone.utc).isoformat(),
     }
     return payload
@@ -1677,6 +1693,7 @@ def _build_library_provenance(
             "path": str(library_spec.path),
             "kind": library_spec.kind,
             "storage_backend": library_spec.storage_backend or "sqlite",
+            "managed_generation": library_spec.managed_generation,
             "spectrum_count": library_size,
         },
         "build": None,
@@ -1847,7 +1864,11 @@ def run_annotation_pipeline(
     # the EFFECTIVE backend of the library store actually used (from the
     # prepared spec), not merely the configured one.
     provenance_payload = _build_run_provenance(
-        config, input_files, backend=library_spec.storage_backend or "sqlite"
+        config,
+        input_files,
+        backend=library_spec.storage_backend or "sqlite",
+        library_spec=library_spec,
+        library_size=library_size,
     )
     provenance_path = _write_run_provenance(config.output_directory, provenance_payload)
     logger.info("Run provenance written to %s", provenance_path)

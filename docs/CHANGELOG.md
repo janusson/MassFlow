@@ -35,6 +35,14 @@ Unreleased section and current documentation take precedence.
   failed appends, but previously appended Zarr arrays can remain unreachable.
   Hybrid append is logically consistent, not physically atomic across SQLite and
   Zarr; orphaned arrays are not automatically reclaimed.
+- **Managed library generations:** preparing a raw library from `annotate` now
+  publishes an immutable generation under `<output>/libraries/<generation id>/`
+  instead of overwriting `<stem>_library.db|.zarr`. The id binds the resolved
+  source path, the source content SHA-256, the processing fingerprint and the
+  backend, so two libraries with the same basename no longer collide and a
+  rebuilt source cannot change what an active run's workers read. A generation
+  is published only after it is validated and the source is re-hashed; a source
+  that changes mid-build is rejected, and superseded generations are retained.
 - A file in which processing drops only some query spectra now records a warning
   in the result and report sidecar. The warning gives the processing-drop count
   separately from input-validation rejections. Previously only the merged

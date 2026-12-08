@@ -16,6 +16,7 @@ Covers the memory-model contract:
 """
 
 import csv
+import hashlib
 import math
 from pathlib import Path
 from typing import Iterator, Literal
@@ -32,6 +33,7 @@ from MassFlow.config import (
     SimilarityConfig,
 )
 from MassFlow.library import (
+    LibrarySourceChangedError,
     LibrarySpec,
     RawFileLibraryStore,
     open_library,
@@ -161,6 +163,15 @@ def make_config(tmp_path: Path, library_path: Path) -> MassFlowConfig:
     )
 
 
+def _stored_names(spec: LibrarySpec, processing: ProcessingConfig) -> list[str]:
+    """Return the compound names a library spec resolves to when opened."""
+    backend = open_library(spec, processing)
+    try:
+        return [spectrum.get("compound_name") for spectrum in backend.iter_spectra()]
+    finally:
+        backend.close()
+
+
 class TestPrepareLibrary:
     def test_raw_file_is_normalized_to_store(self, tmp_path):
         library_path = tmp_path / "lib.msp"
@@ -232,7 +243,8 @@ class TestPrepareLibrary:
         assert count2 == 1
         assert spec2.path.stat().st_mtime_ns == first_mtime
 
-    def test_cache_invalidated_when_processing_changes(self, tmp_path):
+    def test_processing_change_publishes_a_new_generation(self, tmp_path):
+        """A processing change must not rewrite the store an active run reads."""
         library_path = tmp_path / "lib.msp"
         write_msp(library_path, [make_spectrum("ref_1", 200.0)])
         output_dir = tmp_path / "results"
@@ -244,37 +256,55 @@ class TestPrepareLibrary:
         config_b.processing.min_peaks = 2  # different pipeline fingerprint
         spec_b, _ = prepare_library(config_b, output_dir)
 
-        assert spec_a.path == spec_b.path  # same location, rebuilt
-        assert spec_b.path.stat().st_mtime_ns >= spec_a.path.stat().st_mtime_ns
+        assert spec_a.path != spec_b.path
+        assert spec_a.managed_generation != spec_b.managed_generation
+        assert spec_a.path.exists() and spec_b.path.exists()
+        # The generation the first run would hand to its workers is unchanged.
+        assert _stored_names(spec_a, config_a.processing) == ["ref_1"]
 
     @pytest.mark.parametrize(
         "backend_name",
         [pytest.param("sqlite", marks=pytest.mark.core), "zarr", "hybrid"],
     )
-    def test_invalidated_cache_replaces_old_spectra(
+    def test_rebuild_keeps_previous_generation_unmixed(
         self,
         tmp_path: Path,
         backend_name: Literal["sqlite", "zarr", "hybrid"],
     ) -> None:
+        """Rebuilding must publish new rows separately, not append into the old
+        generation."""
         library_path = tmp_path / "lib.msp"
-        write_msp(library_path, [make_spectrum("ref_1", 200.0)])
+        sparse = Spectrum(
+            mz=np.array([100.0, 200.0], dtype=np.float64),
+            intensities=np.array([1.0, 2.0], dtype=np.float64),
+            metadata={
+                "id": "ref_sparse",
+                "precursor_mz": 250.0,
+                "charge": 1,
+                "adduct": "[M+H]+",
+                "compound_name": "ref_sparse",
+            },
+        )
+        write_msp(library_path, [make_spectrum("ref_dense", 200.0), sparse])
         output_dir = tmp_path / "results"
         config = make_config(tmp_path, library_path)
         config.input.storage_backend = backend_name
 
-        first_spec, _ = prepare_library(config, output_dir)
-        config.processing.min_peaks = 2
+        first_spec, first_count = prepare_library(config, output_dir)
+        assert first_count == 2
+
+        config.processing.filter_min_peaks = True
+        config.processing.min_peaks = 3
         rebuilt_spec, rebuilt_count = prepare_library(config, output_dir)
 
-        backend = open_library(rebuilt_spec, config.processing)
-        try:
-            names = [s.get("compound_name") for s in backend.iter_spectra()]
-        finally:
-            backend.close()
-
-        assert rebuilt_spec.path == first_spec.path
+        assert rebuilt_spec.path != first_spec.path
         assert rebuilt_count == 1
-        assert names == ["ref_1"]
+        assert _stored_names(rebuilt_spec, config.processing) == ["ref_dense"]
+        # The first generation still holds both of its own records.
+        assert _stored_names(first_spec, config.processing) == [
+            "ref_dense",
+            "ref_sparse",
+        ]
 
     @pytest.mark.parametrize(
         "backend_name",
@@ -334,135 +364,63 @@ class TestPrepareLibrary:
         assert cached_count == 1
 
     @pytest.mark.parametrize("backend_name", ["sqlite", "zarr", "hybrid"])
-    def test_failed_cache_promotion_rolls_back_all_backend_paths(
-        self,
-        tmp_path: Path,
-        backend_name: Literal["sqlite", "zarr", "hybrid"],
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
-        import os
-
-        from MassFlow import library as library_module
-
-        store_path = tmp_path / (
-            "library.zarr" if backend_name == "zarr" else "library.db"
-        )
-        staged_directory = tmp_path / "staging"
-        staged_directory.mkdir()
-        staged_store_path = staged_directory / store_path.name
-        meta_path = store_path.with_suffix(store_path.suffix + ".meta.json")
-        staged_meta_path = staged_store_path.with_suffix(
-            staged_store_path.suffix + ".meta.json"
-        )
-
-        def write_resource(path: Path, value: str) -> None:
-            if path.suffix == ".zarr":
-                path.mkdir(parents=True)
-                (path / "marker").write_text(value)
-            else:
-                path.write_text(value)
-
-        related_paths = [store_path, meta_path]
-        if backend_name == "hybrid":
-            related_paths.append(store_path.with_suffix(".zarr"))
-            related_paths.append(store_path.with_suffix(".zarr.meta.json"))
-        staged_paths = [staged_store_path, staged_meta_path]
-        if backend_name == "hybrid":
-            staged_paths.append(staged_store_path.with_suffix(".zarr"))
-        for path in related_paths:
-            write_resource(path, f"old:{path.name}")
-        for path in staged_paths:
-            write_resource(path, f"new:{path.name}")
-
-        from MassFlow import io as io_module
-
-        original_replace = os.replace
-
-        def fail_on_metadata_promotion(source: Path, destination: Path) -> None:
-            if Path(source) == staged_meta_path:
-                raise OSError("simulated metadata promotion failure")
-            return original_replace(source, destination)
-
-        monkeypatch.setattr(io_module.os, "replace", fail_on_metadata_promotion)
-        with pytest.raises(OSError, match="simulated metadata promotion failure"):
-            library_module._promote_prepared_store(
-                staged_store_path, staged_meta_path, store_path, backend_name
-            )
-
-        for path in related_paths:
-            if path.is_dir():
-                assert (path / "marker").read_text() == f"old:{path.name}"
-            else:
-                assert path.read_text() == f"old:{path.name}"
-
     @pytest.mark.parametrize(
-        "backend_name",
-        [pytest.param("sqlite", marks=pytest.mark.core), "zarr", "hybrid"],
+        "failure",
+        [
+            pytest.param(OSError("simulated publication failure"), id="oserror"),
+            pytest.param(KeyboardInterrupt(), id="keyboard-interrupt"),
+        ],
     )
-    def test_promotion_rolls_back_on_keyboard_interrupt(
+    def test_failed_publication_publishes_nothing(
         self,
         tmp_path: Path,
         backend_name: Literal["sqlite", "zarr", "hybrid"],
+        failure: BaseException,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
+        """A failed rename must leave the previous generation and publish no new
+        one; staging is cleaned up by the next successful attempt."""
         import os
 
-        from MassFlow import io as io_module
         from MassFlow import library as library_module
 
-        store_path = tmp_path / (
-            "library.zarr" if backend_name == "zarr" else "library.db"
-        )
-        staging_directory = tmp_path / "staging"
-        staging_directory.mkdir()
-        staged_store_path = staging_directory / store_path.name
-        staged_meta_path = staged_store_path.with_suffix(
-            staged_store_path.suffix + ".meta.json"
-        )
-        related_paths = [
-            store_path,
-            store_path.with_suffix(store_path.suffix + ".meta.json"),
+        library_path = tmp_path / "lib.msp"
+        write_msp(library_path, [make_spectrum("ref_1", 200.0)])
+        output_dir = tmp_path / "results"
+        config = make_config(tmp_path, library_path)
+        config.input.storage_backend = backend_name
+        previous_spec, _ = prepare_library(config, output_dir)
+
+        config.processing.min_peaks = 2
+        original_rename = os.rename
+
+        def fail_publication(source: Path, destination: Path) -> None:
+            raise failure
+
+        monkeypatch.setattr(library_module.os, "rename", fail_publication)
+        with pytest.raises(type(failure)):
+            prepare_library(config, output_dir)
+        monkeypatch.setattr(library_module.os, "rename", original_rename)
+
+        generation_root = output_dir / library_module._MANAGED_LIBRARY_DIRECTORY
+        published = [
+            path
+            for path in generation_root.iterdir()
+            if not path.name.startswith(".staging-")
         ]
-        staged_paths = [staged_store_path, staged_meta_path]
-        if backend_name == "hybrid":
-            related_paths.insert(1, store_path.with_suffix(".zarr"))
-            staged_paths.insert(1, staged_store_path.with_suffix(".zarr"))
+        assert published == [previous_spec.path.parent]
+        assert _stored_names(previous_spec, config.processing) == ["ref_1"]
 
-        for destination in related_paths:
-            if destination.suffix == ".zarr":
-                destination.mkdir()
-                (destination / "marker").write_text(f"old:{destination.name}")
-            else:
-                destination.write_text(f"old:{destination.name}")
-        for source in staged_paths:
-            if source.suffix == ".zarr":
-                source.mkdir()
-                (source / "marker").write_text(f"new:{source.name}")
-            else:
-                source.write_text(f"new:{source.name}")
+        retried_spec, retried_count = prepare_library(config, output_dir)
+        assert retried_count == 1
+        assert retried_spec.managed_generation != previous_spec.managed_generation
+        assert _stored_names(retried_spec, config.processing) == ["ref_1"]
 
-        original_replace = os.replace
-
-        def interrupt_on_metadata(source: Path, destination: Path) -> None:
-            if Path(source) == staged_meta_path:
-                raise KeyboardInterrupt
-            return original_replace(source, destination)
-
-        monkeypatch.setattr(io_module.os, "replace", interrupt_on_metadata)
-        with pytest.raises(KeyboardInterrupt):
-            library_module._promote_prepared_store(
-                staged_store_path, staged_meta_path, store_path, backend_name
-            )
-
-        for destination in related_paths:
-            if destination.is_dir():
-                assert (destination / "marker").read_text() == f"old:{destination.name}"
-            else:
-                assert destination.read_text() == f"old:{destination.name}"
-
-    def test_hybrid_cache_companion_removed_when_rebuilt_as_sqlite(
+    def test_backend_switch_publishes_a_separate_generation(
         self, tmp_path: Path
     ) -> None:
+        """Switching backends must not reuse or rewrite the other backend's
+        generation (a hybrid store keeps its paired Zarr directory)."""
         from MassFlow.library import _detect_store_backend
 
         library_path = tmp_path / "lib.msp"
@@ -470,52 +428,53 @@ class TestPrepareLibrary:
         output_directory = tmp_path / "results"
         config = make_config(tmp_path, library_path)
         config.input.storage_backend = "hybrid"
-        hybrid_spec, _ = prepare_library(config, output_directory)
-        hybrid_path = hybrid_spec.path.with_suffix(".zarr")
-        assert hybrid_path.is_dir()
+        hybrid_spec, hybrid_count = prepare_library(config, output_directory)
+        hybrid_zarr = hybrid_spec.path.with_suffix(".zarr")
+        assert hybrid_count == 1
+        assert hybrid_zarr.is_dir()
 
         config.input.storage_backend = "sqlite"
         sqlite_spec, count = prepare_library(config, output_directory)
 
         assert count == 1
+        assert sqlite_spec.path != hybrid_spec.path
         assert sqlite_spec.path.exists()
-        assert not hybrid_path.exists()
+        # The SQLite generation owns no Zarr companion, and the hybrid
+        # generation it did not touch still resolves to its Zarr arrays.
+        assert not sqlite_spec.path.with_suffix(".zarr").exists()
+        assert hybrid_zarr.is_dir()
         assert _detect_store_backend(sqlite_spec.path) == "sqlite"
+        assert _detect_store_backend(hybrid_spec.path) == "hybrid"
+        assert _stored_names(hybrid_spec, config.processing) == ["ref_1"]
 
-    def test_hybrid_rebuild_invalidates_pure_zarr_cache_metadata(
-        self, tmp_path: Path
-    ) -> None:
+    def test_each_backend_keeps_its_own_generation(self, tmp_path: Path) -> None:
+        """A pure-Zarr generation survives a later hybrid prepare unchanged."""
         library_path = tmp_path / "lib.msp"
         write_msp(library_path, [make_spectrum("ref_1", 200.0)])
         output_directory = tmp_path / "results"
         config = make_config(tmp_path, library_path)
         config.input.storage_backend = "zarr"
-        pure_zarr_spec, pure_zarr_count = prepare_library(config, output_directory)
-        pure_zarr_meta = pure_zarr_spec.path.with_suffix(
-            pure_zarr_spec.path.suffix + ".meta.json"
-        )
-        assert pure_zarr_count == 1
-        assert pure_zarr_meta.exists()
+        zarr_spec, zarr_count = prepare_library(config, output_directory)
+        assert zarr_count == 1
+        zarr_snapshot = {
+            path: path.stat().st_mtime_ns
+            for path in zarr_spec.path.parent.rglob("*")
+            if path.is_file()
+        }
 
         config.input.storage_backend = "hybrid"
         hybrid_spec, hybrid_count = prepare_library(config, output_directory)
         assert hybrid_count == 1
-        assert not pure_zarr_meta.exists()
+        assert hybrid_spec.path != zarr_spec.path
 
-        config.input.storage_backend = "zarr"
-        rebuilt_zarr_spec, rebuilt_zarr_count = prepare_library(
-            config, output_directory
-        )
-        backend = open_library(rebuilt_zarr_spec, config.processing)
-        try:
-            names = [s.get("compound_name") for s in backend.iter_spectra()]
-        finally:
-            backend.close()
-
-        assert rebuilt_zarr_spec.path == pure_zarr_spec.path
-        assert rebuilt_zarr_count == 1
-        assert names == ["ref_1"]
-        assert hybrid_spec.path != rebuilt_zarr_spec.path
+        # The pure-Zarr generation was neither read from nor rewritten.
+        assert zarr_spec.path.parent != hybrid_spec.path.parent
+        assert {
+            path: path.stat().st_mtime_ns
+            for path in zarr_spec.path.parent.rglob("*")
+            if path.is_file()
+        } == zarr_snapshot
+        assert _stored_names(zarr_spec, config.processing) == ["ref_1"]
 
     def test_long_library_name_uses_bounded_staging_directory_prefix(
         self, tmp_path: Path
@@ -555,6 +514,141 @@ class TestPrepareLibrary:
         finally:
             backend.close()
         assert "ref_2" in names
+        # The pre-edit generation is retained and still reads its own records.
+        assert spec_a.path != spec_b.path
+        config_a = make_config(tmp_path, library_path)
+        assert _stored_names(spec_a, config_a.processing) == ["ref_1"]
+
+    def test_sources_with_identical_basenames_get_distinct_generations(
+        self, tmp_path: Path
+    ) -> None:
+        """Two libraries both named ``library.msp`` must never share a store."""
+        first_library = tmp_path / "a" / "library.msp"
+        second_library = tmp_path / "b" / "library.msp"
+        first_library.parent.mkdir()
+        second_library.parent.mkdir()
+        write_msp(first_library, [make_spectrum("source_a", 200.0)])
+        write_msp(second_library, [make_spectrum("source_b", 300.0)])
+        output_dir = tmp_path / "results"
+
+        first_spec, first_count = prepare_library(
+            make_config(tmp_path, first_library), output_dir
+        )
+        second_spec, second_count = prepare_library(
+            make_config(tmp_path, second_library), output_dir
+        )
+
+        assert first_count == second_count == 1
+        assert first_spec.path != second_spec.path
+        assert first_spec.path.name == second_spec.path.name
+        first_config = make_config(tmp_path, first_library)
+        second_config = make_config(tmp_path, second_library)
+        assert _stored_names(first_spec, first_config.processing) == ["source_a"]
+        assert _stored_names(second_spec, second_config.processing) == ["source_b"]
+
+    def test_generation_manifest_binds_source_semantics_and_backend(
+        self, tmp_path: Path
+    ) -> None:
+        """The published generation records what it was built from."""
+        import json
+
+        from MassFlow import library as library_module
+
+        library_path = tmp_path / "lib.msp"
+        write_msp(library_path, [make_spectrum("ref_1", 200.0)])
+        config = make_config(tmp_path, library_path)
+        config.input.storage_backend = "hybrid"
+
+        spec, count = prepare_library(config, tmp_path / "results")
+
+        manifest_path = spec.path.parent / library_module._GENERATION_MANIFEST_NAME
+        manifest = json.loads(manifest_path.read_text())
+        expected_sha256 = hashlib.sha256(library_path.read_bytes()).hexdigest()
+        assert manifest["generation"] == spec.managed_generation
+        assert manifest["generation"] == spec.path.parent.name
+        assert manifest["source_path"] == str(library_path.resolve())
+        assert manifest["source_sha256"] == expected_sha256
+        assert manifest["source_size"] == library_path.stat().st_size
+        assert manifest[
+            "processing_fingerprint"
+        ] == library_module.processing_fingerprint(config.processing)
+        assert (
+            manifest["processing_semantics_revision"]
+            == library_module.PROCESSING_SEMANTICS_REVISION
+        )
+        assert manifest["storage_backend"] == "hybrid"
+        assert manifest["spectrum_count"] == count
+        assert manifest["store_name"] == spec.path.name
+
+    def test_reused_generation_is_not_rewritten(self, tmp_path: Path) -> None:
+        """Reusing a generation must not touch its files."""
+        library_path = tmp_path / "lib.msp"
+        write_msp(library_path, [make_spectrum("ref_1", 200.0)])
+        output_dir = tmp_path / "results"
+        config = make_config(tmp_path, library_path)
+
+        first_spec, _ = prepare_library(config, output_dir)
+        snapshot = {
+            path: (path.stat().st_size, path.stat().st_mtime_ns)
+            for path in first_spec.path.parent.rglob("*")
+            if path.is_file()
+        }
+
+        second_spec, second_count = prepare_library(config, output_dir)
+
+        assert second_spec == first_spec
+        assert second_count == 1
+        assert {
+            path: (path.stat().st_size, path.stat().st_mtime_ns)
+            for path in first_spec.path.parent.rglob("*")
+            if path.is_file()
+        } == snapshot
+
+    def test_source_mutation_during_preparation_publishes_nothing(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """A source that changes mid-build must not be published as a generation."""
+        from MassFlow import library as library_module
+
+        library_path = tmp_path / "lib.msp"
+        write_msp(library_path, [make_spectrum("ref_1", 200.0)])
+        output_dir = tmp_path / "results"
+        config = make_config(tmp_path, library_path)
+        original_factory = library_module.create_spectral_store
+
+        def create_store_then_mutate(source: Path, backend: str) -> SpectralStore:
+            store = original_factory(source, backend=backend)
+            original_add_spectra = store.add_spectra
+
+            def add_and_mutate(*args, **kwargs):
+                added = original_add_spectra(*args, **kwargs)
+                write_msp(
+                    library_path,
+                    [make_spectrum("ref_1", 200.0), make_spectrum("ref_2", 300.0)],
+                )
+                return added
+
+            setattr(store, "add_spectra", add_and_mutate)
+            return store
+
+        monkeypatch.setattr(
+            library_module, "create_spectral_store", create_store_then_mutate
+        )
+        with pytest.raises(LibrarySourceChangedError):
+            prepare_library(config, output_dir)
+        monkeypatch.setattr(library_module, "create_spectral_store", original_factory)
+
+        generation_root = output_dir / library_module._MANAGED_LIBRARY_DIRECTORY
+        assert not [
+            path
+            for path in generation_root.iterdir()
+            if not path.name.startswith(".staging-")
+        ]
+
+        # A rerun against the now-stable source publishes one generation.
+        spec, count = prepare_library(config, output_dir)
+        assert count == 2
+        assert _stored_names(spec, config.processing) == ["ref_1", "ref_2"]
 
 
 class TestBackendFidelity:
