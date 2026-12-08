@@ -430,7 +430,7 @@ is unchanged; the interactive wizard now defaults to the same `cosine` value as
 
 - **Base (`origin/main`, verified by `git ls-remote`):**
   `a685b859b6190cfb6f85fb1dd074c5ce255d757e` (merge of PR #162).
-- **Code head verified below:** `b3f61a4779de845f771c22e88c74d61cdfb1888c`.
+- **Code head verified below:** `47420c7747b4d4a729eb07a4cd51bb661926fa51`.
 - **Candidate tip:** branch `release/1.0-convergence`. The commits above the
   verified code head change documentation and validation logs only; they do not
   alter code.
@@ -506,9 +506,10 @@ and can be deleted manually.
   interrupted publication leaves the previous generation and publishes nothing;
   retry publishes once; a source mutated mid-preparation is rejected; the
   manifest binds source path, content SHA-256, fingerprint, backend, and count;
-  reuse does not rewrite generation files. The old mutable-cache tests
-  (in-place rebuild, promotion rollback, companion removal) were replaced, not
-  weakened.
+  reuse does not rewrite generation files; a generation whose store lost rows is
+  rejected against its manifest; a zero-byte or empty store is rejected without
+  being re-initialized. The old mutable-cache tests (in-place rebuild, promotion
+  rollback, companion removal) were replaced, not weakened.
 - `tests/test_db_combined_correctness.py`: real SQLite + real CLI — merge with a
   record id shared by two inputs yields unique ids that each resolve to their
   own precursor; a merged store still annotates end to end; `db build` append
@@ -519,14 +520,14 @@ and can be deleted manually.
   `test_cli_db_merge_atomicity.py`, `test_zarr_hybrid.py`) were re-run unchanged
   against the combined tree.
 
-### 11.4 Verification actually run on `b3f61a4`
+### 11.4 Verification actually run on `47420c7`
 
 All commands were run from the candidate worktree on macOS 27 arm64, Python
 3.13.18, with `uv sync --all-extras --frozen`.
 
 | Command | Exit | Result |
 | --- | --- | --- |
-| `uv run pytest --cov=src/MassFlow --cov-report=xml --cov-fail-under=80 -v` | 0 | 1985 passed, 8 skipped, 35 deselected; coverage 84.91% |
+| `uv run pytest --cov=src/MassFlow --cov-report=xml --cov-fail-under=80 -v` | 0 | 1988 passed, 8 skipped, 35 deselected; coverage 84.89% |
 | `uv run pytest -m scientific -v` | 0 | 495 passed |
 | `uv run pytest -m core -v` | 0 | 485 passed |
 | `uv run ruff check .` | 0 | clean |
@@ -535,12 +536,12 @@ All commands were run from the candidate worktree on macOS 27 arm64, Python
 | `uv lock --check` | 0 | lock in sync (unchanged) |
 | `uv run mkdocs build --strict` | 0 | built |
 | `git diff --check` | 0 | clean on the working tree and on `origin/main...HEAD` |
-| targeted storage/backend suites (`test_zarr_hybrid`, `test_zarr_store`, `test_storage_contract`, `test_library`, `test_cli_library_build`, `test_fragment_window`, `test_retention_cache_integration`, `test_charge_adduct_consistency`, `test_spectral_record_provenance`, `test_retention_time_units`, `test_db_combined_correctness`, `test_cli_db_merge_atomicity`, `test_database`) | 0 | 398 passed, 1 deselected |
+| targeted storage/backend suites (`test_zarr_hybrid`, `test_zarr_store`, `test_storage_contract`, `test_library`, `test_cli_library_build`, `test_fragment_window`, `test_retention_cache_integration`, `test_charge_adduct_consistency`, `test_spectral_record_provenance`, `test_retention_time_units`, `test_db_combined_correctness`, `test_cli_db_merge_atomicity`, `test_database`) | 0 | 401 passed, 1 deselected |
 
 ### 11.5 Installed-artifact verification
 
 `uv build` produced `dist/massflow_msms-0.1.0a1-py3-none-any.whl`
-(SHA-256 `1d268443183e3d08f342e4dd91be6bc37c9a9b41addb1ced2824cf5ca3c4c68e`) and
+(SHA-256 `c252be1057a4017660fdf8093172255b64628bade1cb59c494703cd23990ccd6`) and
 the sdist. The wheel was installed without extras into a fresh Python 3.13
 virtual environment outside the checkout (`/tmp/massflow-final-venv`):
 
@@ -563,7 +564,11 @@ virtual environment outside the checkout (`/tmp/massflow-final-venv`):
 - `storage_backend: hybrid` published a generation containing
   `generation.json`, the SQLite metadata store, and its paired `.zarr`;
 - pointing `library_path` at a user-supplied `.db` opened it in place, reported
-  `managed_generation: null`, and created no generation directory.
+  `managed_generation: null`, and created no generation directory;
+- truncating the published generation's store and rerunning exited 1 with
+  `not a usable SQLite database` and left the file at zero bytes (it was not
+  re-initialized), and deleting a stored row made the next run exit 1 with
+  `manifest records 2 spectra but the store has 1`.
 
 ### 11.6 Hosted CI status
 
@@ -579,6 +584,10 @@ virtual environment outside the checkout (`/tmp/massflow-final-venv`):
   cache paths, both corrected above.
 - Hosted CI for this candidate head must still run after the branch is pushed.
   Its result is not claimed here.
+- An independent review of the branch found one real defect on the generation
+  reuse path (a damaged generation was trusted and a zero-byte store was
+  re-opened, re-creating its schema and allowing an all-Unknown success). It is
+  fixed and covered by the manifest/completeness checks and tests above.
 
 ### 11.7 Remaining blockers (owner action)
 
