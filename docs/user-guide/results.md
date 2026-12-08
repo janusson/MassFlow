@@ -1,6 +1,6 @@
 # Result Export & Confidence States
 
-MassFlow writes per-file candidate-search results in CSV with YAML provenance reports. CSV is the stable supported export. The `mztab` option writes an experimental, non-conformant mzTab-shaped table (see below). Scores and confidence states are evidence for review, not confirmed identities or calibrated error bounds.
+MassFlow writes per-file candidate-search results in CSV with YAML provenance reports. CSV is the stable supported export. The `mztab` option writes an experimental, non-conformant mzTab-shaped table (see below). Scores and confidence states are analytical results for review, not confirmed identities or calibrated error bounds.
 
 !!! warning "GNPS FBMN export is not shipped"
     The `fbmn` export format and `consensus_spectra.mgf` are documented in

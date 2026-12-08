@@ -73,7 +73,7 @@ The `similarity` section controls candidate scoring and retention. Structural me
 ### `min_matched_peaks`
 *   **Type:** `int`
 *   **Default:** `3`
-*   **Description:** The minimum number of aligned fragment peaks required. Even if two spectra share a single extremely intense peak that yields a high cosine score, the hit will be rejected if it does not meet this physical evidence threshold.
+*   **Description:** The minimum number of aligned fragment peaks required. Even if two spectra share a single extremely intense peak that yields a high cosine score, the hit will be rejected if it does not meet this minimum matched-fragment threshold.
 
 ### `fdr_threshold`
 *   **Type:** `float`

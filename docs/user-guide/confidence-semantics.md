@@ -1,4 +1,4 @@
-# Confidence estimates and evidence states
+# Confidence estimates and diagnostic states
 
 MassFlow's similarity score and its statistical estimate are different quantities.
 A cosine or modified-cosine score measures spectral agreement under a particular

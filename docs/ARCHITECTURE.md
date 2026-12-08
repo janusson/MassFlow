@@ -8,8 +8,9 @@
 
 ## Overview
 
-MassFlow is a local, CLI-first toolkit for tandem mass spectrometry (MS/MS)
-annotation workflows.
+MassFlow is a local, chemically informed, information-theoretic MS/MS spectral library-search engine, with reproducible and inspectable analytical data.
+
+The current alpha is a local, CLI-first small-molecule tandem mass spectrometry library-search implementation. Entropy similarity and the intended modified-cosine default belong to the bounded 1.0 target and are not claimed as implemented here.
 
 The core execution path is:
 

@@ -12,12 +12,11 @@
 
 ## 1. Authoritative product scope (the contract)
 
-**The proposed restricted MassFlow 1.0 scope is local MS/MS candidate retrieval and review**
-for small-molecule spectral libraries. It ingests open-format spectra, applies
-transparent `matchms` processing, ranks local-library candidates with classical
-similarity scores, and exports source-linked tabular evidence. Numerical
-target/decoy estimates are explicitly uncalibrated; this software does not
-establish chemical identity or controlled FDR.
+**MassFlow is a local, chemically informed, information-theoretic MS/MS spectral library-search engine, with reproducible and inspectable analytical data.**
+
+MassFlow is specifically for small-molecule tandem mass spectrometry. The owner-approved 1.0 direction (2026-12-08) is modified cosine as intended default subject to qualification, cosine as baseline, and weighted/unweighted spectral entropy similarity, with explicit identity/hybrid search semantics and inspectable analytical results. See [AGENTS.md on GitHub](https://github.com/janusson/MassFlow/blob/main/AGENTS.md#0-owner-approved-product-vision-and-completion-boundary-2026-12-08) for the completion boundary. This direction supersedes older future-feature plans; the capability tables describe the current alpha unless explicitly qualified otherwise.
+
+The current alpha ingests open-format spectra, applies transparent processing, ranks local-library candidates with classical similarity scores, and exports source-linked tabular data. Numerical target/decoy estimates are explicitly uncalibrated; this software does not establish chemical identity or controlled FDR.
 
 The proposed supported candidate-release surface (subject to the evidence gates below):
 

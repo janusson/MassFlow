@@ -1,5 +1,5 @@
 site_name: MassFlow
-site_description: A config-first Python toolkit for local tandem mass spectrometry (MS/MS) data annotation.
+site_description: "MassFlow is a local, chemically informed, information-theoretic MS/MS spectral library-search engine, with reproducible and inspectable analytical data."
 site_author: Eric Janusson
 repo_url: https://github.com/janusson/MassFlow
 repo_name: janusson/MassFlow

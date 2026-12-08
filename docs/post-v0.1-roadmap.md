@@ -1,6 +1,6 @@
 # Post-v0.1 Development Roadmap
 
-With the release of MassFlow v0.1, the core processing and annotation pipelines are stabilized. Future development will focus on scaling, deployment, and advanced machine learning integrations.
+> **Archived research proposals — not an active roadmap (2026-12-08).** These proposals are retained for historical reference only. They do not authorize work or represent shipped features. The owner has frozen the [1.0 product scope and stop condition](https://github.com/janusson/MassFlow/blob/main/AGENTS.md#0-owner-approved-product-vision-and-completion-boundary-2026-12-08). Finish and qualify 1.0, then stop active development. No automatic post-1.0 feature work.
 
 ## 1. Satellite Repository Integration (`massflow-ml`)
 To maintain the lightweight nature of the core `MassFlow` package, heavy machine learning dependencies (e.g., TensorFlow, PyTorch, Gensim) will be isolated.

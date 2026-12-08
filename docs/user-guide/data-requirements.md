@@ -22,7 +22,7 @@ To successfully pass the `SpectrumMetadata` and `MolecularStructure` validation 
 
 The reader quarantines spectra containing exact duplicate fragment *m/z* rows
 and reports `Duplicate fragment m/z values`. Repeating a row adds no distinct ion
-evidence, but could otherwise satisfy the row-based `min_matched_peaks` gate.
+data, but could otherwise satisfy the row-based `min_matched_peaks` gate.
 MassFlow does not merge these rows or infer a centroiding tolerance; resolve the
 source representation before importing it. Distinct masses remain separate even
 when they are closer than the scoring tolerance.
@@ -36,7 +36,7 @@ rows; use the quarantine log for that backend. Raw query-file sidecars also
 link to a complete JSONL rejection ledger when any source records are rejected.
 Explicitly supplied native stores and spectra passed directly to the scoring API
 remain caller-managed; rebuild or check them for duplicate fragment rows before
-interpreting matched-peak counts as distinct ion evidence. This check does not
+interpreting matched-peak counts as distinct fragment-ion matches. This check does not
 establish fragment identity, identification specificity, or calibrated FDR.
 
 ### mzML identity and polarity
@@ -101,7 +101,7 @@ When a valid **`smiles`** is present, MassFlow automatically calculates a theore
 ### 3. General Metadata
 | Field | Description | Type / Format |
 | :--- | :--- | :--- |
-| `retention_time` | Chromatographic retention time. | Float (seconds). Known source units are converted; missing or ambiguous values stay missing. Original time evidence is retained in `retention_time_source`. |
+| `retention_time` | Chromatographic retention time. | Float (seconds). Known source units are converted; missing or ambiguous values stay missing. Original retention-time metadata is retained in `retention_time_source`. |
 | `exact_mass` | Provided monoisotopic mass. | Float. Will be auto-calculated if SMILES is present. |
 | `formula` | Chemical formula. | String (e.g., `C8H10N4O2`). Will be auto-calculated if SMILES is present. |
 

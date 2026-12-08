@@ -4,6 +4,35 @@ This document governs the behavior of any AI coding assistant (Zed AI, Cursor, G
 
 ---
 
+## 0. Owner-approved product vision and completion boundary (2026-12-08)
+
+**MassFlow is a local, chemically informed, information-theoretic MS/MS spectral library-search engine, with reproducible and inspectable analytical data.**
+
+MassFlow is software for small-molecule tandem mass spectrometry (MS/MS), built for mass spectrometrists and analytical chemists. Its purpose is spectral library searching, comparison and reporting, not general metabolomics, autonomous identification or an open-ended research platform.
+
+### Scientific language and impartiality
+
+- Call acquired measurements, spectra, peak arrays and metadata **data**. Call calculated quantities scores, matches, diagnostics, candidate rankings or analytical results. Use provenance for recorded input, processing and execution history.
+- Do not frame mass spectrometry data or computed results as “evidence” for a predetermined conclusion. Keep observations, calculations, assumptions and chemical interpretations distinct. Verification evidence, test results and evidence for scientific claims remain legitimate terms; do not rewrite historical records or rename public schema fields mechanically.
+- Similarity is not chemical identity or identification probability. Do not imply calibrated FDR, universal instrument performance or experimentally confirmed structures. Preserve uncertainty, exclusions, ambiguity and missingness.
+
+### Frozen 1.0 scope
+
+- Local, deterministic open-format MS/MS ingestion, processing, SQLite library management, exhaustive scoring within declared eligibility constraints, CSV results and reproducible provenance.
+- Modified cosine is the intended default, subject to qualification; retain cosine as a supported baseline. Qualify weighted and unweighted spectral entropy similarity as the advanced information-theoretic method. Explicit identity/hybrid search semantics; do not silently broaden precursor eligibility.
+- Compare greedy and optimal peak assignment using existing implementations where appropriate; retain the simpler method if additional complexity is not justified. Report directly attributable fragment matches, intensity coverage, mass errors, acquisition metadata, and distinguish spectrum/ion/compound-level ranking where qualified. No arbitrary score fusion or unvalidated identification claims.
+- Preserve float64 spectral precision, explicit units and the existing 5 ppm chemical-metadata consistency policy (not a universal instrument tolerance).
+- Finish the existing engineering convergence candidate, reconcile actual documentation/packaging and qualify the agreed scoring/reporting scope. Freeze a rights-cleared validation corpus and protocol; benchmark and independently review the exact candidate. Complete installed wheel/sdist, CLI tutorial, CI, reproducibility, and manual release approval gates.
+- Existing experimental ML, HNSW, networking, streaming, alternative storage, TUI expansion, vendor conversion, calibrated FDR and prospective mixture studies are not 1.0 work. No new algorithms, infrastructure, interfaces, dependencies or research tracks beyond the agreed scope without explicit owner authorization.
+
+### Definition of done — then stop
+
+Use one sequential integration candidate, not parallel feature PRs. Preserve existing owner work and coordinate with active implementers. Fix demonstrated blockers; do not manufacture additional tasks, audits or optimization targets. Final independent review (Claude or another independent reviewer) must be tied to the exact candidate, with findings limited to release-blocking defects and the frozen contract. Passing required tests and installed-artifact qualification, accepted benchmark results/limitations, accurate documentation and explicit owner release approval complete 1.0. After publication, stop active development; only owner-authorized maintenance or security fixes are in scope. Do not start a 1.1 roadmap or automatic follow-on research.
+
+The current alpha capability matrix and historical qualification records describe shipped behavior, not completion of the 1.0 vision. Entropy search and any default change must not be advertised as implemented before qualification.
+
+---
+
 ## 1. Core Philosophy
 
 ### 1.1 Factual & Analytical Correctness Over Fluency
@@ -190,7 +219,7 @@ The 5-ppm tolerance is **physically mandated** and **not configurable**:
 | Status | Features | Constraint |
 |---|---|---|
 | **v0.1 Stable** | `cosine`, `modified_cosine`, `massflow annotate`, `massflow db`, CSV export, SQLite libraries | Must not regress; all `@pytest.mark.core` tests must pass. `mztab` is experimental/non-conformant; optional ML/HNSW backends are unqualified |
-| **Experimental** | `spec2vec`, `ms2deepscore`, `consensus`, `cascade`, GraphML networking, terminal browser | Can evolve freely; must not break stable paths |
+| **Experimental** | `spec2vec`, `ms2deepscore`, `consensus`, `cascade`, GraphML networking, terminal browser | Frozen outside the 1.0 scope; no expansion without owner authorization; must not break stable paths |
 
 ### 6.2 Module Boundaries
 
