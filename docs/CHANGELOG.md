@@ -18,6 +18,23 @@ Unreleased section and current documentation take precedence.
   committed pages that still live in a write-ahead log are included, and the
   published file is a self-contained rollback-journal database. Zarr output
   keeps its previous direct-write behaviour.
+- **Merged and appended record identity:** `db merge`, `db build` append, and
+  `SpectralDatabase.add_spectra()` disambiguate only IDs affected by the current
+  input. A non-unique `spectra.original_id` index supports targeted duplicate
+  checks; IDs from unrelated records are not rewritten. Legacy stores are never
+  repaired on open. Identity lookup and spectrum iteration fail explicitly when
+  a legacy store contains duplicate non-empty IDs; empty or absent identifiers
+  are not identities and resolve to "not found" instead of an ambiguity error.
+  `disambiguate_record_ids()` remains an explicit operation.
+- **SQLite transaction ownership:** write methods reject an already-active
+  caller transaction before mutation and commit or roll back only their own
+  operation. For legacy records without a `massflow_original_id` key, explicit
+  repair preserves the pre-rewrite stored ID as the earliest available recorded
+  identifier; this is not an independently verified source-file identity.
+- **Hybrid storage boundary:** SQLite metadata/reference rows roll back on
+  failed appends, but previously appended Zarr arrays can remain unreachable.
+  Hybrid append is logically consistent, not physically atomic across SQLite and
+  Zarr; orphaned arrays are not automatically reclaimed.
 
 ## [0.1.0a1] - 2026-11-17
 
