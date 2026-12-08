@@ -578,15 +578,20 @@ virtual environment outside the checkout (`/tmp/massflow-final-venv`):
 - `main` at `a685b85` (run `47852582786`) is reported as a failure because the
   `test (macos-latest, 3.13)` job was **cancelled with zero recorded steps**;
   Linux tests, lint/lockfile, smoke, and the installed-wheel contract all
-  passed. A job that never started a step is infrastructure/queue evidence, not
+  passed. A job that never started a step is an infrastructure/queue signal, not
   an application failure. This candidate's local run is macOS arm64, so the
   macOS suite has been exercised here.
 - Local failures were fixed rather than retried: the two integration problems
   found on the combined tree were (a) `zarr`/`hybrid` generations being validated
   before their manifest was written, and (b) tests asserting the old mutable
   cache paths, both corrected above.
-- Hosted CI for this candidate head must still run after the branch is pushed.
-  Its result is not claimed here.
+- **Hosted CI on the candidate head `a395bdc45621a30c723a90f769bc382f1d5bc414`
+  (run `48093021030`) passed every job:** `lockfile-and-lint`, `smoke`,
+  `installed-wheel-contract`, `test (ubuntu-latest, 3.13)`, and
+  `test (macos-latest, 3.13)` (8m13s). That is the first full macOS run on the
+  candidate and confirms the earlier macOS cancellations were queue/infrastructure
+  rather than application defects. The commit above `a395bdc` updates this file
+  only.
 - An independent review of the branch found one real defect on the generation
   reuse path (a damaged generation was trusted and a zero-byte store was
   re-opened, re-creating its schema and allowing an all-Unknown success). It is
