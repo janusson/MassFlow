@@ -429,9 +429,9 @@ confidence semantics, or the fixed 5 ppm chemical-consistency policy.
 - **Base (`origin/main`, verified by `git ls-remote`):**
   `a685b859b6190cfb6f85fb1dd074c5ce255d757e` (merge of PR #162).
 - **Code head verified below:** `3633719fb407899517879c9e5a01276551e345c3`.
-- **Candidate tip:** the documentation commit directly above the code head on
-  branch `release/1.0-convergence`; the exact tip SHA is recorded on the draft
-  pull request. That commit changes documentation only.
+- **Candidate tip:** branch `release/1.0-convergence`. The commits above the
+  verified code head change documentation and validation logs only; they do not
+  alter code.
 - **No PR was merged, no tag was created, and nothing was published.**
 
 ### 11.1 Integrated work
@@ -524,7 +524,7 @@ All commands were run from the candidate worktree on macOS 27 arm64, Python
 | `uv run mypy .` | 0 | no issues in 186 files |
 | `uv lock --check` | 0 | lock in sync (unchanged) |
 | `uv run mkdocs build --strict` | 0 | built |
-| `git diff --check` | 0 | clean |
+| `git diff --check` | 0 | clean on the working tree and on `origin/main...HEAD` |
 | targeted storage/backend suites (`test_zarr_hybrid`, `test_zarr_store`, `test_storage_contract`, `test_library`, `test_cli_library_build`, `test_fragment_window`, `test_retention_cache_integration`, `test_charge_adduct_consistency`, `test_spectral_record_provenance`, `test_retention_time_units`, `test_db_combined_correctness`, `test_cli_db_merge_atomicity`, `test_database`) | 0 | 396 passed, 1 deselected |
 
 ### 11.5 Installed-artifact verification
