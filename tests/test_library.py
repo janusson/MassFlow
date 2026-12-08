@@ -399,13 +399,19 @@ class TestPrepareLibrary:
         original_replace = os.replace
 
         def fail_publication(
-            source: Path, destination: Path, *args: object, **kwargs: object
+            source: Path | str,
+            destination: Path | str,
+            *,
+            src_dir_fd: int | None = None,
+            dst_dir_fd: int | None = None,
         ) -> None:
             # Only the single publish rename is blocked; zarr's internal
             # atomic writes target files inside the staging directory.
             if Path(destination).parent == generation_root:
                 raise failure
-            original_replace(source, destination, *args, **kwargs)
+            original_replace(
+                source, destination, src_dir_fd=src_dir_fd, dst_dir_fd=dst_dir_fd
+            )
 
         monkeypatch.setattr(io_module.os, "replace", fail_publication)
         with pytest.raises(type(failure)):
