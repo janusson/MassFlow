@@ -1,0 +1,27 @@
+project:
+  name: "My_MassFlow_Analysis"
+  output_directory: "out/run_probe2"
+
+input:
+  input_path: "inputs/probe2.mzML"
+  library_path: "inputs/library.msp"
+  format: "mzml"
+
+processing:
+  clean_metadata: true
+  filter_by_intensity: true
+  noise_threshold: 1000.0
+  reduce_to_top_n_peaks: true
+  n_max: 100
+  normalize_intensity: true
+
+similarity:
+  algorithm: "cosine"
+  ms1_tolerance: 0.02
+  ms2_tolerance: 0.02
+  min_score: 0.7
+  min_matched_peaks: 3
+  fdr_threshold: 0.05
+
+export:
+  format: "csv"

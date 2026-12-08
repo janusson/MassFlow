@@ -1,0 +1,7 @@
+project:
+  name: gt
+  output_directory: out/gt_default
+input:
+  input_path: inputs/ground_truth_experiment.msp
+  library_path: inputs/ground_truth_library.msp
+  format: msp
