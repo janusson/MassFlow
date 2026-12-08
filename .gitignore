@@ -198,3 +198,10 @@ tutorial/
 # Editor
 .zed/
 .claude/settings.local.json
+
+# Local agent worktrees and generated repository exports
+/.agent-worktrees/
+/.worktrees/
+/worktrees/
+/.superpowers/
+/repomix-output*.xml
