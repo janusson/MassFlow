@@ -1,6 +1,8 @@
 # MassFlow
 
-**MassFlow** is a config-first Python toolkit for local, reproducible tandem mass spectrometry (MS/MS) annotation workflows. It is designed to be **dead easy to run** locally, producing highly reproducible scientific outputs.
+**MassFlow is a local, chemically informed, information-theoretic MS/MS spectral library-search engine, with reproducible and inspectable analytical data.**
+
+Designed for mass spectrometrists and analytical chemists working with small-molecule tandem mass spectrometry. The current alpha supports cosine and modified cosine; entropy similarity and the intended modified-cosine default are 1.0 objectives pending qualification.
 
 !!! example "TL;DR - Dead easy to run"
     Run your entire annotation pipeline in just two commands:
@@ -19,7 +21,7 @@
 
 MassFlow v0.1 delivers a reliable and easily configurable pipeline that takes open-format experimental spectra and reference libraries, applies standard `matchms` processing, performs classical similarity searching, and produces predictable tabular results.
 
-We prioritize stability, predictability, and correct data handling over cutting-edge features.
+We prioritize impartial data handling, reproducible spectral searching, transparent calculations and inspectable results. The [product contract](CAPABILITY_MATRIX.md) defines the frozen release scope; new experimental features are not prerequisites.
 
 ---
 
@@ -50,8 +52,8 @@ MassFlow is designed specifically for domain experts (Analytical Chemists, Metab
 
 1. **Stop writing ad-hoc scripts:** No more copy-pasting code from old projects. Keep all your noise thresholds and match tolerances in one easy-to-read, version-controlled YAML file.
 2. **Use open formats directly:** Stop worrying about converters. Feed your `mzML`, `mzXML`, `MGF`, and `MSP` files directly into the pipeline, or use our `massflow convert` wrapper for vendor files.
-3. **Say goodbye to memory crashes:** Instead of loading massive 10GB reference libraries into RAM every time, use MassFlow to compress them into lightning-fast local SQLite databases.
-4. **Protect your science:** We strictly enforce scientific constraints. MassFlow physically validates precursor masses against their theoretical exact mass and adduct to within a strict 5.0 ppm tolerance, preventing impossible matches.
+3. **Reuse local reference libraries:** SQLite-backed, chunked library searching avoids loading the entire reference library into each worker. Query-file memory requirements still apply.
+4. **Inspect chemical consistency:** For applicable declared structural and adduct metadata, MassFlow checks precursor consistency under its fixed 5 ppm policy; this does not confirm identity or establish a universal instrument tolerance.
 5. **Easy Excel-ready exports:** Review your final annotations via standard, clean CSV files. We even provide a "receipt" alongside every CSV so you know exactly which settings produced it for your paper.
 
 ---

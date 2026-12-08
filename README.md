@@ -1,9 +1,13 @@
 # MassFlow
 
-> **What this is.** A local-first MS/MS candidate-retrieval engine. Ingest `mzML`/`mzXML`/`MGF`,
-> search local MSP/SQLite libraries with classical spectral similarity, report
-> uncalibrated target-decoy diagnostics, export CSV with a provenance sidecar
-> per output file.
+**MassFlow is a local, chemically informed, information-theoretic MS/MS spectral library-search engine, with reproducible and inspectable analytical data.**
+
+Built for tandem mass spectrometry (MS/MS), specifically small-molecule spectral library searching by mass spectrometrists and analytical chemists.
+
+> **Current alpha.** Ingest open-format spectra, search local MSP/SQLite libraries
+> with classical spectral similarity, and export ranked candidates and analytical
+> data in CSV with provenance. Information-theoretic entropy similarity is part of
+> the approved 1.0 direction, not a shipped alpha search engine.
 >
 > **Status.** The v0.1 product surface is defined in
 > [`docs/CAPABILITY_MATRIX.md`](docs/CAPABILITY_MATRIX.md), which governs where docs
@@ -19,7 +23,7 @@
 [![Python 3.13](https://img.shields.io/badge/python-3.13-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-**MassFlow is exploratory MS/MS candidate-retrieval software for searching small-molecule spectra against local reference libraries.**
+The current exploratory alpha supports classical cosine and modified cosine.
 
 It produces spectral similarity scores, ranked candidate annotations, and
 query-level numerical target/decoy diagnostics with provenance. These outputs are
@@ -155,9 +159,11 @@ uv sync --extra chem   # MassFlow direct chemistry APIs (RDKit is already transi
 
 Only the core install is release-qualified. Optional extras (`ml`, `hnsw`, `watch`, `tui`, `chem`) are experimental/optional and are not exercised by the 0.1.0a1 release qualification. `uv sync --all-extras` is a developer convenience, not a support claim.
 
-## Proposed 1.0 scope
+## MassFlow 1.0 — frozen scope
 
-See the [release-scope decision and go/no-go gates](docs/release/1.0-readiness.md). The current package is the exploratory pre-release 0.1.0a1; no official 1.0 release is approved by this document.
+The intended default is modified cosine, subject to qualification, with cosine as a baseline and weighted/unweighted spectral entropy as advanced similarity methods. The release focuses on reliable local spectral searching, transparent match data, reproducibility and inspectable results. MassFlow does not establish molecular identity or calibrated FDR. Experimental features are not release prerequisites.
+
+The [owner-approved vision and completion boundary](AGENTS.md#0-owner-approved-product-vision-and-completion-boundary-2026-12-08) governs future work. The [capability matrix](docs/CAPABILITY_MATRIX.md) describes current support. The current package is exploratory pre-release `0.1.0a1`; 1.0 is not yet qualified or approved.
 
 ## License
 MIT. See [LICENSE](LICENSE).

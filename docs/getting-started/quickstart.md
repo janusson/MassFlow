@@ -120,7 +120,7 @@ MassFlow will:
 2. Ingest and process the reference library through the defined metadata and peak filters.
 3. Discover your experimental queries and process them identically.
 4. Score queries against chunked reference libraries.
-5. Report numerical target/decoy confidence diagnostics with explicit evidence states; empirical calibration is not established.
+5. Report numerical target/decoy confidence diagnostics with explicit diagnostic states; empirical calibration is not established.
 6. Keep retained matches and export the results.
 
 ---

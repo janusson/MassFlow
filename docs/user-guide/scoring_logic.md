@@ -7,7 +7,7 @@ identity, and a score is not a probability.
 
 The exact query-maxima formula, tie policy, empty-null behavior, explicit confidence
 states, machine-readable limitations and compatibility rules are documented in
-[Confidence estimates and evidence states](confidence-semantics.md).
+[Confidence estimates and diagnostic states](confidence-semantics.md).
 
 ## Statistical scope
 
