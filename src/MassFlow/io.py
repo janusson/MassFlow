@@ -240,34 +240,37 @@ def _validate_spectra_iterator(
             rejection_reason = f"Conflicting polarity metadata: {polarity_conflict}"
             diagnostic_reason = DiagnosticReason.POLARITY_CONFLICT
 
-        # 1. Precursor Check
-        precursor_mz = spectrum.get("precursor_mz")
-        if not is_valid:
-            pass
-        elif precursor_mz is None:
-            is_valid = False
-            rejection_reason = "Missing precursor_mz"
-            diagnostic_reason = DiagnosticReason.PRECURSOR_MISSING
-        else:
-            try:
-                precursor_value = float(precursor_mz)
-                if not np.isfinite(precursor_value):
-                    is_valid = False
-                    rejection_reason = f"Non-finite precursor_mz: {precursor_mz}"
+        # 1. Precursor check, reached only if the spectrum passed the polarity
+        # gate: a contradictory declaration is rejected on that reason alone.
+        if is_valid:
+            precursor_mz = spectrum.get("precursor_mz")
+            if precursor_mz is None:
+                is_valid = False
+                rejection_reason = "Missing precursor_mz"
+                diagnostic_reason = DiagnosticReason.PRECURSOR_MISSING
+            else:
+                try:
+                    precursor_value = float(precursor_mz)
                     if np.isnan(precursor_value):
+                        is_valid = False
+                        rejection_reason = f"Non-finite precursor_mz: {precursor_mz}"
                         diagnostic_reason = DiagnosticReason.PRECURSOR_NAN
                     elif np.isposinf(precursor_value):
+                        is_valid = False
+                        rejection_reason = f"Non-finite precursor_mz: {precursor_mz}"
                         diagnostic_reason = DiagnosticReason.PRECURSOR_POSITIVE_INFINITY
-                    else:
+                    elif np.isneginf(precursor_value):
+                        is_valid = False
+                        rejection_reason = f"Non-finite precursor_mz: {precursor_mz}"
                         diagnostic_reason = DiagnosticReason.PRECURSOR_NEGATIVE_INFINITY
-                elif precursor_value <= 0:
+                    elif precursor_value <= 0:
+                        is_valid = False
+                        rejection_reason = f"Non-positive precursor_mz: {precursor_mz}"
+                        diagnostic_reason = DiagnosticReason.PRECURSOR_NON_POSITIVE
+                except (ValueError, TypeError):
                     is_valid = False
-                    rejection_reason = f"Non-positive precursor_mz: {precursor_mz}"
-                    diagnostic_reason = DiagnosticReason.PRECURSOR_NON_POSITIVE
-            except (ValueError, TypeError):
-                is_valid = False
-                rejection_reason = f"Non-numeric precursor_mz: {precursor_mz}"
-                diagnostic_reason = DiagnosticReason.PRECURSOR_NON_NUMERIC
+                    rejection_reason = f"Non-numeric precursor_mz: {precursor_mz}"
+                    diagnostic_reason = DiagnosticReason.PRECURSOR_NON_NUMERIC
 
         # 2. Peaks Check
         if is_valid:

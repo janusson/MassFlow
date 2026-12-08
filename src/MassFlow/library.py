@@ -649,6 +649,12 @@ def _validate_generation(
             "used or deleted automatically; remove the directory and rerun."
         )
     store_path = generation_directory / store_name
+    if not store_path.exists():
+        raise RuntimeError(
+            f"Managed library generation {generation_directory} has no store "
+            f"{store_name}. An incomplete generation is never used or deleted "
+            "automatically; remove the directory and rerun."
+        )
     count = _count_store_spectra(store_path, backend)
     if expected_count is not None and count != expected_count:
         raise RuntimeError(

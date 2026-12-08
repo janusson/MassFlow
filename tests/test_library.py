@@ -7,7 +7,8 @@ Covers the memory-model contract:
 * the store round-trips spectra byte-for-byte (float64 peaks + full metadata),
   which is what makes worker results identical to in-memory results;
 * the cached store is invalidated when the source or the processing pipeline
-  changes;
+  changes; a rebuild publishes a new immutable generation and leaves the one an
+  active run opened untouched;
 * the compact LibrarySpec is the only object that crosses the process
   boundary;
 * results reproduce the pre-refactor golden outputs captured from the previous
