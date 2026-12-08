@@ -46,10 +46,15 @@ so a negative-scan query cannot be paired with a positive-mode reference. A
 spectrum with no scan-polarity term and no signed charge remains
 polarity-unknown and is not polarity-filtered. The reader keeps the declared
 charge state; metadata cleaning (matchms `correct_charge`, part of
-`clean_metadata`) then re-signs it to match `ionmode`. Conflicting source terms
-are resolved, not flagged. If both `positive scan` and `negative scan` are present,
-no `ionmode` is recorded and polarity falls back to the charge. If the scan term
-and a signed charge disagree, the scan term wins. Native IDs label queries only.
+`clean_metadata`) then re-signs it to match `ionmode`. Polarity is read where the
+mzML 1.1 mapping puts it, on the spectrum (directly or through a referenceable
+parameter group, as ProteoWizard writes it). It is also read on the nested `scan`
+element, where pre-1.0 and some non-conformant writers put it. Contradictory
+declarations are **never resolved by picking one**. A spectrum that declares both
+`positive scan` and `negative scan` (at either level), or a positive scan with a
+negative signed charge, is quarantined with the reason
+`Conflicting polarity metadata: …`. An unsigned `charge state=1` in a negative scan
+is the converter norm and is accepted. Native IDs label queries only.
 In a library they repeat across acquisitions, so the library record ID stays a
 generated content/ordinal ID and the native ID is kept as the original ID. For
 formats without a record identifier, the fallback label

@@ -50,14 +50,14 @@ uv sync --locked
 ### 2. Configure Your Project
 Create a configuration, then set input/library/output paths and review its parameters:
 ```shell
-uv run massflow init --output massflow_config.yaml
+uv run massflow init --output my_config.yaml
 ```
 The configuration wizard and TUI are optional experimental conveniences.
 
 ### 3. Run Annotation
 Start the analysis using the reviewed configuration file:
 ```shell
-uv run massflow annotate --config massflow_config.yaml
+uv run massflow annotate --config my_config.yaml
 ```
 *Your results are saved as CSV files in your output directory, accompanied by a provenance report for every file. The `mztab` export is an experimental, non-conformant mzTab-shaped table; it is not the supported release export.*
 
