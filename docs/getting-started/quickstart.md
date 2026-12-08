@@ -64,17 +64,17 @@ MassFlow is a "config-first" toolkit. Rather than passing dozens of flags into t
 Generate a canonical starter configuration:
 
 ```shell
-uv run massflow init --output massflow_config.yaml
+uv run massflow init --output my_config.yaml
 
 # Alternatively, use the interactive wizard for a guided setup:
 uv run massflow config-wizard
 ```
 
-Open `massflow_config.yaml` in your favorite text editor. It is pre-populated with standard `matchms` processing filters and the classical `cosine` similarity algorithm.
+Open `my_config.yaml` in your favorite text editor. It is pre-populated with standard `matchms` processing filters and the classical `cosine` similarity algorithm.
 
 Update the `input` block to point to your files:
 
-```yaml title="massflow_config.yaml"
+```yaml title="my_config.yaml"
 project:
   name: "Standard_Annotation_Project"
   output_directory: "results/standard_analysis"
@@ -86,8 +86,9 @@ input:
   format: "mzml"
 
 processing:
-  # Standard filters (clean_metadata, filter_min_peaks, etc.)
-  # ...
+  # Standard filters (see the processing guide); absolute intensity
+  # filtering stays off unless you enable it for your intensity scale.
+  clean_metadata: true
 
 similarity:
   # Classical algorithm
@@ -112,7 +113,7 @@ export:
 Execute the core workflow by passing your configuration to the CLI:
 
 ```shell
-uv run massflow annotate --config massflow_config.yaml
+uv run massflow annotate --config my_config.yaml
 ```
 
 MassFlow will:
@@ -130,7 +131,7 @@ MassFlow will:
 If you are actively tweaking your noise thresholds or similarity parameters, you don't need to manually re-run the `annotate` command every time. MassFlow provides an interactive live-reloading UI:
 
 ```shell
-uv run massflow watch --config massflow_config.yaml
+uv run massflow watch --config my_config.yaml
 ```
 
 This launches a real-time Rich table in your terminal. Whenever you save changes to your files or configuration, MassFlow will automatically re-run the pipeline and update the results preview on your screen.
@@ -161,7 +162,7 @@ The sidecar report (`.report.yaml`) acts as a hard link between your CSV results
 
 - When the analysis was run.
 - Which query file and library file were used.
-- The path to the original `massflow_config.yaml`.
+- The path to the original `my_config.yaml`.
 - The exact parsed configurations (`processing`, `similarity`, `workflow`) that were applied.
 
 This ensures you can always reproduce how a specific CSV was generated months later.

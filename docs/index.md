@@ -6,13 +6,13 @@
     Run your entire annotation pipeline in just two commands:
     ```shell
     # 1. Generate a default config file
-    uv run massflow init
+    uv run massflow init --output my_config.yaml
 
     # 2. Run your annotation pipeline
-    uv run massflow annotate --config massflow_config.yaml
+    uv run massflow annotate --config my_config.yaml
 
     # 3. Or, run interactively and watch for file changes
-    uv run massflow watch --config massflow_config.yaml
+    uv run massflow watch --config my_config.yaml
     ```
 
 ## Mission

@@ -500,7 +500,6 @@ similarity:
   algorithm: "cosine"
   ms1_tolerance: 0.02
   ms2_tolerance: 0.02
-  tolerance_unit: "Da"
   min_score: 0.6
   min_matched_peaks: 3
   fdr_threshold: 0.05
