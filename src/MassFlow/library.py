@@ -619,8 +619,31 @@ def library_generation_id(
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def _store_resource_paths(store_path: Path, backend: str) -> list[Path]:
+    """Return the paths a store of *backend* must already have on disk."""
+    paths = [store_path]
+    if backend == "hybrid":
+        paths.append(store_path.with_suffix(".zarr"))
+    return paths
+
+
 def _count_store_spectra(store_path: Path, backend: str) -> int:
-    """Open a store and return its recorded spectrum count."""
+    """Open an existing store and return its recorded spectrum count.
+
+    Opening a missing store would create it (SQLite file, Zarr group), so the
+    expected resources are checked first: validating a generation must never
+    add files to it.
+    """
+    missing = [
+        path for path in _store_resource_paths(store_path, backend) if not path.exists()
+    ]
+    if missing:
+        raise RuntimeError(
+            "Prepared library store is incomplete "
+            f"({', '.join(str(path) for path in missing)}); refusing to open it. "
+            "An incomplete generation is never used or deleted automatically; "
+            "remove it and rerun."
+        )
     store = create_spectral_store(store_path, backend=backend)
     try:
         return store.spectrum_count()
@@ -649,12 +672,6 @@ def _validate_generation(
             "used or deleted automatically; remove the directory and rerun."
         )
     store_path = generation_directory / store_name
-    if not store_path.exists():
-        raise RuntimeError(
-            f"Managed library generation {generation_directory} has no store "
-            f"{store_name}. An incomplete generation is never used or deleted "
-            "automatically; remove the directory and rerun."
-        )
     count = _count_store_spectra(store_path, backend)
     if expected_count is not None and count != expected_count:
         raise RuntimeError(

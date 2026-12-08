@@ -477,6 +477,38 @@ class TestPrepareLibrary:
         } == zarr_snapshot
         assert _stored_names(zarr_spec, config.processing) == ["ref_1"]
 
+    @pytest.mark.parametrize("backend_name", ["sqlite", "hybrid"])
+    def test_incomplete_generation_is_rejected_without_mutation(
+        self,
+        tmp_path: Path,
+        backend_name: Literal["sqlite", "hybrid"],
+    ) -> None:
+        """Validation never recreates a missing store inside a generation."""
+        import shutil
+
+        library_path = tmp_path / "lib.msp"
+        write_msp(library_path, [make_spectrum("ref_1", 200.0)])
+        output_dir = tmp_path / "results"
+        config = make_config(tmp_path, library_path)
+        config.input.storage_backend = backend_name
+        spec, _ = prepare_library(config, output_dir)
+
+        missing = (
+            spec.path.with_suffix(".zarr") if backend_name == "hybrid" else spec.path
+        )
+        if missing.is_dir():
+            shutil.rmtree(missing)
+        else:
+            missing.unlink()
+        snapshot = sorted(path.name for path in spec.path.parent.iterdir())
+
+        with pytest.raises(RuntimeError, match="incomplete"):
+            prepare_library(config, output_dir)
+
+        # Opening the store would have created it (SQLite file or Zarr group).
+        assert not missing.exists()
+        assert sorted(path.name for path in spec.path.parent.iterdir()) == snapshot
+
     def test_long_library_name_uses_bounded_staging_directory_prefix(
         self, tmp_path: Path
     ) -> None:
