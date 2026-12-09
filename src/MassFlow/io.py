@@ -668,7 +668,6 @@ def load_spectra(
     # Step 2: Determine loading function
     ext = path.suffix.lower()
     fmt = (file_format or ext.lstrip(".")).lower()
-    loader = None
     # Disable matchms internal harmonization to allow MassFlow's processing module to handle it
 
     if fmt == "mzml":
