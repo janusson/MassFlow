@@ -92,15 +92,12 @@ def test_unsupported_scorer_is_refused():
 
 
 def test_disagreement_with_the_scorer_is_refused():
-    class Lying:
-        tolerance, mz_power, intensity_power = 0.5, 0.0, 1.0
-
-        def pair(self, reference, query):
-            return np.asarray((0.5, 1), dtype=[("score", float), ("matches", int)])
-
-    Lying.__name__ = "CosineGreedy"
+    lying = scorer("cosine", 0.5)
+    lying.pair = lambda reference, query: np.asarray(
+        (0.5, 1), dtype=[("score", float), ("matches", int)]
+    )
     with pytest.raises(AssignmentUnavailable, match="disagree"):
-        greedy_assignments(Lying(), spectrum([(100.0, 1.0)]), spectrum([(100.0, 1.0)]))
+        greedy_assignments(lying, spectrum([(100.0, 1.0)]), spectrum([(100.0, 1.0)]))
 
 
 def test_contributions_residuals_and_unmatched_peaks_by_hand():
@@ -142,3 +139,87 @@ def test_no_candidates_leaves_every_peak_unmatched():
     )
     assert result.unmatched_reference_indices == (0, 1)
     assert result.unmatched_query_indices == (0,)
+
+
+def test_tied_products_follow_matchms_reversed_stable_order():
+    # Tolerance 0.15. Candidates (ref 0 = 100.0, query 0 = 100.1) and
+    # (ref 1 = 100.2, query 0) both have product 1. collect_peak_pairs lists them
+    # in reference order; matchms sorts stably and reverses, so (1, 0) comes first.
+    ref = spectrum([(100.0, 1.0), (100.2, 1.0)])
+    query = spectrum([(100.1, 1.0)])
+    result = greedy_assignments(scorer("cosine", 0.15), ref, query)
+    (only,) = result.assignments
+    assert (only.reference_index, only.query_index) == (1, 0)
+    assert result.unmatched_reference_indices == (0,)
+
+
+def test_duplicate_peaks_are_separate_peaks():
+    # Two reference peaks at the same m/z; one query peak. Tie -> index 1 taken.
+    # Explained intensity: reference 1 / 2, query 2 / 2.
+    ref = spectrum([(100.0, 1.0), (100.0, 1.0)])
+    query = spectrum([(100.0, 2.0)])
+    result = greedy_assignments(scorer("cosine", 0.01), ref, query)
+    assert [(a.reference_index, a.query_index) for a in result.assignments] == [(1, 0)]
+    assert result.explained_intensity_reference == 0.5
+    assert result.explained_intensity_query == 1.0
+
+
+def test_pair_eligible_unshifted_and_shifted_reports_the_copy_taken():
+    # Tolerance 0.1; precursors 200.15 / 200.0 -> shift 0.15 > tolerance.
+    # 100.1 vs 100.0: unshifted |100.0 - 100.1| <= 0.1 and shifted
+    # |100.0 + 0.15 - 100.1| = 0.05, both product 1. Unshifted candidates are
+    # concatenated first, so after the reversal the shifted copy is taken.
+    ref = spectrum([(100.1, 1.0)], precursor=200.15)
+    query = spectrum([(100.0, 1.0)], precursor=200.0)
+    result = greedy_assignments(scorer("modified_cosine", 0.1), ref, query)
+    (only,) = result.assignments
+    assert only.shifted is True
+    assert math.isclose(only.mz_residual, 0.05, abs_tol=1e-9)
+    assert result.matches == 1 and math.isclose(result.score, 1.0, rel_tol=1e-12)
+
+
+def test_tolerance_boundary_agrees_with_the_scorer():
+    s = scorer("cosine", 0.5)
+    for query_mz in (100.5, np.nextafter(100.5, 200.0), 99.5):
+        ref, query = spectrum([(100.0, 1.0)]), spectrum([(float(query_mz), 1.0)])
+        expected = s.pair(ref, query)
+        result = greedy_assignments(s, ref, query)
+        assert result.matches == int(expected["matches"]) == len(result.assignments)
+
+
+def test_explained_intensity_by_hand():
+    # Greedy keeps B(100.6, 10)-X(100.3, 10): reference 10 / 11, query 10 / 11.
+    ref = spectrum([(100.0, 1.0), (100.6, 10.0)])
+    query = spectrum([(100.3, 10.0), (101.0, 1.0)])
+    result = greedy_assignments(scorer("cosine", 0.5), ref, query)
+    assert math.isclose(result.explained_intensity_reference, 10 / 11, rel_tol=1e-12)
+    assert math.isclose(result.explained_intensity_query, 10 / 11, rel_tol=1e-12)
+
+
+def test_candidate_pair_bound_refuses_before_materializing():
+    ref = spectrum([(100.0, 1.0), (100.1, 1.0)])
+    query = spectrum([(100.05, 1.0)])
+    with pytest.raises(AssignmentUnavailable, match="candidate peak pairs"):
+        greedy_assignments(scorer("cosine", 0.1), ref, query, max_candidate_pairs=1)
+
+
+def test_degenerate_spectra_are_refused():
+    with pytest.raises(AssignmentUnavailable, match="no peaks"):
+        greedy_assignments(
+            scorer("cosine", 0.1), spectrum([]), spectrum([(100.0, 1.0)])
+        )
+    # All-zero intensities: the scorer's normalization is undefined.
+    with pytest.raises(AssignmentUnavailable):
+        greedy_assignments(
+            scorer("cosine", 0.1), spectrum([(100.0, 0.0)]), spectrum([(100.0, 1.0)])
+        )
+
+
+def test_changed_matchms_source_is_refused(monkeypatch):
+    import MassFlow.peak_assignment as pa
+
+    monkeypatch.setitem(pa.REVIEWED_MATCHMS_SOURCE, "score_best_matches", "0" * 64)
+    with pytest.raises(AssignmentUnavailable, match="reviewed source"):
+        greedy_assignments(
+            scorer("cosine", 0.1), spectrum([(100.0, 1.0)]), spectrum([(100.0, 1.0)])
+        )

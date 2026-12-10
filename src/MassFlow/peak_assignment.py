@@ -13,6 +13,19 @@ and normalization, and then requires that the resulting score and match count
 equal ``pair()`` on the same spectra. If they do not, it raises instead of
 returning assignments that might not be the scorer's.
 
+Exactness: the candidate generation, ordering and greedy rule mirror the
+matchms source reviewed for this module (``CosineGreedy.pair``,
+``ModifiedCosineGreedy.pair`` and ``score_best_matches`` of matchms 0.33). Their
+source is fingerprinted (:data:`REVIEWED_MATCHMS_SOURCE`); if the installed
+matchms differs, assignments are refused rather than inferred. Score and match
+count equality is checked in addition, not relied on alone.
+
+Ties: matchms sorts candidates with a stable mergesort on the product and then
+reverses the order, so among equal products later candidates come first (for
+modified cosine, shifted candidates before unshifted ones, and higher peak
+indices before lower). A peak pair that is eligible both unshifted and shifted
+appears twice; the copy the greedy rule takes first is the one reported.
+
 Only greedy scorers are supported (``CosineGreedy`` and ``ModifiedCosineGreedy``,
 which MassFlow imports as ``ModifiedCosine`` on matchms 0.33); any other scorer
 raises ``AssignmentUnavailable``. With ``ModifiedCosineGreedy``, a precursor
@@ -28,6 +41,8 @@ from typing import Any
 import numpy as np
 
 __all__ = [
+    "DEFAULT_MAX_CANDIDATE_PAIRS",
+    "REVIEWED_MATCHMS_SOURCE",
     "AssignmentUnavailable",
     "PairAssignments",
     "PeakAssignment",
@@ -37,6 +52,37 @@ __all__ = [
 
 class AssignmentUnavailable(ValueError):
     """The scorer's assignments cannot be reported for this pair."""
+
+
+#: SHA-256 of ``inspect.getsource`` of the matchms functions this module mirrors.
+REVIEWED_MATCHMS_SOURCE = {
+    "CosineGreedy.pair": "5367c02abf67cab99ce706e07a865ad25ab90c9f0d4fe66369bd5a7721c9ea27",
+    "ModifiedCosineGreedy.pair": "54480c3ae1eff1b0bd8d0d604c9db948e7ab11ee0fa9556ab4f48c59476187bf",
+    "score_best_matches": "8b2b5c519645f1381c29f5fd19f985a051437e63e8965200071d5c188ec3614a",
+}
+#: Refuse before materializing more candidate pairs than this.
+DEFAULT_MAX_CANDIDATE_PAIRS = 2_000_000
+
+
+def matchms_source_fingerprint() -> dict[str, str]:
+    """SHA-256 of the installed matchms source of the mirrored functions."""
+    import hashlib
+    import inspect
+
+    from matchms.similarity import CosineGreedy, ModifiedCosineGreedy
+    from matchms.similarity.spectrum_similarity_functions import score_best_matches
+
+    def digest(obj: Any) -> str:
+        # numba-compiled functions expose the Python function as ``py_func``.
+        return hashlib.sha256(
+            inspect.getsource(getattr(obj, "py_func", obj)).encode("utf-8")
+        ).hexdigest()
+
+    return {
+        "CosineGreedy.pair": digest(CosineGreedy.pair),
+        "ModifiedCosineGreedy.pair": digest(ModifiedCosineGreedy.pair),
+        "score_best_matches": digest(score_best_matches),
+    }
 
 
 @dataclass(frozen=True)
@@ -70,14 +116,28 @@ class PairAssignments:
     #: Peak indices that are in no assignment, ascending.
     unmatched_reference_indices: tuple[int, ...]
     unmatched_query_indices: tuple[int, ...]
+    #: Intensity of assigned peaks / total intensity, per spectrum, on the
+    #: intensities as passed (``None`` when the total is not positive).
+    explained_intensity_reference: float | None
+    explained_intensity_query: float | None
 
 
 def _peaks(spectrum: Any) -> np.ndarray:
     return np.asarray(spectrum.peaks.to_numpy, dtype=np.float64)
 
 
+def _explained(peaks: np.ndarray, used: set[int]) -> float | None:
+    total = math.fsum(float(v) for v in peaks[:, 1])
+    if not total > 0:
+        return None
+    return math.fsum(float(peaks[i, 1]) for i in used) / total
+
+
 def greedy_assignments(
-    similarity_function: Any, reference: Any, query: Any
+    similarity_function: Any,
+    reference: Any,
+    query: Any,
+    max_candidate_pairs: int = DEFAULT_MAX_CANDIDATE_PAIRS,
 ) -> PairAssignments:
     """Score ``reference`` against ``query`` and return the greedy assignments used.
 
@@ -87,6 +147,17 @@ def greedy_assignments(
     """
     from matchms.similarity.spectrum_similarity_functions import collect_peak_pairs
 
+    if matchms_source_fingerprint() != REVIEWED_MATCHMS_SOURCE:
+        raise AssignmentUnavailable(
+            "the installed matchms greedy scorer differs from the reviewed source; "
+            "its assignments are not inferred"
+        )
+    from matchms.similarity import CosineGreedy, ModifiedCosineGreedy
+
+    if type(similarity_function) not in (CosineGreedy, ModifiedCosineGreedy):
+        raise AssignmentUnavailable(
+            f"assignments are not reported for {type(similarity_function).__name__}"
+        )
     name = type(similarity_function).__name__
     tolerance = float(similarity_function.tolerance)
     mz_power = float(similarity_function.mz_power)
@@ -113,6 +184,29 @@ def greedy_assignments(
             shifts = [0.0]
     else:
         raise AssignmentUnavailable(f"assignments are not reported for {name}")
+
+    if spec1.shape[0] == 0 or spec2.shape[0] == 0:
+        raise AssignmentUnavailable("a spectrum has no peaks")
+    if not (np.any(spec1[:, 1] > 0) and np.any(spec2[:, 1] > 0)):
+        raise AssignmentUnavailable(
+            "a spectrum has no positive intensity; the score is undefined"
+        )
+    # Bound the candidate list before materializing it (same tolerance test as
+    # matchms: |query m/z + shift - reference m/z| <= tolerance, inclusive).
+    estimate = 0
+    for s in shifts:
+        low = np.searchsorted(
+            spec2[:, 0], np.nextafter(spec1[:, 0] - s - tolerance, -np.inf), "left"
+        )
+        high = np.searchsorted(
+            spec2[:, 0], np.nextafter(spec1[:, 0] - s + tolerance, np.inf), "right"
+        )
+        estimate += int(np.sum(high - low))
+    if estimate > max_candidate_pairs:
+        raise AssignmentUnavailable(
+            f"more than {max_candidate_pairs} candidate peak pairs; use a smaller "
+            "tolerance (no peaks were filtered)"
+        )
 
     blocks = []
     for s in shifts:
@@ -150,6 +244,8 @@ def greedy_assignments(
             intensity_power,
             tuple(range(spec1.shape[0])),
             tuple(range(spec2.shape[0])),
+            _explained(spec1, set()),
+            _explained(spec2, set()),
         )
     candidates = np.concatenate(blocks, axis=0)
     # matchms: matching_pairs[np.argsort(matching_pairs[:, 2], kind="mergesort")[::-1], :]
@@ -173,6 +269,10 @@ def greedy_assignments(
     norm2 = float(
         np.sum((spec2[:, 0] ** mz_power * spec2[:, 1] ** intensity_power) ** 2) ** 0.5
     )
+    if not (norm1 * norm2 > 0 and math.isfinite(norm1 * norm2)):
+        raise AssignmentUnavailable(
+            "a spectrum has no positive intensity; the score is undefined"
+        )
     score = total / (norm1 * norm2)
     chosen = [
         PeakAssignment(
@@ -205,4 +305,6 @@ def greedy_assignments(
         intensity_power,
         tuple(i for i in range(spec1.shape[0]) if i not in used1),
         tuple(i for i in range(spec2.shape[0]) if i not in used2),
+        _explained(spec1, used1),
+        _explained(spec2, used2),
     )
