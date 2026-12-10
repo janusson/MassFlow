@@ -5,6 +5,14 @@
 **Verified `main` baseline prior to release-prep PR:** `fd36a149433fd2ddc058b03698412d2ccd04bf53` (includes `#144`, `#145`, `#146`, `#147`, `#148`)
 **Assessment:** Exploratory scope defined. Alpha release qualification is pending hosted CI and a successful `release.yml` qualification run on the exact merged SHA. Tagging and publication require separate owner approval.
 
+> **Current status (2026-12-08).** Sections 1–10 are the historical `0.1.0a1`
+> qualification record and the post-merge review reconciliation; they describe
+> their own SHAs and are not evidence for the present candidate. The current
+> engineering-convergence candidate — exact base and head SHAs, integrated
+> PRs, verification commands and results, and remaining blockers — is in
+> [§11](#11-engineering-convergence-candidate-2026-12-08). It does not change
+> the release scope, scoring mathematics, defaults, or confidence semantics.
+
 ---
 
 ## 1. Supported exploratory release scope (`0.1.0a1`)
@@ -362,3 +370,244 @@ Details: `docs/validation/release-0.1.0a1/logs/c32a4fe/`.
 **Remaining qualification gates:** hosted CI on the final head, a `release.yml`
 qualify run on the exact merged SHA, then the owner steps in §5 and §7 (PyPI
 pending publisher, approval model, tag, publish).
+
+## 10. Post-merge reconciliation of the Gemini swarm review (2026-11-30)
+
+PR #153 was merged by the owner as `a47feb7` (candidate `676e075`). An
+independent Gemini/Antigravity review of `6b59fab` was reconciled afterwards on
+branch `claude/charming-thompson-mwwpck`, commits `1767792`…`7b8aa6a` on top of
+`a47feb7`. These corrections are **not in `a47feb7`**.
+
+- **B-01, mzML polarity.**
+  - The PSI mzML 1.1 mapping allows scan polarity only on the spectrum (directly or
+    via referenceable parameter groups). Genuine ProteoWizard output was already
+    handled.
+  - Pre-1.0 and non-conformant writers put polarity on the nested `scan`; that case
+    produced a cross-polarity match end to end (reproduced).
+  - Fixed: polarity is read at both levels, and contradictions are quarantined.
+- **B-03, query identity.**
+  - The reported label collision was fixed earlier (`100516e`).
+  - A remaining attribution hazard is fixed: the CSV now carries `query_source_id`
+    and `query_source_index`, independent of display labels.
+- **C-01, docs.** Six invalid configuration examples were corrected, and a schema
+  test now covers every documentation block.
+- **C-03, wizard.** Filters are applied only when explicitly enabled, the q-value
+  cutoff is described as uncalibrated, and the default algorithm is `cosine`, as in
+  the model and `init`.
+- **B-02 (#132).** Per-category `rejection_counts` are now in the report sidecar.
+  #137 is not merged.
+- **D-01, memory.** Measured peak RSS is documented. It scales at about 0.5 MiB per
+  MS2 spectrum in a query file (10k queries ≈ 5.1 GiB); split large files. Query
+  batching is deferred.
+- **D-03.** matchms `parsing_utils` imports verified on 0.33.1 (lock) and 0.34.0
+  (unpinned). No vendoring.
+- **A-04.** Already resolved in `abe0b60`. Consensus and cascade are symmetric
+  between Da and ppm, and documented as experimental.
+
+**Verification on `7b8aa6a`:** see `docs/validation/release-0.1.0a1/logs/7b8aa6a/gates.txt`.
+
+- Full suite: 1910 passed, 84.53 % coverage. Core: 426 passed. Scientific: 495 passed.
+- Static checks and strict MkDocs are clean.
+- Frozen MassBank benchmark: zero per-query differences.
+- Installed wheel: lock-pinned and unpinned outcomes are identical, and the unpinned
+  install passes 755 core and scientific tests.
+
+**Not reconciled:**
+
+- The Gemini report and its benchmark artifacts were not available to this session
+  (they were not on the PR, in the repository, Drive or Notion). Only findings
+  described in the owner's instructions were assessed.
+- Gemini's benchmark run is **not verified**.
+
+## 11. Engineering-convergence candidate (2026-12-08)
+
+Consolidated review candidate for the next release step. It integrates the
+outstanding engineering corrections and closes issue #159. It does **not**
+change scoring mathematics, scientific thresholds, FDR or confidence semantics,
+or the fixed 5 ppm chemical-consistency policy. The pipeline's default algorithm
+is unchanged; the interactive wizard now defaults to the same `cosine` value as
+`SimilarityConfig` (it previously disagreed with the pipeline default).
+
+- **Base (`origin/main` at the start, verified by `git ls-remote`):**
+  `a685b859b6190cfb6f85fb1dd074c5ce255d757e` (merge of PR #162).
+- **Current `origin/main` merged in:** `431c146a29087d67050da642a8685f2c88183269`
+  (owner 1.0 vision and terminology; documentation and the `pyproject.toml`
+  description only, no source changes), merged at `bd9f8f3`.
+- **Code head verified below:** `bd9f8f3c2d9fcc319c9c2019836b413c66341bd6`.
+- **Candidate tip:** branch `release/1.0-convergence`. The commits above the
+  verified code head change documentation and validation logs only; they do not
+  alter code.
+- **No PR was merged, no tag was created, and nothing was published.**
+
+### 11.1 Integrated work
+
+| Source | Disposition | Notes |
+| --- | --- | --- |
+| PR #155 (polarity, query identity, rejection counts, release corrections) | Integrated in full | mzML polarity read at spectrum and scan level with contradictions quarantined; `query_source_id`/`query_source_index` exported independently of display labels; per-category `rejection_counts`; corrected docs/config examples and wizard defaults |
+| PR #156 (inert configuration warnings) | Integrated in full | Inert settings are reported instead of silently ignored |
+| PR #157 (SQLite record identity, transaction ownership, legacy ambiguity) | Integrated, reconciled with #162 | `original_id` index, append/merge disambiguation, explicit `disambiguate_record_ids()`, `AmbiguousSpectrumIdError`, transaction-owning write methods. Only the two documentation files conflicted with #162; both descriptions were kept |
+| PR #137 + issue #132 (raw precursor rejection categories and provenance) | Integrated, refined | Distinct `precursor_nan`, `precursor_positive_infinity`, `precursor_negative_infinity`, `precursor_non_positive`, `precursor_non_numeric`; bounded category counts, source-identified JSONL ledger, reference quarantine counts in build lineage. The merged taxonomy replaced main's coarser `precursor_nonfinite`/`nonpositive`/`nonnumeric` |
+| PR #154 (post-alpha maintenance) | Applicable parts integrated | Partial-processing-drop warning + tests, release-process acceptance evidence, historical labelling of `docs/release/1.0-readiness.md`, installed-package tutorial that removes the overstated FDR claim. Applied on top of the merged stack, not cherry-picked verbatim |
+| PR #158 (repository hygiene) | Integrated in full | `.gitignore`/`.repomixignore` for local agent worktrees and dated exports; AGENTS.md corrections |
+| PR #161 (filelock 4.2.1 → 4.3.0) | Deferred | Only `uv.lock` changes, and `filelock` is required solely by the optional `[ml]` (`torch`) extra. The bump is unrelated dependency churn for this candidate and does not touch the core/qualified surface. Its own CI run passed on its base |
+| PR #92, #89, #88, #86, #80 | Unchanged | Advisory preflight and the experimental network stack stay out of scope |
+| Issue #160 | Preserved | #162's staging-file merge, WAL-snapshot publication, and rollback behaviour are retained; the combined tests below re-verify them alongside record identity |
+
+### 11.2 Issue #159 — prepared-library generations
+
+`prepare_library` previously normalized a raw library into
+`<output>/<stem>_library.db|.zarr` and replaced it in place on every rebuild.
+Two sources named `library.msp` collided, and a rebuild could change the rows a
+worker read after run provenance recorded the old library.
+
+A raw library is now normalized into an immutable generation,
+`<output>/libraries/<generation id>/<stem>_library.db|.zarr`, where the id
+hashes:
+
+- the resolved source path,
+- the source content SHA-256,
+- the processing fingerprint (processing semantics revision 7), and
+- the storage backend.
+
+Details:
+
+- Builds stage inside the generation root and publish with one atomic directory
+  rename after the store is validated and the source is re-hashed. The source
+  changing mid-build raises `LibrarySourceChangedError` and publishes nothing.
+- A generation is never replaced. A concurrent build of the same id validates
+  and reuses the published generation; a different id is a different directory,
+  so an active run's `LibrarySpec` keeps reading its own data.
+- Superseded generations are retained. There is no automatic deletion; remove a
+  generation directory only when no run uses it.
+- `LibrarySpec` carries `managed_generation` and the generation's source
+  `managed_source_sha256`. The per-file sidecar
+  (`library.store.managed_generation` / `source_sha256`), `run_provenance.json`
+  (`prepared_library`), and `library_builds.details` name the same generation and
+  source digest that the workers opened.
+- A published generation is validated against the manifest it was published
+  with: the manifest's `spectrum_count` must match the store, and a missing,
+  truncated, or empty store is reported instead of being opened (opening would
+  create a SQLite schema or Zarr group inside the immutable directory).
+- User-supplied `.db`/`.sqlite`/`.zarr` stores are still opened where the user
+  put them, their records are never reprocessed or rewritten, and they report
+  `managed_generation: null`. Opening a SQLite store still applies MassFlow's
+  own additive schema/index upgrade in place (as documented at the top of
+  `database.py`), so a read-only library file must be writable or copied first.
+- Zarr and hybrid generations keep their companion arrays inside the same
+  immutable directory. No new storage architecture or cleanup policy was added.
+
+Behaviour change to note for users: prepared caches written by earlier versions
+at the old `<stem>_library.*` paths are no longer reused. They are left on disk
+and can be deleted manually.
+
+### 11.3 Regression tests added
+
+- `tests/test_library.py`: same-basename sources in one output directory get
+  distinct generations and read their own data; processing changes and source
+  edits publish new generations while the earlier one stays readable; backend
+  switches publish separate SQLite/hybrid/pure-Zarr generations; a failed or
+  interrupted publication leaves the previous generation and publishes nothing;
+  retry publishes once; a source mutated mid-preparation is rejected; the
+  manifest binds source path, content SHA-256, fingerprint, backend, and count;
+  reuse does not rewrite generation files; a generation whose store lost rows is
+  rejected against its manifest; a zero-byte or empty store is rejected without
+  being re-initialized. The old mutable-cache tests (in-place rebuild, promotion
+  rollback, companion removal) were replaced, not weakened.
+- `tests/test_db_combined_correctness.py`: real SQLite + real CLI — merge with a
+  record id shared by two inputs yields unique ids that each resolve to their
+  own precursor; a merged store still annotates end to end; `db build` append
+  keeps ids unique; a failed identity repair preserves the existing destination
+  and records no lineage; an ambiguous legacy store fails annotation closed
+  without rewriting it.
+- Existing #157/#162 suites (`test_database.py`, `test_db_lineage.py`,
+  `test_cli_db_merge_atomicity.py`, `test_zarr_hybrid.py`) were re-run unchanged
+  against the combined tree.
+
+### 11.4 Verification actually run on `bd9f8f3`
+
+All commands were run from the candidate worktree on macOS 27 arm64, Python
+3.13.18, with `uv sync --all-extras --frozen`.
+
+| Command | Exit | Result |
+| --- | --- | --- |
+| `uv run pytest --cov=src/MassFlow --cov-report=xml --cov-fail-under=80 -v` | 0 | 1988 passed, 8 skipped, 35 deselected; coverage 84.89% |
+| `uv run pytest -m scientific -v` | 0 | 495 passed |
+| `uv run pytest -m core -v` | 0 | 485 passed |
+| `uv run ruff check .` | 0 | clean |
+| `uv run ruff format --check .` | 0 | 177 files formatted |
+| `uv run mypy .` | 0 | no issues in 186 files |
+| `uv lock --check` | 0 | lock in sync (unchanged) |
+| `uv run mkdocs build --strict` | 0 | built |
+| `git diff --check` | 0 | clean on the working tree and on `origin/main...HEAD` |
+| targeted storage/backend suites (`test_zarr_hybrid`, `test_zarr_store`, `test_storage_contract`, `test_library`, `test_cli_library_build`, `test_fragment_window`, `test_retention_cache_integration`, `test_charge_adduct_consistency`, `test_spectral_record_provenance`, `test_retention_time_units`, `test_db_combined_correctness`, `test_cli_db_merge_atomicity`, `test_database`) | 0 | 401 passed, 1 deselected |
+
+### 11.5 Installed-artifact verification
+
+`uv build` produced `dist/massflow_msms-0.1.0a1-py3-none-any.whl`
+(SHA-256 `d1dbf79b9acf3b1a98fa3fd72fe6b11bdba5a1a486bd45eac68d08bffcd9cad5`) and
+the sdist. The wheel was installed without extras into a fresh Python 3.13
+virtual environment outside the checkout (`/tmp/massflow-final-venv`):
+
+- the package imported from that environment's `site-packages`; core does not
+  require RDKit directly and the streaming protobuf modules imported;
+- `massflow --help` and `massflow init` succeeded;
+- `massflow db build` produced real stores and `massflow db inspect` reported
+  their configuration; `massflow db merge` then merged two stores after a record
+  id was forced to collide: the destination held four records with four unique
+  ids and each precursor stayed with its own spectrum;
+- `massflow annotate` over a raw MSP library published one generation and wrote
+  a sidecar and `run_provenance.json` whose `prepared_library` names that
+  generation; the report status was the expected `degraded` (`decoy_null_empty`,
+  `fdr_uncalibrated`) for a two-spectrum library;
+- a second source also named `library.msp`, in a different directory, produced a
+  second generation; both specs kept reading their own compound names;
+- editing the source produced a third generation with the new record while the
+  first generation still read its original two records; rerunning the unchanged
+  source left every published manifest byte-identical;
+- `storage_backend: hybrid` published a generation containing
+  `generation.json`, the SQLite metadata store, and its paired `.zarr`;
+- pointing `library_path` at a user-supplied `.db` opened it in place, reported
+  `managed_generation: null`, and created no generation directory;
+- truncating the published generation's store and rerunning exited 1 with
+  `not a usable SQLite database` and left the file at zero bytes (it was not
+  re-initialized), and deleting a stored row made the next run exit 1 with
+  `manifest records 2 spectra but the store has 1`.
+
+### 11.6 Hosted CI status
+
+- `main` at `a685b85` (run `47852582786`) is reported as a failure because the
+  `test (macos-latest, 3.13)` job was **cancelled with zero recorded steps**;
+  Linux tests, lint/lockfile, smoke, and the installed-wheel contract all
+  passed. A job that never started a step is an infrastructure/queue signal, not
+  an application failure. This candidate's local run is macOS arm64, so the
+  macOS suite has been exercised here.
+- Local failures were fixed rather than retried: the two integration problems
+  found on the combined tree were (a) `zarr`/`hybrid` generations being validated
+  before their manifest was written, and (b) tests asserting the old mutable
+  cache paths, both corrected above.
+- **Hosted CI on the candidate head `a395bdc45621a30c723a90f769bc382f1d5bc414`
+  (run `48093021030`) passed every job:** `lockfile-and-lint`, `smoke`,
+  `installed-wheel-contract`, `test (ubuntu-latest, 3.13)`, and
+  `test (macos-latest, 3.13)` (8m13s). That is the first full macOS run on the
+  candidate and confirms the earlier macOS cancellations were queue/infrastructure
+  rather than application defects. The commit above `a395bdc` updates this file
+  only.
+- An independent review of the branch found one real defect on the generation
+  reuse path (a damaged generation was trusted and a zero-byte store was
+  re-opened, re-creating its schema and allowing an all-Unknown success). It is
+  fixed and covered by the manifest/completeness checks and tests above.
+
+### 11.7 Remaining blockers (owner action)
+
+1. **Merge/release authorization.** The branch is a draft candidate. No merge,
+   tag, publication, or issue closure was performed; PRs #154–#158 and #137
+   remain open for the owner to close or redirect after review.
+2. **Hosted CI on the pushed head**, including the macOS job. The a685b85 macOS
+   cancellation must be re-observed on a run where the job actually starts.
+3. **`release.yml` qualification** on the exact merged SHA, then the publication
+   prerequisites already listed in §5 and §7 (PyPI trusted publisher, release
+   environment reviewer model, tag, publish).
+4. **Dependency bump #161** stays a separate, optional-ML-only decision.
+5. **Generation retention** is intentionally manual; long-lived output
+   directories accumulate one directory per distinct source content,
+   processing fingerprint, and backend.

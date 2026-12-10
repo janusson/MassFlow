@@ -193,7 +193,9 @@ the intended window; no automatic factor-of-60 change is made to saved settings.
 The per-file report records the original tolerance and its effective seconds value.
 
 Unit-aware normalization changes prepared-library metadata. MassFlow-managed raw
-file caches rebuild once. Existing explicit SQLite/Zarr libraries are not rewritten;
+file generations are rebuilt only when the source content, the processing
+fingerprint, or the backend changes; a generation an active run opened is never
+rewritten. Existing explicit SQLite/Zarr libraries are not rewritten;
 rebuild legacy libraries from the original files into new destinations before
 relying on retention-time filtering. A unit lost before storage cannot be recovered
 from its plain numeric value. Retention-time comparison also requires comparable
@@ -203,6 +205,6 @@ The current implementation uses processing-semantics revision 7. It includes
 the precursor, fragment-window, charge/adduct, and record-identity corrections
 from revision 4, canonical seconds and source-unit evidence (revision 5),
 duplicate-fragment quarantine (revision 6), and mzML native IDs and scan
-polarity (revision 7). Managed caches from any predecessor rebuild once; the
-next unchanged run reuses the replacement. Explicit persistent stores retain
-the manual-rebuild requirement above.
+polarity (revision 7). A managed generation from any predecessor is not reused
+and a new generation is published instead; the next unchanged run reuses it.
+Explicit persistent stores retain the manual-rebuild requirement above.

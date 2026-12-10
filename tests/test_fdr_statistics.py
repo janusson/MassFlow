@@ -683,8 +683,12 @@ class TestCascadeEngineNull:
 
 
 class TestExecutionModeEquivalence:
-    """Single-file, multi-file, and streaming-library runs must produce
-    identical q-values and identical small-library decisions."""
+    """Single-file and multi-file (worker) runs must produce identical
+    q-values and identical small-library decisions.
+
+    The reference library is streamed from its prepared store in every mode,
+    so the true library size always comes from the parent's store build.
+    """
 
     N_LIBRARY = 12
     QUERY_ID = "exp_query_0"
@@ -698,7 +702,7 @@ class TestExecutionModeEquivalence:
         ]
         return hits
 
-    def _config(self, tmp_path: Path, streaming: bool = False) -> MassFlowConfig:
+    def _config(self, tmp_path: Path) -> MassFlowConfig:
         query_path = tmp_path / "experimental.mgf"
         query_path.touch()
         library_path = tmp_path / "library.msp"
@@ -709,14 +713,13 @@ class TestExecutionModeEquivalence:
                 input_path=query_path,
                 library_path=library_path,
                 format="mgf",
-                streaming_threshold_mb=0 if streaming else 500,
             ),
             similarity=SimilarityConfig(fdr_threshold=1.0, min_score=0.0),
         )
 
-    def _run_pipeline(self, config: MassFlowConfig, fake_engine) -> dict:
+    def _run_pipeline(self, config: MassFlowConfig, fake_engine) -> tuple[dict, list]:
         """Run run_annotation_pipeline with a fake engine and return the
-        exported per-query q-values from the saved results."""
+        exported per-query q-values plus the per-file execution results."""
         from MassFlow.workflow import run_annotation_pipeline
 
         library = [
@@ -728,7 +731,12 @@ class TestExecutionModeEquivalence:
         library_path = Path(config.input.library_path)
 
         def mock_load(
-            path, file_format=None, rejection_reporter=None, *, assign_record_ids=False
+            path,
+            file_format=None,
+            rejection_reporter=None,
+            *,
+            assign_record_ids=False,
+            diagnostic_reporter=None,
         ):
             if Path(path) == library_path:
                 return iter(library)
@@ -741,14 +749,14 @@ class TestExecutionModeEquivalence:
                     side_effect=lambda spectra, config, **kwargs: spectra,
                 ):
                     with patch("MassFlow.workflow.io.save_match_results") as mock_save:
-                        run_annotation_pipeline(config)
+                        run_results = run_annotation_pipeline(config)
 
         assert mock_save.call_count >= 1
         # For multi-file runs every file saves its own results; they share
         # the same synthetic query, so the last call's results represent
         # the run.
         results = mock_save.call_args.args[0]
-        return {r["query_id"]: r["q_value"] for r in results}
+        return {r["query_id"]: r["q_value"] for r in results}, run_results
 
     def test_single_file_and_multi_file_q_values_identical(self, tmp_path) -> None:
         """The single-file path (no _init_worker) and the worker path must
@@ -758,7 +766,7 @@ class TestExecutionModeEquivalence:
         # --- Single-file run ------------------------------------------------
         hits = self._engine_hits(self.QUERY_ID)
         fake_engine = _FakeEngine(hits)
-        single_q = self._run_pipeline(self._config(tmp_path), fake_engine)
+        single_q, _ = self._run_pipeline(self._config(tmp_path), fake_engine)
 
         # --- Multi-file run (two files; worker-initialized) ------------------
         results_dir = tmp_path / "multi"
@@ -773,32 +781,31 @@ class TestExecutionModeEquivalence:
             mock_executor.return_value.__enter__.return_value = ThreadPoolExecutor(
                 max_workers=2
             )
-            multi_q = self._run_pipeline(config, fake_engine)
+            multi_q, _ = self._run_pipeline(config, fake_engine)
 
         assert set(single_q) == set(multi_q)
         for query_id in single_q:
             assert single_q[query_id] == pytest.approx(multi_q[query_id])
 
-    def test_streaming_library_knows_true_size(self, tmp_path) -> None:
-        """Streaming mode (parent cannot load the library) must still derive
-        the true library size from the counted iterator and produce the same
-        q-values as the non-streaming path."""
+    def test_streamed_library_reports_its_true_size(self, tmp_path) -> None:
+        """The streamed reference library must report its true size in the
+        FDR provenance, so the small-library decision is not made on an
+        unknown or zero size."""
         hits = self._engine_hits(self.QUERY_ID)
 
-        # Non-streaming reference run
         fake_engine = _FakeEngine(hits)
-        normal_q = self._run_pipeline(
-            self._config(tmp_path, streaming=False), fake_engine
+        single_q, single_results = self._run_pipeline(
+            self._config(tmp_path), fake_engine
         )
 
-        # Streaming run: threshold 0 MB -> stream_library=True -> parent
-        # never loads the library; workers count it while searching.
-        fake_engine = _FakeEngine(hits)
-        streaming_q = self._run_pipeline(
-            self._config(tmp_path, streaming=True), fake_engine
-        )
-
-        assert normal_q == pytest.approx(streaming_q)
+        assert len(single_results) == 1
+        assert single_results[0].fdr_summary["library_size"] == self.N_LIBRARY
+        assert single_results[0].fdr_summary["n_competing_queries"] == 1
+        assert any(
+            "Small reference library" in warning
+            for warning in single_results[0].warnings
+        ), single_results[0].warnings
+        assert set(single_q) == {self.QUERY_ID}
 
 
 # ---------------------------------------------------------------------------

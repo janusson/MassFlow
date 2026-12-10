@@ -19,12 +19,11 @@ import hashlib
 import json
 import logging
 import os
-import shutil
 import tempfile
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Iterable, Iterator, Optional, Sequence
+from typing import Any, Callable, Iterable, Iterator, Optional, TextIO
 
 import numpy as np
 import polars as pl
@@ -69,88 +68,6 @@ def temporary_directory(parent: Path, prefix: str) -> Iterator[Path]:
     """
     with tempfile.TemporaryDirectory(prefix=prefix, dir=parent) as directory:
         yield Path(directory)
-
-
-def _remove_path(path: Path) -> None:
-    """Remove a file, symlink, or directory if it exists."""
-    if path.is_dir() and not path.is_symlink():
-        shutil.rmtree(path)
-    else:
-        path.unlink(missing_ok=True)
-
-
-def promote_cache_resources(
-    resources: Sequence[tuple[Optional[Path], Path]], parent: Path
-) -> None:
-    """Promote staged cache resources as one rollback-capable transaction.
-
-    A ``None`` staged path means the destination is obsolete and should be
-    removed as part of the same transaction. All staged resources and
-    destinations must be on the same filesystem to support atomic replacement.
-
-    Parameters
-    ----------
-    resources : Sequence[tuple[Optional[Path], Path]]
-        Ordered staged-source and destination pairs. A missing source removes
-        its destination transactionally.
-    parent : Path
-        Existing directory used to store temporary rollback backups.
-
-    Returns
-    -------
-    None
-        The operation completes without a return value. On failure, previous
-        destinations are restored before the original exception is raised.
-
-    Examples
-    --------
-    >>> promote_cache_resources([(Path("stage/store.db"), Path("cache/store.db"))], Path("cache"))
-    """
-    backup_directory = Path(
-        tempfile.mkdtemp(prefix=".massflow-cache-backup-", dir=parent)
-    )
-    backups: list[tuple[Path, Path]] = []
-    installed: list[Path] = []
-    rollback_error: Optional[BaseException] = None
-    try:
-        for _, destination in resources:
-            if destination.exists() or destination.is_symlink():
-                backup_path = backup_directory / destination.name
-                os.replace(destination, backup_path)
-                backups.append((backup_path, destination))
-        for staged_path, destination in resources:
-            if staged_path is not None:
-                os.replace(staged_path, destination)
-                installed.append(destination)
-    except BaseException:
-        for destination in reversed(installed):
-            try:
-                _remove_path(destination)
-            except BaseException as error:
-                rollback_error = error
-                break
-        if rollback_error is None:
-            for backup_path, destination in reversed(backups):
-                if backup_path.exists() or backup_path.is_symlink():
-                    try:
-                        os.replace(backup_path, destination)
-                    except BaseException as error:
-                        rollback_error = error
-                        break
-        if rollback_error is not None:
-            logger.exception(
-                "Could not fully restore the prior prepared library cache; "
-                "the backup remains at %s",
-                backup_directory,
-            )
-            raise RuntimeError(
-                "Prepared library promotion failed and rollback was incomplete; "
-                f"the previous cache backup remains at {backup_directory}."
-            ) from rollback_error
-        raise
-    finally:
-        if rollback_error is None:
-            shutil.rmtree(backup_directory, ignore_errors=True)
 
 
 PROPRIETARY_FORMATS = {".raw", ".d", ".wiff", ".lcd", ".t2d", ".baf"}
@@ -226,6 +143,35 @@ def is_loadable_spectral_input(path: Path) -> bool:
 quarantine_logger = logging.getLogger("quarantine")
 
 
+class RawRejectionLedger:
+    """Stream complete raw-ingestion rejection events without retaining them in RAM."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self.count = 0
+        self._handle: Optional[TextIO] = None
+
+    def __enter__(self) -> "RawRejectionLedger":
+        return self
+
+    def record(self, event: RejectionEvent) -> None:
+        """Append one rejection; materialize the ledger only when needed."""
+        if self._handle is None:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            self._handle = self.path.open("w", encoding="utf-8")
+        self._handle.write(json.dumps(event.as_dict(), sort_keys=True) + "\n")
+        self.count += 1
+
+    def close(self) -> None:
+        """Close the output handle, if any."""
+        if self._handle is not None:
+            self._handle.close()
+            self._handle = None
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        self.close()
+
+
 def _validate_spectra_iterator(
     spectra: Iterable[Spectrum],
     source_path: Path,
@@ -264,7 +210,7 @@ def _validate_spectra_iterator(
     Spectrum
         A valid spectrum object that has passed all checks.
     """
-    for spectrum in spectra:
+    for source_index, spectrum in enumerate(spectra):
         if spectrum is None:
             continue
 
@@ -288,27 +234,44 @@ def _validate_spectra_iterator(
         rejection_reason = ""
         diagnostic_reason = DiagnosticReason.INPUT_INVALID
 
-        # 1. Precursor Check
-        precursor_mz = spectrum.get("precursor_mz")
-        if precursor_mz is None:
+        # 0. Contradictory polarity declarations (mzML reader) fail closed.
+        polarity_conflict = spectrum.get("massflow_polarity_conflict")
+        if polarity_conflict:
             is_valid = False
-            rejection_reason = "Missing precursor_mz"
-            diagnostic_reason = DiagnosticReason.PRECURSOR_MISSING
-        else:
-            try:
-                precursor_value = float(precursor_mz)
-                if not np.isfinite(precursor_value):
-                    is_valid = False
-                    rejection_reason = f"Non-finite precursor_mz: {precursor_mz}"
-                    diagnostic_reason = DiagnosticReason.PRECURSOR_NONFINITE
-                elif precursor_value <= 0:
-                    is_valid = False
-                    rejection_reason = f"Non-positive precursor_mz: {precursor_mz}"
-                    diagnostic_reason = DiagnosticReason.PRECURSOR_NONPOSITIVE
-            except (ValueError, TypeError):
+            rejection_reason = f"Conflicting polarity metadata: {polarity_conflict}"
+            diagnostic_reason = DiagnosticReason.POLARITY_CONFLICT
+
+        # 1. Precursor check, reached only if the spectrum passed the polarity
+        # gate: a contradictory declaration is rejected on that reason alone.
+        if is_valid:
+            precursor_mz = spectrum.get("precursor_mz")
+            if precursor_mz is None:
                 is_valid = False
-                rejection_reason = f"Non-numeric precursor_mz: {precursor_mz}"
-                diagnostic_reason = DiagnosticReason.PRECURSOR_NONNUMERIC
+                rejection_reason = "Missing precursor_mz"
+                diagnostic_reason = DiagnosticReason.PRECURSOR_MISSING
+            else:
+                try:
+                    precursor_value = float(precursor_mz)
+                    if np.isnan(precursor_value):
+                        is_valid = False
+                        rejection_reason = f"Non-finite precursor_mz: {precursor_mz}"
+                        diagnostic_reason = DiagnosticReason.PRECURSOR_NAN
+                    elif np.isposinf(precursor_value):
+                        is_valid = False
+                        rejection_reason = f"Non-finite precursor_mz: {precursor_mz}"
+                        diagnostic_reason = DiagnosticReason.PRECURSOR_POSITIVE_INFINITY
+                    elif np.isneginf(precursor_value):
+                        is_valid = False
+                        rejection_reason = f"Non-finite precursor_mz: {precursor_mz}"
+                        diagnostic_reason = DiagnosticReason.PRECURSOR_NEGATIVE_INFINITY
+                    elif precursor_value <= 0:
+                        is_valid = False
+                        rejection_reason = f"Non-positive precursor_mz: {precursor_mz}"
+                        diagnostic_reason = DiagnosticReason.PRECURSOR_NON_POSITIVE
+                except (ValueError, TypeError):
+                    is_valid = False
+                    rejection_reason = f"Non-numeric precursor_mz: {precursor_mz}"
+                    diagnostic_reason = DiagnosticReason.PRECURSOR_NON_NUMERIC
 
         # 2. Peaks Check
         if is_valid:
@@ -346,9 +309,16 @@ def _validate_spectra_iterator(
                         reason=diagnostic_reason,
                         detail=rejection_reason,
                         spectrum_id=(
-                            str(spectrum.get("id") or spectrum.get("spectrum_id") or "")
+                            str(
+                                spectrum.get("id")
+                                or spectrum.get("spectrum_id")
+                                or spectrum.get("scans")
+                                or ""
+                            )
                             or None
                         ),
+                        source_path=str(source_path),
+                        source_ordinal=source_index,
                     )
                 )
             quarantine_logger.warning(
@@ -357,12 +327,84 @@ def _validate_spectra_iterator(
             )
 
 
+def file_sha256(path: Path, chunk_size: int = 1024 * 1024) -> str:
+    """Return the SHA-256 digest of a file's content.
+
+    Parameters
+    ----------
+    path : Path
+        File to read. Missing or unreadable files raise the usual OS error.
+    chunk_size : int, default=1048576
+        Streaming read size, so large libraries are never loaded at once.
+
+    Returns
+    -------
+    str
+        Lowercase hexadecimal digest.
+
+    Examples
+    --------
+    >>> len(file_sha256(Path("library.msp")))
+    64
+    """
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(chunk_size), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def publish_prepared_generation(
+    staging_directory: Path,
+    generation_directory: Path,
+    manifest: dict[str, Any],
+    manifest_name: str,
+) -> bool:
+    """Write a prepared-library manifest and atomically publish its directory.
+
+    The staging directory must be complete and validated by the caller. Its
+    write into the manifest plus one directory rename is the publication
+    boundary; a reader either sees the previous state or the whole generation.
+
+    Parameters
+    ----------
+    staging_directory : Path
+        Validated staging directory on the destination's filesystem.
+    generation_directory : Path
+        Final immutable generation directory.
+    manifest : dict
+        JSON-serializable generation manifest.
+    manifest_name : str
+        File name of the manifest inside the generation directory.
+
+    Returns
+    -------
+    bool
+        ``True`` when this call published the generation; ``False`` when a
+        concurrent preparation published the same directory first, in which
+        case the staging directory is left for the caller to discard.
+
+    Examples
+    --------
+    >>> publish_prepared_generation(stage, final, {"generation": "id"}, "generation.json")  # doctest: +SKIP
+    """
+    (staging_directory / manifest_name).write_text(
+        json.dumps(manifest, indent=2, sort_keys=True) + "\n"
+    )
+    try:
+        os.replace(staging_directory, generation_directory)
+    except OSError:
+        if not generation_directory.is_dir():
+            raise
+        return False
+    return True
+
+
 def _assign_library_record_ids(
     spectra: Iterable[Spectrum], source_path: Path
 ) -> Iterator[Spectrum]:
     """Clone library records with source locators and unambiguous per-file IDs."""
-    with source_path.open("rb") as handle:
-        source_sha256 = hashlib.file_digest(handle, "sha256").hexdigest()
+    source_sha256 = file_sha256(source_path)
     seen_ids: set[str] = set()
     # Source ordinals precede validation/filtering; chemistry never keys records.
     for source_index, spectrum in enumerate(spectra):
@@ -452,6 +494,48 @@ _MZML_POLARITY_TERMS: dict[str, str] = {
 }
 
 
+def _mzml_declared_polarity(
+    raw_spectrum: dict[str, Any], charge: Any
+) -> tuple[Optional[str], Optional[str]]:
+    """Resolve the declared scan polarity of one pyteomics mzML spectrum.
+
+    The mzML 1.1 mapping places scan polarity (children of MS:1000465) on the
+    spectrum, directly or through a referenceable parameter group (resolved by
+    pyteomics). Pre-1.0 and mapping-violating writers put it on the nested
+    ``scan`` element, so both levels are read. Contradictions are reported,
+    never resolved by picking one declaration: both polarities declared, or a
+    positive scan with a negative signed charge state. An unsigned
+    ``charge state=1`` in a negative scan is the converter norm, not a conflict.
+
+    Returns
+    -------
+    tuple
+        ``(polarity, conflict)``: ``polarity`` is "positive", "negative" or
+        None; ``conflict`` is a reason string or None.
+    """
+    declared: set[str] = {
+        mode for term, mode in _MZML_POLARITY_TERMS.items() if term in raw_spectrum
+    }
+    scan_list = raw_spectrum.get("scanList")
+    scans = scan_list.get("scan", []) if isinstance(scan_list, dict) else []
+    # One iteration per scan record of a single spectrum (usually one).
+    for scan in scans if isinstance(scans, list) else [scans]:
+        if isinstance(scan, dict):
+            declared.update(
+                mode for term, mode in _MZML_POLARITY_TERMS.items() if term in scan
+            )
+    if len(declared) > 1:
+        return None, "both positive and negative scan polarity declared"
+    polarity = declared.pop() if declared else None
+    try:
+        signed_charge = int(charge) if charge is not None else None
+    except (TypeError, ValueError):
+        signed_charge = None
+    if polarity == "positive" and signed_charge is not None and signed_charge < 0:
+        return None, f"positive scan polarity with charge state {signed_charge}"
+    return polarity, None
+
+
 def _mzml_spectra_with_native_identity(path: Path) -> Iterator[Spectrum]:
     """Load MS2 mzML spectra, keeping the native spectrum ID and scan polarity.
 
@@ -479,13 +563,13 @@ def _mzml_spectra_with_native_identity(path: Path) -> Iterator[Spectrum]:
                 # the original ID (see _assign_library_record_ids).
                 metadata["id"] = str(native_id)
                 metadata["massflow_native_id"] = str(native_id)
-            declared_modes = {
-                mode
-                for term, mode in _MZML_POLARITY_TERMS.items()
-                if term in raw_spectrum
-            }
-            if len(declared_modes) == 1:
-                metadata["ionmode"] = declared_modes.pop()
+            polarity, conflict = _mzml_declared_polarity(
+                raw_spectrum, metadata.get("charge")
+            )
+            if conflict is not None:
+                metadata["massflow_polarity_conflict"] = conflict
+            elif polarity is not None:
+                metadata["ionmode"] = polarity
             mz, intensities = sort_by_mz(
                 mz=np.asarray(raw_spectrum["m/z array"], dtype=np.float64),
                 intensities=np.asarray(
@@ -584,7 +668,6 @@ def load_spectra(
     # Step 2: Determine loading function
     ext = path.suffix.lower()
     fmt = (file_format or ext.lstrip(".")).lower()
-    loader = None
     # Disable matchms internal harmonization to allow MassFlow's processing module to handle it
 
     if fmt == "mzml":
@@ -689,8 +772,18 @@ def _build_results_dataframe(
 
     if query_spectra is not None:
         q_ids, q_mzs, query_times_seconds, query_time_sources = [], [], [], []
+        q_source_ids: list[Optional[str]] = []
+        q_source_indices: list[Optional[int]] = []
         for q in query_spectra:
             q_ids.append(str(q.get("id")))
+            source_id = q.get("massflow_source_id")
+            q_source_ids.append(None if source_id is None else str(source_id))
+            source_index = q.get("massflow_source_index")
+            q_source_indices.append(
+                source_index
+                if isinstance(source_index, int) and not isinstance(source_index, bool)
+                else None
+            )
             q_mzs.append(_optional_float(q.get("precursor_mz")))
             normalized_time = normalize_retention_time(q)
             query_times_seconds.append(normalized_time.get("retention_time"))
@@ -705,6 +798,8 @@ def _build_results_dataframe(
         base_df = pl.DataFrame(
             {
                 "query_id": q_ids,
+                "query_source_id": q_source_ids,
+                "query_source_index": q_source_indices,
                 "query_precursor_mz": q_mzs,
                 "query_retention_time": query_times_seconds,
                 "query_retention_time_seconds": query_times_seconds,
@@ -713,6 +808,8 @@ def _build_results_dataframe(
             },
             schema={
                 "query_id": pl.Utf8,
+                "query_source_id": pl.Utf8,
+                "query_source_index": pl.Int64,
                 "query_precursor_mz": pl.Float64,
                 "query_retention_time": pl.Float64,
                 "query_retention_time_seconds": pl.Float64,

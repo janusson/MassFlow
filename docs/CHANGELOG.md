@@ -18,6 +18,47 @@ Unreleased section and current documentation take precedence.
   committed pages that still live in a write-ahead log are included, and the
   published file is a self-contained rollback-journal database. Zarr output
   keeps its previous direct-write behaviour.
+- **Merged and appended record identity:** `db merge`, `db build` append, and
+  `SpectralDatabase.add_spectra()` disambiguate only IDs affected by the current
+  input. A non-unique `spectra.original_id` index supports targeted duplicate
+  checks; IDs from unrelated records are not rewritten. Legacy stores are never
+  repaired on open. Identity lookup and spectrum iteration fail explicitly when
+  a legacy store contains duplicate non-empty IDs; empty or absent identifiers
+  are not identities and resolve to "not found" instead of an ambiguity error.
+  `disambiguate_record_ids()` remains an explicit operation.
+- **SQLite transaction ownership:** write methods reject an already-active
+  caller transaction before mutation and commit or roll back only their own
+  operation. For legacy records without a `massflow_original_id` key, explicit
+  repair preserves the pre-rewrite stored ID as the earliest available recorded
+  identifier; this is not an independently verified source-file identity.
+- **Hybrid storage boundary:** SQLite metadata/reference rows roll back on
+  failed appends, but previously appended Zarr arrays can remain unreachable.
+  Hybrid append is logically consistent, not physically atomic across SQLite and
+  Zarr; orphaned arrays are not automatically reclaimed.
+- **Managed library generations:** preparing a raw library from `annotate` now
+  publishes an immutable generation under `<output>/libraries/<generation id>/`
+  instead of overwriting `<stem>_library.db|.zarr`. The id binds the resolved
+  source path, the source content SHA-256, the processing fingerprint and the
+  backend, so two libraries with the same basename no longer collide and a
+  rebuilt source cannot change what an active run's workers read. A generation
+  is published only after it is validated and the source is re-hashed; a source
+  that changes mid-build is rejected, and superseded generations are retained.
+- A file in which processing drops only some query spectra now records a warning
+  in the result and report sidecar. The warning gives the processing-drop count
+  separately from input-validation rejections. Previously only the merged
+  `spectra_rejected` count showed the loss. A total drop remains a file failure.
+
+### Documentation
+
+- The getting-started tutorial now runs entirely against the installed package,
+  using self-contained synthetic files, and states the exploratory scope. It
+  replaces a source-checkout walkthrough with an invalid configuration key and
+  overstated FDR claims.
+- `RELEASE_PROCESS.md` adds the acceptance criteria of issue #109 that the
+  automated gates do not cover, and explains that publish mode uploads newly
+  built artifacts and why the sdist hash can vary.
+- `docs/release/1.0-readiness.md` is labelled as a historical record of
+  October 2026, separate from the current `0.1.0a1` qualification.
 
 ## [0.1.0a1] - 2026-11-17
 
@@ -42,6 +83,35 @@ Unreleased section and current documentation take precedence.
   candidate). MassFlow now records the scan term as `ionmode`, which takes
   precedence over an unsigned charge state. The reader keeps the declared charge;
   metadata cleaning (matchms `correct_charge`) then re-signs it to match `ionmode`.
+- **mzML polarity at every declared level; conflicts fail closed:** the reader
+  takes scan polarity from the spectrum, its referenceable parameter groups, and the
+  nested `scan` element (pre-1.0 and non-conformant writers). A spectrum declaring
+  both polarities, or a positive scan with a negative signed charge, is
+  quarantined (`Conflicting polarity metadata`, diagnostic `polarity_conflict`)
+  instead of being resolved arbitrarily. End-to-end tests confirm that a
+  negative-mode query with scan-level polarity and an unsigned charge never pairs
+  with a positive `[M+H]+` reference.
+- **Query source identity is exported separately from display labels:** new
+  CSV columns `query_source_id` (the input identifier, blank if none) and
+  `query_source_index` (reader position before quarantine). A file repeating an
+  identifier yields deduplicated labels such as `dup_1`, which previously could be
+  mistaken for a different source record named `dup_1`.
+- **Configuration wizard writes what the user chose:** minimum-peak and absolute
+  intensity filters are asked as explicit yes/no choices (off by default), so a
+  typed threshold is never silently inert. The q-value cutoff is described as an
+  uncalibrated target-decoy diagnostic, not an "FDR threshold". The default
+  algorithm is `cosine`, matching the model default and `massflow init`.
+  Experimental engines, backends and the `mztab` export are labelled as such.
+- **Documentation examples validate:** copy-paste examples used non-existent keys
+  (`input.file_path`, `similarity.tolerance_unit`) or set the query `format` to
+  `sqlite`. Every configuration block in the docs is now checked against the strict
+  schema by `tests/test_docs_config_examples.py`.
+- **Rejection categories reach the report sidecar (#132):** the per-file
+  `.report.yaml` now carries `rejection_counts` by category (for example
+  `Non-finite precursor_mz`, `Missing precursor_mz`, `Conflicting polarity
+  metadata`, physical-integrity and processing drops) beside the existing total.
+  Previously categories appeared only in the quarantine log or the opt-in
+  diagnostics file. PR #137's broader lineage changes are not merged.
 - **Native IDs are file-local:** mzML native IDs label query results. Library
   ingestion does not use them as record IDs, because they repeat across
   acquisitions; it keeps the generated content/ordinal ID and stores the native ID
@@ -191,6 +261,7 @@ Unreleased section and current documentation take precedence.
 - **Worker-owned library backends (multiprocessing redesign):** the annotation engine no longer serializes the full processed reference library (and its decoys) into every `ProcessPoolExecutor` worker. `MassFlow.library.prepare_library` normalizes raw-format libraries into a worker-openable store in the parent (store inputs such as `.db`/`.zarr` are used directly), and only a compact `LibrarySpec` (path/kind/backend, ~185 B pickled) crosses the process boundary. Workers open the store themselves and stream processed spectra in bounded 10k-spectrum chunks, so per-worker RSS is bounded by one chunk and parent RSS is flat regardless of library size or worker count. Measured on macOS/Python 3.13 (`spawn`): 8-worker spawn wall time drops from 33–54 s to ~0.02 s at 100k spectra, with byte-identical results locked by golden CSVs asserted in `tests/test_library.py` (decoy generation remains chunk-invariant). The memory model and reproduction steps are documented in `docs/multiprocessing.md` (`scripts/benchmark_multiprocessing.py`).
 
 ### Fixed
+- **Raw precursor rejection provenance (#132 follow-up):** retain distinct categories for missing, NaN, positive/negative infinity, non-positive, and non-numeric raw precursors. Query YAML reports now link category counts to a streamed SHA-256-linked JSONL rejection ledger with source path and loader ordinal; reference-build counters group by bounded categories rather than arbitrary source values. Raw eligibility, scoring, and confidence calculations do not change. This is a stacked proposal requiring combined-tree acceptance.
 - **Duplicate fragment rows could inflate matched-peak evidence:** exact duplicate fragment m/z rows are now quarantined at raw ingestion with the reason `Duplicate fragment m/z values`. Repeating one ion previously satisfied the row-based `min_matched_peaks` gate without adding distinct evidence. MassFlow does not merge rows or infer a centroiding tolerance; distinct masses (including one-ULP separation) remain accepted, and direct in-memory scoring and explicit native stores stay caller-managed. Managed raw-library caches rebuild under processing-semantics revision 6, and both `massflow annotate` and `massflow db build` report quarantined reference-spectrum counts in the log and in `library_builds.details`. See the [duplicate-fragment investigation](validation/duplicate-fragment-rows.md).
 - **Missing precursor values remain missing:** batch processing preserves absent, malformed, and non-finite precursor m/z as float64 NaN rather than a fabricated zero. The configured m/z filter applies to fragment peaks and does not make precursor availability an eligibility gate.
 - **Modified-cosine recall:** combine direct-fragment and neutral-loss prefilter counts so mixed-frame matches survive the default three-peak gate. Full matchms greedy scoring still enforces one-to-one peak use. See the [synthetic experiment](validation/mixed-frame-prefilter.md).

@@ -171,7 +171,12 @@ class InputConfig(MassFlowBaseModel):
     )
     streaming_threshold_mb: int = Field(
         default=500,
-        description="Threshold (in MB) above which the library is streamed from disk instead of loaded into memory.",
+        description=(
+            "Deprecated and inert. The reference library is always streamed "
+            "from its prepared store in bounded chunks, so this value does "
+            "not select an in-memory path. Retained only so existing "
+            "configuration files remain valid."
+        ),
     )
     storage_backend: Literal["sqlite", "zarr", "hybrid"] = Field(
         default="sqlite",
@@ -183,6 +188,18 @@ class InputConfig(MassFlowBaseModel):
             "a chunked Zarr store referenced by zarr_ref/zarr_index."
         ),
     )
+
+    @model_validator(mode="after")
+    def warn_inert_streaming_threshold(self) -> "InputConfig":
+        """Report the obsolete threshold instead of silently ignoring it."""
+        if "streaming_threshold_mb" in self.model_fields_set:
+            logger.warning(
+                "streaming_threshold_mb=%d has no effect: the reference "
+                "library is always streamed from its prepared store in "
+                "bounded chunks. Remove the setting to silence this warning.",
+                self.streaming_threshold_mb,
+            )
+        return self
 
     @property
     def reference_library(self) -> Optional[Path]:
@@ -339,7 +356,7 @@ class ProcessingConfig(MassFlowBaseModel):
         default=1000.0, description="Minimum intensity threshold"
     )
 
-    # --- Entropy-based decoy generation (FDR calibration) ---
+    # --- Entropy-based decoy generation (uncalibrated target-decoy diagnostics) ---
     decoy_min_relative_intensity: float = Field(
         default=0.01,
         gt=0.0,
@@ -349,8 +366,8 @@ class ProcessingConfig(MassFlowBaseModel):
             "fraction of the base peak (the most intense fragment): peaks "
             "below this threshold are excluded before the sqrt-weighted "
             "spectral entropy is computed. Strict noise thresholding prevents "
-            "chemical noise from inflating entropy estimates and biasing FDR "
-            "calibration. The filter selects which intensities are permuted; "
+            "chemical noise from inflating entropy estimates and biasing the "
+            "uncalibrated target-decoy diagnostics. The filter selects which intensities are permuted; "
             "the decoy keeps its source's complete peak list, so it stays as "
             "matchable as the library spectrum it stands in for."
         ),
@@ -531,7 +548,15 @@ class SimilarityConfig(MassFlowBaseModel):
         return self
 
     min_score: float = 0.6
-    analog_search: bool = False
+    analog_search: bool = Field(
+        default=False,
+        description=(
+            "Deprecated and inert. Precursor-shift (analog) matching is "
+            "selected with algorithm='modified_cosine', so this flag does "
+            "not change scoring. Retained only so existing configuration "
+            "files remain valid."
+        ),
+    )
     min_matched_peaks: int = 3
     collect_retrieval_diagnostics: bool = Field(
         default=False,
@@ -559,6 +584,17 @@ class SimilarityConfig(MassFlowBaseModel):
         return self.rt_tolerance * (
             60.0 if self.rt_tolerance_unit == "minutes" else 1.0
         )
+
+    @model_validator(mode="after")
+    def warn_inert_analog_search(self) -> "SimilarityConfig":
+        """Report the unused analog-search flag instead of silently ignoring it."""
+        if "analog_search" in self.model_fields_set and self.analog_search:
+            logger.warning(
+                "analog_search=True has no effect: precursor-shift (analog) "
+                "matching requires algorithm='modified_cosine'. Remove the "
+                "setting to silence this warning."
+            )
+        return self
 
     @model_validator(mode="after")
     def warn_legacy_retention_tolerance(self) -> "SimilarityConfig":

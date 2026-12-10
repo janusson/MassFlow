@@ -60,6 +60,15 @@ This acquisition identity is distinct from chemical identity such as InChIKey.
 !!! note "Unmatched Queries"
     The CSV includes matched *and* unmatched query spectra. A query with no retained candidate still has a row with reference-specific columns left blank. Historical q-value filtering may affect candidate retention, but it is not validated FDR control.
 
+`query_id` is a display label and is unique within the file. Source identity is
+reported separately. `query_source_id` is the record identifier exactly as it
+appears in the input (for example the mzML native ID, or an MGF/MSP `ID`), blank
+when the record has none. `query_source_index` is the record's zero-based position
+among the records the reader yields (MS2 spectra for mzML), counted before any
+spectrum is quarantined. When a file repeats an identifier, the display label of
+the later record gains a suffix (`dup`, `dup_1`, …). Use the source columns, not
+the label, to attribute a row to its source spectrum.
+
 The retained `query_retention_time` column is in seconds. New
 `query_retention_time_seconds` and `query_retention_time_unit` columns make this
 explicit; `query_retention_time_source` contains JSON with the original input
@@ -88,11 +97,12 @@ results came from and which build produced that database:
 
 ```yaml
 library:
-  configured_library_path: results/master_library.db   # what the config pointed at
+  configured_library_path: data/libraries/example_library.msp  # what the config pointed at
   store:
-    path: results/master_library.db                    # the store actually searched
+    path: results/libraries/3f2a…/example_library_library.db  # the store actually searched
     kind: store
     storage_backend: sqlite
+    managed_generation: 3f2a…          # immutable generation id (null for a store you supplied)
     spectrum_count: 15420
     schema_version: 1
     created_at: 2026-09-06T10:00:00+00:00
@@ -137,6 +147,7 @@ contains:
 | `decoy_seed` / `decoy_config` | The decoy-generation seed and parameters |
 | `input_file_hashes` | SHA-256 of every experimental input file |
 | `reference_library_sha256` / `reference_library_kind` | The reference-library digest |
+| `prepared_library` | The exact prepared store every worker opened: `path`, `kind`, `storage_backend`, `managed_generation`, `spectrum_count` (`null` for a raw-file spec) |
 | `run_started_at` / `completed_at` | Explicitly time-varying timestamps (UTC ISO-8601) |
 | `results` | Completion summary: per-status counts, aggregated warnings, degraded-mode flags, failed files |
 
@@ -154,11 +165,34 @@ Every experimental input file produces exactly one structured execution outcome 
 | `input_path` | The experimental input file |
 | `spectra_loaded` | Spectra that passed I/O validation and entered processing |
 | `spectra_rejected` | Spectra dropped by validation or processing (reported explicitly, never silently) |
+| `raw_input_rejections` | When applicable, an exact raw-input count, stable category breakdown, and link to a source-identified JSONL rejection ledger |
 | `hits_produced` | Annotation hits exported for the file |
 | `output_path` | Written results file (`None` for failed files) |
 | `warnings` | Non-fatal caveats (e.g. small-library FDR) |
 | `fatal_errors` | Non-empty iff the file failed |
 | `degraded_mode_flags` | Machine-readable degradation markers (`engine_fallback:<algo>`, `consensus_*`, `cascade_*`, `routing_*`, `decoy_null_empty`, `fdr_uncalibrated`) |
+
+For raw query records that fail validation, successful *and* failed per-file YAML
+sidecars contain `raw_input_rejections`: `total`, stable `reason_counts`,
+`source_path`, `source_sha256`, `ledger_path`, and `ledger_sha256`.
+The JSONL ledger stores every observed rejected loader record with
+`source_ordinal` (zero-based), available `spectrum_id`, source path, stage,
+machine-readable reason, and original human-readable detail. The ordinal
+refers to the sequence returned by the open-format loader; records discarded
+inside an upstream parser cannot be reconstructed from this audit. Rejected
+records never appear as annotation hits in the results CSV. The ledger
+is separate from the optional, bounded retrieval-diagnostics sample.
+
+Raw reference-library builds report grouped quarantine counts via
+`library_builds.details.raw_ingestion_rejections` on SQLite-backed stores;
+ordinary query YAML reports also expose them at
+`library.build.raw_ingestion_rejections` when that lineage is available.
+Pure Zarr does not support the SQLite lineage table. Individual rejected
+reference-record identities remain in the quarantine log, not a reference JSONL
+ledger. Input rejection categories are stable and do not incorporate unbounded
+raw values. A partially interrupted query scan marks
+`raw_input_rejections.input_scan_complete: false`. This
+is an input software audit, not identification accuracy or FDR evidence.
 
 The status is recorded in the provenance sidecar, so a degraded or partially failed run is never indistinguishable from a clean one:
 

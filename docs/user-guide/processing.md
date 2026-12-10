@@ -147,10 +147,11 @@ missing-precursor normalization, fragment-only m/z windows, charge/adduct
 consistency and per-acquisition source identity; revision 5 adds canonical
 retention-time seconds and source-unit evidence; revision 6 quarantines spectra
 with exact duplicate fragment m/z rows; revision 7 keeps mzML native spectrum IDs
-and positive/negative scan polarity. Earlier config-only and
-standalone revisions invalidate managed SQLite, Zarr and hybrid caches built
-from raw files. Staged replacement rebuilds without mixing old/new rows, then
-reuses a compatible rebuilt cache.
+and positive/negative scan polarity. The fingerprint is part of a managed
+library generation's identity: a revision or configuration change publishes a
+new immutable generation (SQLite, Zarr and hybrid alike) instead of rewriting
+the store an active run opened. Earlier generations are retained and are not
+reused; see [Managed library generations](#managed-library-generations).
 
 Explicit `.db`, `.sqlite` and `.zarr` input libraries are opened directly and
 are **not** rebuilt or rewritten automatically. Previously generated persistent
@@ -159,4 +160,22 @@ raw source into a **new destination** when corrected processing is required;
 appending to an existing store does not remove its old rows.
 
 Do not reuse the standalone revision numbers described in individual PR
-evidence reports; the combined revision is the cache contract for this candidate.
+evidence reports; the combined revision is the generation contract for this
+candidate.
+
+## Managed library generations
+
+`massflow annotate` normalizes a raw reference library once per distinct
+combination of source path, source content (SHA-256), processing fingerprint and
+storage backend. The result is an immutable directory,
+`<output>/libraries/<generation id>/`, holding the store and a `generation.json`
+manifest. Publication is a single atomic rename of a staged, validated build; a
+source that changes during the build is rejected and nothing is published.
+
+Two libraries with the same basename therefore never share a store, and a
+rebuild, a source edit, or a backend switch cannot change what a worker already
+opened. Run provenance (`prepared_library`) and the per-file sidecar
+(`library.store.managed_generation`) name the exact generation searched.
+Generations are retained: remove a directory only when no run is using it.
+Caches written by earlier MassFlow versions at `<stem>_library.*` are ignored.
+User-supplied `.db`/`.sqlite`/`.zarr` libraries are still opened in place.

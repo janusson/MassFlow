@@ -20,6 +20,7 @@ Contract under test:
 """
 
 import hashlib
+import json
 import sqlite3
 from datetime import datetime
 from pathlib import Path
@@ -412,6 +413,70 @@ class TestCliBuildLineage:
         assert str(first) in inspect.output
         assert str(second) in inspect.output
 
+    def test_db_merge_keeps_record_ids_unique(self, tmp_path):
+        """Two libraries reusing the same record ids must stay distinguishable.
+
+        Both stores are built from MSP files whose records carry the same
+        explicit ids (``ref_0`` ...). A merge that preserved both verbatim
+        would make ``get_spectrum_by_id`` and annotation ``reference_id``
+        ambiguous, so the second occurrence is disambiguated.
+        """
+        config_yaml = _write_config_yaml(
+            tmp_path,
+            input_path=tmp_path / "q.mgf",
+            library_path=tmp_path / "library.msp",
+            output_directory=tmp_path / "results",
+        )
+        first = self._build_via_cli(tmp_path, config_yaml)
+        second_dir = tmp_path / "second"
+        second_dir.mkdir(exist_ok=True)
+        second_cfg = _write_config_yaml(
+            second_dir,
+            input_path=tmp_path / "q.mgf",
+            library_path=second_dir / "library.msp",
+            output_directory=second_dir / "results",
+        )
+        second = self._build_via_cli(second_dir, second_cfg)
+
+        merged = tmp_path / "merged.db"
+        result = CliRunner().invoke(
+            cli.app,
+            [
+                "db",
+                "merge",
+                "--inputs",
+                str(first),
+                "--inputs",
+                str(second),
+                "--output",
+                str(merged),
+            ],
+        )
+        assert result.exit_code == 0, result.output
+
+        db = SpectralDatabase(merged)
+        try:
+            ids = [
+                row[0]
+                for row in db.conn.cursor()
+                .execute("SELECT original_id FROM spectra")
+                .fetchall()
+            ]
+            assert len(ids) == 8
+            assert len(set(ids)) == 8
+            # The first library keeps its ids verbatim.
+            for spec_id in ("ref_0", "ref_1", "ref_2", "ref_3"):
+                assert spec_id in ids
+                assert db.get_spectrum_by_id(spec_id) is not None
+            # Every rewritten duplicate still resolves to exactly one record.
+            rewritten = [spec_id for spec_id in ids if "#massflow-merge:" in spec_id]
+            assert len(rewritten) == 4
+            assert all(
+                db.get_spectrum_by_id(spec_id) is not None for spec_id in rewritten
+            )
+        finally:
+            db.close()
+
     def test_db_inspect_empty_database_still_reports_store_meta(self, tmp_path):
         db_path = tmp_path / "empty.db"
         SpectralDatabase(db_path).close()
@@ -463,6 +528,14 @@ class TestAnnotateLineageSidecar:
         assert store_path.name == "library_library.db"
         assert store_path.exists()
         assert library_section["store"]["kind"] == "store"
+        # It is one immutable managed generation, and its manifest binds the
+        # store to the exact source content this run prepared.
+        assert library_section["store"]["managed_generation"] == (
+            store_path.parent.name
+        )
+        manifest = json.loads((store_path.parent / "generation.json").read_text())
+        assert manifest["generation"] == store_path.parent.name
+        assert manifest["source_path"] == str(library.resolve())
         assert library_section["store"]["storage_backend"] == "sqlite"
         assert library_section["store"]["schema_version"] == PROVENANCE_SCHEMA_VERSION
         assert library_section["store"]["created_at"] is not None

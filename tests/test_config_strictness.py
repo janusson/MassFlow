@@ -13,6 +13,8 @@ Covers the configuration audit contract:
   run-level and per-file provenance
 - the batch processing path honors the documented filter toggles (no
   silent spectrum drops when a toggle is disabled)
+- accepted-but-inert settings report themselves instead of being silently
+  ignored
 """
 
 from __future__ import annotations
@@ -499,3 +501,71 @@ def test_batch_path_filters_when_toggles_enabled() -> None:
     )
     processed = list(processing.process_spectra(iter(spectra), config))
     assert [s.get("id") for s in processed] == ["ok"]
+
+
+# ---------------------------------------------------------------------------
+# Accepted-but-inert settings are reported, never silently ignored
+# ---------------------------------------------------------------------------
+
+
+def test_streaming_threshold_setting_is_reported_as_inert(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """``streaming_threshold_mb`` no longer selects an execution mode.
+
+    The reference library is always streamed from its prepared store, so the
+    setting cannot change execution. It stays accepted for configuration
+    compatibility, but a run that specifies it must be told it does nothing.
+    """
+    caplog.set_level("WARNING", logger="MassFlow.config")
+    config = InputConfig(input_path=Path("queries.mgf"), streaming_threshold_mb=0)
+
+    assert config.streaming_threshold_mb == 0  # still accepted
+    messages = [record.getMessage() for record in caplog.records]
+    assert len(messages) == 1, messages
+    assert "streaming_threshold_mb=0" in messages[0]
+    assert "has no effect" in messages[0]
+
+
+def test_streaming_threshold_default_is_quiet(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Omitting the setting must not warn."""
+    caplog.set_level("WARNING", logger="MassFlow.config")
+    InputConfig(input_path=Path("queries.mgf"))
+
+    assert not [
+        record for record in caplog.records if "streaming" in record.getMessage()
+    ]
+
+
+def test_analog_search_flag_is_reported_as_inert(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """``analog_search`` does not turn on precursor-shift matching.
+
+    That mode is selected with ``algorithm='modified_cosine'``. Enabling the
+    flag must therefore warn instead of silently scoring with plain cosine.
+    """
+    caplog.set_level("WARNING", logger="MassFlow.config")
+    config = SimilarityConfig(analog_search=True)
+
+    assert config.analog_search is True  # still accepted
+    messages = [record.getMessage() for record in caplog.records]
+    assert len(messages) == 1, messages
+    assert "analog_search" in messages[0]
+    assert "modified_cosine" in messages[0]
+    assert config.algorithm == "cosine"  # the flag changes nothing
+
+
+def test_analog_search_disabled_is_quiet(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Leaving the flag off (or explicitly ``False``) must not warn."""
+    caplog.set_level("WARNING", logger="MassFlow.config")
+    SimilarityConfig()
+    SimilarityConfig(analog_search=False)
+
+    assert not [
+        record for record in caplog.records if "analog_search" in record.getMessage()
+    ]

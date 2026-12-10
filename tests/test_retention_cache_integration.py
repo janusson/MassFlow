@@ -96,7 +96,12 @@ def test_predecessor_cache_rebuilds_with_record_and_time_evidence_then_reuses(
 
     spec, count = prepare_library(config, output)
     assert count == 1
-    assert json.loads(metadata_path.read_text())["fingerprint"] != old_fingerprint
+    # A cache written by any predecessor contract is never opened: its stale
+    # fingerprint stays on disk while the run resolves to a new generation.
+    assert spec.path.parent != output
+    assert json.loads(metadata_path.read_text())["fingerprint"] == old_fingerprint
+    manifest = json.loads((spec.path.parent / "generation.json").read_text())
+    assert manifest["processing_fingerprint"] != old_fingerprint
     store = open_library(spec, config.processing)
     try:
         records = list(store.get_spectra())
@@ -114,13 +119,19 @@ def test_predecessor_cache_rebuilds_with_record_and_time_evidence_then_reuses(
     assert restored.get("retention_time_unit") == "seconds"
     assert restored.get("retention_time_source")["status"] == "normalized"
 
-    metadata_before_reuse = metadata_path.read_bytes()
-    store_mtime_before_reuse = spec.path.stat().st_mtime_ns
+    generation_snapshot = {
+        path: (path.stat().st_size, path.stat().st_mtime_ns)
+        for path in spec.path.parent.rglob("*")
+        if path.is_file()
+    }
     reused, reused_count = prepare_library(config, output)
     assert reused == spec
     assert reused_count == 1
-    assert metadata_path.read_bytes() == metadata_before_reuse
-    assert reused.path.stat().st_mtime_ns == store_mtime_before_reuse
+    assert {
+        path: (path.stat().st_size, path.stat().st_mtime_ns)
+        for path in spec.path.parent.rglob("*")
+        if path.is_file()
+    } == generation_snapshot
 
 
 def test_minutes_gate_keeps_diagnostic_counts_and_ranks_only_eligible_records() -> None:
