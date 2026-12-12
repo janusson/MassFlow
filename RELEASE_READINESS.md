@@ -611,3 +611,121 @@ virtual environment outside the checkout (`/tmp/massflow-final-venv`):
 5. **Generation retention** is intentionally manual; long-lived output
    directories accumulate one directory per distinct source content,
    processing fingerprint, and backend.
+
+## 12. Scientific-convergence successor to PR #163 (2026-12-12)
+
+This section records the 1.0 scientific/engineering convergence work on
+`release/1.0-scientific-convergence`, a single successor branch to PR #163. It
+does not merge, tag, publish or change the production default. Base:
+`e164cf89b2c7395f85fa741495e443084867aa77` (PR #163 head). Main at the start:
+`431c146a29087d67050da642a8685f2c88183269`.
+
+### 12.1 Recovered versus new work
+
+Recovered from `claude/peak-assignments-on-pin` (`ca3a5fe`) after verifying it
+was already numerically synced into the PR branch:
+
+- the published spectral-entropy equations and conventions in
+  `src/MassFlow/spectral_entropy.py`;
+- the reviewed greedy-assignment reconstruction in
+  `src/MassFlow/peak_assignment.py` (matchms source fingerprint, score/match
+  equality, tie and duplicate-peak behaviour).
+
+New in this branch:
+
+- `spectral_entropy` as a supported classical engine path, weighted or
+  unweighted, with explicit noise filtering, deterministic maximum-cardinality
+  one-to-one matching, and undefined-pair accounting. The historical
+  within-spectrum >2×tolerance refusal was removed: dense peaks are matched
+  deterministically, never silently merged or used to reject a record.
+- `search_domain: identity|hybrid`, with omission preserving each algorithm's
+  historical effective candidate set. Explicit domains score exhaustively and
+  skip the experimental Numba prefilter.
+- Bounded, verified `peak_assignments` on retained results, with explicit
+  unavailable/not-generated states, plus `search_semantics` provenance.
+- Entropy/domain coverage in the frozen benchmark runner (schema 2), two frozen
+  parameter files, a per-query comparison builder, and a greedy-versus-optimal
+  assignment diagnostic.
+
+### 12.2 Scientific decisions
+
+- Equations follow Li et al., *Nat. Methods* 18, 1524–1531 (2021):
+  `S = -Σ I ln I` on sum-normalised peaks; unweighted
+  `1 - (2S_AB - S_A - S_B)/ln 4`; weighting `I**(0.25 + 0.25S)` when `S < 3`.
+  Tests also evaluate the reference implementation's equivalent
+  `f(x)=x log2 x` form.
+- Matching is deterministic and one-to-one. Each peak takes the lowest-m/z
+  unmatched partner inside the inclusive fragment tolerance; the rule is
+  maximum-cardinality and is checked against exhaustive enumeration. The
+  reference implementation's within-tolerance centroiding and many-to-one
+  contribution were deliberately not reproduced because they alter the submitted
+  peak list or violate one-to-one matching.
+- Undefined entropy (no positive intensity, non-finite peak values) is counted
+  and excluded, never emitted as `0.0`. A defined disjoint pair can still be a
+  computed `0.0`.
+- Candidate eligibility (`search_domain`), scoring algorithm and ranking/reporting
+  are separate. The fixed 5 ppm chemical-metadata consistency policy is unchanged
+  and distinct from configurable precursor search tolerance.
+- Greedy peak assignment remains production. On 6,466 measured pairs,
+  `CosineHungarian` changed 2 scores (max Δ 0.00524) and 0/100 top-1 chemical
+  structures; it was 1.74× slower on the bounded sample. The extra complexity is
+  not justified.
+
+### 12.3 Benchmark evidence
+
+- Historical cosine/modified-cosine reproduction on the frozen cohort: all four
+  arms matched every committed count and every per-query top-1/top-5/rank/best
+  score (zero differences).
+- Four-method comparison under explicit identity and hybrid domains is recorded
+  in `benchmarks/massbank-v1/SCORING-1.0.md` and the two
+  `scoring-*-comparison.json` ledgers.
+- Headline diagnostic result: under identity eligibility, entropy unweighted
+  reached 28/49 mixed top-1 with 1/50 absent calls, versus cosine 26/49 with 2/50
+  and modified cosine 16/49 with 46/50 under its hybrid default. Under hybrid
+  eligibility, entropy had fewer wrong top-1 results than cosine or modified
+  cosine, but the domain itself increased false calls for every method.
+- This cohort does not support changing the default to modified cosine: its
+  hybrid all-reference behaviour called 91/99 eligible queries and assigned an
+  absent truth in 46/50 removed-truth queries. Suggested default remains cosine
+  with the historical per-algorithm domain policy; entropy is the qualified
+  advanced method, weighted by default per the publication, with unweighted
+  available.
+
+### 12.4 Verification actually run (macOS arm64, Python 3.13.18)
+
+| Command | Result |
+| --- | --- |
+| `uv run pytest --cov=src/MassFlow --cov-report=xml --cov-fail-under=80 -v` | 2028 passed, 8 skipped, 35 deselected; coverage 85.24% |
+| `uv run pytest -m core -v` | 486 passed |
+| `uv run pytest -m scientific -v` | 495 passed |
+| `uv run ruff check .` | clean |
+| `uv run ruff format --check .` | 185 files formatted |
+| `uv run mypy .` | no issues in 194 source files |
+| `uv lock --check` | in sync |
+| `uv run mkdocs build --strict` | built |
+| `git diff --check` | clean |
+| Wheel build/install, core `massflow annotate` for cosine/modified_cosine/entropy weighted+unweighted, `db build/inspect/merge` | exit 0; assignments and provenance inspected |
+| Sdist build/install, entropy `annotate`, `db build/inspect` | exit 0 |
+
+Artifacts from this tree: wheel SHA-256
+`f481116424319b3894290a9fef9b0ca0a3232c8a2a0082289a7d20a5feaf8f5b`;
+sdist SHA-256
+`f7fe4899ef87c0574f9b952c6b5cc78dfd30e0cca44ccaa43b25d40c8be90d79`.
+Installed CLI workflows ran outside the source checkout in fresh venvs. The
+installed runs used dependency ranges rather than the repository lock, so their
+scientific output is a plumbing check, not a lock-qualified numerical run.
+
+### 12.5 Remaining blockers and recommendation
+
+Remaining owner/review actions:
+
+1. Independent review of the exact branch tip (scientific and engineering).
+2. Hosted CI on the pushed branch, including macOS.
+3. Owner decision on the default: this evidence supports keeping cosine rather
+   than switching to modified cosine. No default change was made.
+4. Owner release authorization and the existing guarded release workflow; no
+   merge, tag or publication was performed.
+
+The frozen 1.0 scoring/reporting scope on this branch is complete. The candidate
+is **ready for independent 1.0 review**, not for publication. The benchmark
+remains a diagnostic cohort, not identification validation or calibrated FDR.
