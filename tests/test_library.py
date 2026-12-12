@@ -86,6 +86,9 @@ def assert_csv_rows_equivalent(actual_path: Path, expected_path: Path) -> None:
         "confidence_method",
         "confidence_scope",
         "confidence_limitations",
+        "search_domain",
+        "similarity_algorithm",
+        "peak_assignments",
     }
     assert additive_columns.issubset(set(actual_fieldnames or []))
     legacy_fieldnames = [

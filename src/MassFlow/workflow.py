@@ -1278,6 +1278,7 @@ def _write_analysis_report(
         "num_matches": len(result.results),
         "processing": config.processing.model_dump(mode="json"),
         "similarity": config.similarity.model_dump(mode="json"),
+        "search_semantics": config.similarity.search_semantics(),
         "workflow": config.workflow.model_dump(mode="json"),
         "retention_time": {
             "unit": "seconds",
@@ -1519,6 +1520,7 @@ def _build_run_provenance(
         "effective_config": json.loads(config.model_dump_json()),
         "config_digest_sha256": config.normalized_config()["config_digest_sha256"],
         "engine": json.loads(config.similarity.model_dump_json()),
+        "search_semantics": config.similarity.search_semantics(),
         "processing": json.loads(config.processing.model_dump_json()),
         "backend": backend,
         "decoy_seed": 42,  # generate_decoys() default; per-spectrum seeds are content-derived

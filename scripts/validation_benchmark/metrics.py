@@ -177,4 +177,42 @@ def evaluate(
         )
         for kind, decoy in [("targets", False), ("decoys", True)]
     }
+    result["matched_peak_distributions"] = {
+        kind: _matched_peak_distribution(
+            [r for r in rows if bool(r.get("is_decoy", False)) == decoy]
+        )
+        for kind, decoy in [("targets", False), ("decoys", True)]
+    }
     return result
+
+
+def _matched_peak_distribution(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Summarize matched-fragment counts and state how many rows lack them."""
+    values: list[int] = []
+    missing = 0
+    for row in rows:
+        value = row.get("matched_peaks")
+        if value is None:
+            missing += 1
+        else:
+            values.append(int(value))
+    distribution = _count_distribution(values)
+    distribution["missing_matched_peaks"] = missing
+    return distribution
+
+
+def _count_distribution(values: list[int]) -> dict[str, Any]:
+    """Summarize non-negative integer counts without inventing a rate."""
+    array = np.asarray(values, dtype=np.int64)
+    if array.size and np.any(array < 0):
+        raise ValueError("Negative matched-peak count in benchmark output")
+    maximum = int(array.max()) if array.size else 0
+    edges = np.arange(0, maximum + 2) if maximum else np.array([0, 1])
+    return {
+        "count": int(array.size),
+        "min": int(array.min()) if array.size else None,
+        "median": float(np.median(array)) if array.size else None,
+        "max": maximum if array.size else None,
+        "histogram_edges": edges.tolist(),
+        "histogram_counts": np.histogram(array, bins=edges)[0].tolist(),
+    }

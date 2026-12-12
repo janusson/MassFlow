@@ -60,10 +60,26 @@ def verify_parameters(parameters: dict[str, Any], expected: str) -> None:
     --------
     >>> # verify_parameters(parameters, recorded_digest)
     """
-    if (
-        parameters.get("schema_version") != 1
-        or dataset.manifest_digest(parameters) != expected
-    ):
+    if parameters.get("schema_version") not in (1, 2):
+        raise ValueError("Frozen parameters schema/digest mismatch")
+    if parameters.get("schema_version") == 2:
+        methods = parameters.get("methods")
+        if not isinstance(methods, list) or not methods:
+            raise ValueError("Frozen parameters schema 2 requires 'methods'")
+        for method in methods:
+            if not isinstance(method, dict) or not method.get("name"):
+                raise ValueError("Every benchmark method needs a unique name")
+            if method.get("algorithm") not in (
+                "cosine",
+                "modified_cosine",
+                "spectral_entropy",
+            ):
+                raise ValueError(
+                    f"Unsupported benchmark algorithm: {method.get('algorithm')!r}"
+                )
+        if len({method["name"] for method in methods}) != len(methods):
+            raise ValueError("Benchmark method names must be unique")
+    if dataset.manifest_digest(parameters) != expected:
         raise ValueError("Frozen parameters schema/digest mismatch")
 
 
@@ -604,12 +620,24 @@ def _main() -> None:
     for arm in parameters["arms"]:
         absent = set() if arm == "present" else set(selection["absent_groups"])
         selected_library = [r for r in library if r.connectivity not in absent]
-        for algorithm in parameters["algorithms"]:
-            name = f"{arm}-{algorithm}"
+        if parameters["schema_version"] == 1:
+            methods = [
+                {"name": algorithm, "algorithm": algorithm}
+                for algorithm in parameters["algorithms"]
+            ]
+        else:
+            methods = parameters["methods"]
+        for method in methods:
+            name = f"{arm}-{method['name']}"
+            settings = {
+                **parameters["similarity"],
+                "algorithm": method["algorithm"],
+                **method.get("overrides", {}),
+            }
             summaries[name] = run_arm(
                 queries,
                 selected_library,
-                {**parameters["similarity"], "algorithm": algorithm},
+                settings,
                 args.output / name,
                 absent=absent,
                 excluded_accessions=excluded,

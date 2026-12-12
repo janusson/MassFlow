@@ -770,11 +770,15 @@ def _print_store_provenance(store: Any) -> None:
         tdc_table.add_column("Value", style="magenta")
         for key in (
             "algorithm",
+            "search_domain",
             "fdr_threshold",
             "ms1_tolerance",
             "ms2_tolerance",
             "min_score",
             "min_matched_peaks",
+            "spectral_entropy_weighted",
+            "spectral_entropy_noise_threshold",
+            "peak_assignment_top_n",
             "enable_routing",
         ):
             if key in similarity_config:

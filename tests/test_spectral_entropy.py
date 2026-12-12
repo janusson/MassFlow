@@ -90,9 +90,20 @@ def test_equation_2_matches_the_reference_f_form(weighted):
     assert math.isclose(r["similarity"], _f_form(pa, pb, r["pairs"]), rel_tol=1e-12)
 
 
-def test_ambiguous_merges_are_refused_and_centroiding_is_stated():
-    with pytest.raises(ValueError, match="2 x tolerance"):
-        entropy_similarity([100.0, 100.03], [3, 1], [100.0], [1], tolerance_da=0.02)
+def test_dense_peaks_are_matched_one_to_one_without_refusal_or_merging():
+    # Two reference peaks inside one tolerance window of the query peak. The
+    # deterministic leftmost rule takes 100.00 only; 100.03 stays unmatched.
+    r = entropy_similarity([100.0, 100.03], [3, 1], [100.0], [1], tolerance_da=0.02)
+    assert r["pairs"] == [(0, 0)]
+    assert r["matched_peaks"] == 1
+    # With two query peaks both can pair, one-to-one, in m/z order.
+    r = entropy_similarity(
+        [100.0, 100.03], [3, 1], [100.01, 100.04], [1, 1], tolerance_da=0.02
+    )
+    assert r["pairs"] == [(0, 0), (1, 1)]
+    assert r["matched_peaks"] == 2
+    # Centroiding remains an explicitly requested pretreatment, not a hidden
+    # step: the merged peak scores against the merged query peak.
     m, i = centroid_peaks([100.0, 100.03, 150.0], [3.0, 1.0, 2.0], 0.05)
     assert np.allclose(m, [(100.0 * 3 + 100.03) / 4, 150.0]) and np.allclose(
         i, [4.0, 2.0]

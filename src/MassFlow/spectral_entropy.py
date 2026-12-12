@@ -2,7 +2,7 @@
 
 Conventions, as published in the Methods of Li, Y., Kind, T., Folz, J. et al.
 "Spectral entropy outperforms MS/MS dot product similarity for small-molecule
-compound identification", Nat. Methods 18, 1524–1531 (2021),
+compound identification", Nat. Methods 18, 1524-1531 (2021),
 https://doi.org/10.1038/s41592-021-01331-z:
 
 * equation (1), spectral entropy: on centroided peaks whose intensities are
@@ -17,16 +17,23 @@ https://doi.org/10.1038/s41592-021-01331-z:
 
 Preprocessing is stated, never implied. :func:`clean_peaks` applies only what
 the caller asks for: a noise threshold relative to the base peak (the paper's
-benchmark removed ions below 1 %, :data:`LI2021_NOISE_THRESHOLD`) and removal
-of ions near or above the precursor (the reference implementation's
-documentation advises removing m/z above ``precursor - 1.6``). The paper
-matched ions at 0.05 Da (:data:`LI2021_TOLERANCE_DA`).
+benchmark removed ions below 1 %, :data:`LI2021_NOISE_THRESHOLD`). The engine
+passes its configured noise threshold explicitly and records it in provenance.
+No centroiding, precursor removal, spectrum rejection or candidate loss is
+implicit.
 
-Merging rule: the paper does not specify how several ions within tolerance are
-merged. Here the merge is made unique instead of chosen: within each spectrum,
-neighbouring peaks must be separated by more than twice the tolerance, so every
-peak has at most one partner in the other spectrum. Spectra that violate this
-are refused; :func:`centroid_peaks` (stated merging rule) can be applied first.
+Matching is deterministic and one-to-one: both peak lists are sorted by m/z and
+scanned from low to high; each query peak is paired with the lowest-m/z
+unmatched reference peak inside the inclusive tolerance window, and a peak can
+participate in at most one pair. This is the earliest-deadline greedy matching
+for equal-width intervals and maximises the number of one-to-one pairs. Dense
+or ambiguous peaks are therefore matched deterministically rather than refused
+or silently merged. The reference implementation (Yuanyue Li, SpectralEntropy)
+centroids peaks within the tolerance first and lets several reference peaks
+contribute to one query peak; neither convention is reproduced here because
+both alter the submitted peak list or violate one-to-one matching. Equation
+(2) is cross-checked against the reference implementation's documented
+``f(x) = x log2 x`` form in the tests.
 
 Note: :func:`MassFlow.similarity.spectral_entropy`, used by the decoy
 diagnostics, weights every spectrum by ``I ** 0.5`` before normalising and
@@ -37,9 +44,29 @@ equation (1) and is not used here.
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
+
+__all__ = [
+    "LI2021_NOISE_THRESHOLD",
+    "LI2021_TOLERANCE_DA",
+    "LI2021_WEIGHT_CUTOFF",
+    "CONVENTIONS",
+    "PreparedSpectrum",
+    "EntropyPeakAssignment",
+    "SpectralEntropyUndefined",
+    "centroid_peaks",
+    "clean_peaks",
+    "entropy_similarity",
+    "entropy_similarity_prepared",
+    "entropy_weight",
+    "match_peaks_one_to_one",
+    "prepare_spectrum",
+    "spectral_entropy",
+    "weighted_intensities",
+]
 
 LI2021_NOISE_THRESHOLD = 0.01
 LI2021_TOLERANCE_DA = 0.05
@@ -51,11 +78,55 @@ CONVENTIONS = {
     "spectral_entropy": "S = -sum(I ln I), I divided by the total intensity; nats (eq. 1)",
     "unweighted_similarity": "1 - (2 S_AB - S_A - S_B) / ln 4; AB = 1:1 mixture, ions within tolerance merged, intensities / 2 (eq. 2)",
     "weighting": "S < 3: I -> I**(0.25 + 0.25 S), renormalised; S >= 3 unchanged (eq. 3)",
-    "matching": "peaks within each spectrum separated by more than 2 x tolerance, so each peak has at most one partner",
+    "matching": "deterministic one-to-one, lowest-m/z unmatched partner within the inclusive tolerance",
 }
 
 
-def _peaks(mz: Any, intensity: Any) -> tuple[np.ndarray, np.ndarray]:
+class SpectralEntropyUndefined(ValueError):
+    """The entropy or entropy similarity is undefined for the supplied peaks."""
+
+
+@dataclass(frozen=True)
+class PreparedSpectrum:
+    """One spectrum after stated cleaning, normalisation and weighting.
+
+    ``mz`` and ``intensity`` are sorted by m/z; ``intensity`` retains the
+    cleaned raw scale, ``normalised_intensity`` sums to 1, and
+    ``weighted_intensity`` is the equation (3) spectrum that enters the score.
+    ``original_indices`` maps each retained peak back to its position in the
+    input arrays. ``f2`` is ``weighted_intensity * log2(weighted_intensity)``,
+    the per-peak term of the reference implementation's equivalent form.
+    """
+
+    mz: np.ndarray
+    intensity: np.ndarray
+    original_indices: np.ndarray
+    normalised_intensity: np.ndarray
+    weighted_intensity: np.ndarray
+    entropy: float
+    used_entropy: float
+    weight: float
+    weighted: bool
+    f2: np.ndarray
+
+
+@dataclass(frozen=True)
+class EntropyPeakAssignment:
+    """One matched peak pair and its additive contribution to the score."""
+
+    reference_index: int
+    query_index: int
+    reference_mz: float
+    query_mz: float
+    reference_intensity: float
+    query_intensity: float
+    reference_weighted_intensity: float
+    query_weighted_intensity: float
+    contribution: float
+    mz_residual: float
+
+
+def _validate_peak_arrays(mz: Any, intensity: Any) -> tuple[np.ndarray, np.ndarray]:
     m = np.asarray(mz, dtype=np.float64)
     i = np.asarray(intensity, dtype=np.float64)
     if m.ndim != 1 or m.shape != i.shape:
@@ -64,25 +135,30 @@ def _peaks(mz: Any, intensity: Any) -> tuple[np.ndarray, np.ndarray]:
         raise ValueError("m/z and intensity must be finite")
     if np.any(i < 0):
         raise ValueError("intensities must not be negative")
-    keep = i > 0
-    m, i = m[keep], i[keep]
-    order = np.argsort(m, kind="stable")
-    return m[order], i[order]
+    return m, i
 
 
 def spectral_entropy(intensity: Any) -> float:
     """Equation (1): ``S = -sum(I ln I)`` after dividing by the total, in nats.
 
     Zero intensities carry no information and are ignored. Raises
-    ``ValueError`` when no positive intensity remains (S is undefined, not 0).
+    :class:`SpectralEntropyUndefined` when no positive intensity remains
+    (``S`` is undefined, not 0).
     """
     i = np.asarray(intensity, dtype=np.float64)
     if i.ndim != 1 or not np.all(np.isfinite(i)) or np.any(i < 0):
         raise ValueError("intensities must be finite, non-negative and one-dimensional")
     i = i[i > 0]
     if i.size == 0:
-        raise ValueError("spectral entropy is undefined without a positive intensity")
-    p = i / math.fsum(i)
+        raise SpectralEntropyUndefined(
+            "spectral entropy is undefined without a positive intensity"
+        )
+    total = math.fsum(i)
+    if not total > 0:
+        raise SpectralEntropyUndefined(
+            "spectral entropy is undefined without a positive total intensity"
+        )
+    p = i / total
     return float(-math.fsum(p * np.log(p)))
 
 
@@ -101,6 +177,70 @@ def weighted_intensities(intensity: Any) -> tuple[np.ndarray, float, float]:
     return q / math.fsum(q), s, w
 
 
+def prepare_spectrum(
+    mz: Any,
+    intensity: Any,
+    *,
+    weighted: bool = True,
+    noise_threshold: float | None = None,
+) -> PreparedSpectrum:
+    """Clean, sort, normalise and (optionally) equation (3)-weight one spectrum.
+
+    Parameters
+    ----------
+    mz, intensity : array-like
+        Peak arrays, in any order, with finite non-negative intensities.
+    weighted : bool, optional
+        Apply equation (3) intensity weighting (default True).
+    noise_threshold : float or None, optional
+        Remove peaks below this fraction of the base peak. ``None`` keeps all
+        positive peaks. Must lie in ``[0, 1)`` when given.
+
+    Raises
+    ------
+    SpectralEntropyUndefined
+        When no positive peak remains or a threshold removes every peak.
+    """
+    m, i = _validate_peak_arrays(mz, intensity)
+    keep = i > 0
+    m, i = m[keep], i[keep]
+    original_indices = np.flatnonzero(keep)
+    if m.size == 0:
+        raise SpectralEntropyUndefined(
+            "spectral entropy is undefined without a positive intensity"
+        )
+    if noise_threshold is not None:
+        if not (math.isfinite(noise_threshold) and 0.0 <= noise_threshold < 1.0):
+            raise ValueError("noise_threshold must be finite and in [0, 1)")
+        keep = i >= noise_threshold * float(i.max())
+        m, i = m[keep], i[keep]
+        original_indices = original_indices[keep]
+    if m.size == 0:
+        raise SpectralEntropyUndefined("noise filtering removed every peak")
+    order = np.argsort(m, kind="stable")
+    m, i, original_indices = m[order], i[order], original_indices[order]
+    total = math.fsum(i)
+    p = i / total
+    s0 = spectral_entropy(p)
+    w = entropy_weight(s0) if weighted else 1.0
+    q = np.where(p > 0, p**w, 0.0) if weighted else p
+    q = q / math.fsum(q)
+    s_used = spectral_entropy(q)
+    f2 = np.where(q > 0, q * np.log2(q), 0.0)
+    return PreparedSpectrum(
+        mz=m,
+        intensity=i,
+        original_indices=original_indices,
+        normalised_intensity=p,
+        weighted_intensity=q,
+        entropy=s0,
+        used_entropy=s_used,
+        weight=w,
+        weighted=weighted,
+        f2=f2,
+    )
+
+
 def clean_peaks(
     mz: Any,
     intensity: Any,
@@ -115,10 +255,12 @@ def clean_peaks(
     ``remove_within_da_of_precursor``: with ``precursor_mz``, remove peaks with
     m/z above ``precursor_mz - remove_within_da_of_precursor``.
     """
-    m, i = _peaks(mz, intensity)
+    m, i = _validate_peak_arrays(mz, intensity)
+    keep = i > 0
+    m, i = m[keep], i[keep]
     if noise_threshold is not None:
-        if not 0 <= noise_threshold < 1:
-            raise ValueError("noise_threshold must be in [0, 1)")
+        if not (math.isfinite(noise_threshold) and 0.0 <= noise_threshold < 1.0):
+            raise ValueError("noise_threshold must be finite and in [0, 1)")
         if i.size:
             keep = i >= noise_threshold * float(i.max())
             m, i = m[keep], i[keep]
@@ -127,7 +269,8 @@ def clean_peaks(
             raise ValueError("precursor removal needs a finite precursor m/z")
         keep = m <= precursor_mz - remove_within_da_of_precursor
         m, i = m[keep], i[keep]
-    return m, i
+    order = np.argsort(m, kind="stable")
+    return m[order], i[order]
 
 
 def centroid_peaks(
@@ -142,7 +285,11 @@ def centroid_peaks(
     """
     if not (math.isfinite(min_separation_da) and min_separation_da > 0):
         raise ValueError("min_separation_da must be finite and positive")
-    m, i = _peaks(mz, intensity)
+    m, i = _validate_peak_arrays(mz, intensity)
+    keep = i > 0
+    m, i = m[keep], i[keep]
+    order = np.argsort(m, kind="stable")
+    m, i = m[order], i[order]
     while m.size > 1 and np.min(np.diff(m)) < min_separation_da:
         used = np.zeros(m.size, dtype=bool)
         out_m, out_i = [], []
@@ -159,24 +306,161 @@ def centroid_peaks(
     return m, i
 
 
-def _pairs(
-    ma: np.ndarray, mb: np.ndarray, tolerance_da: float
-) -> list[tuple[int, int]]:
-    for name, m in (("A", ma), ("B", mb)):
-        if m.size > 1 and np.min(np.diff(m)) <= 2 * tolerance_da:
-            raise ValueError(
-                f"spectrum {name} has peaks within 2 x tolerance of each other; the "
-                "merge would be ambiguous. Centroid it first (centroid_peaks with "
-                "min_separation_da > 2 x tolerance)."
-            )
-    pairs = []
+def match_peaks_one_to_one(
+    mz_a: Any, mz_b: Any, tolerance_da: float
+) -> tuple[tuple[int, int], ...]:
+    """Deterministic maximum-cardinality one-to-one matching within tolerance.
+
+    Both arrays must be sorted ascending. For each peak of ``a`` the lowest-m/z
+    still-unmatched peak of ``b`` inside the inclusive window
+    ``[a - tolerance, a + tolerance]`` is taken. Because the intervals have
+    equal width and are processed by ascending end point, this is the
+    earliest-deadline greedy rule and yields the maximum number of pairs; ties
+    are resolved by m/z order, never by intensity, so the result is reproducible.
+    """
+    if not (math.isfinite(tolerance_da) and tolerance_da > 0):
+        raise ValueError("tolerance_da must be finite and positive")
+    a = np.asarray(mz_a, dtype=np.float64)
+    b = np.asarray(mz_b, dtype=np.float64)
+    if a.ndim != 1 or b.ndim != 1:
+        raise ValueError("m/z arrays must be one-dimensional")
+    pairs: list[tuple[int, int]] = []
     j = 0
-    for k, x in enumerate(ma):
-        while j < mb.size and mb[j] < x - tolerance_da:
+    for i, value in enumerate(a):
+        while j < b.size and b[j] < value - tolerance_da:
             j += 1
-        if j < mb.size and abs(mb[j] - x) <= tolerance_da:
-            pairs.append((k, j))
-    return pairs
+        if j < b.size and b[j] <= value + tolerance_da:
+            pairs.append((i, j))
+            j += 1
+    return tuple(pairs)
+
+
+def _explained_intensity(intensity: np.ndarray, used: set[int]) -> float | None:
+    total = math.fsum(float(v) for v in intensity)
+    if not total > 0:
+        return None
+    return math.fsum(float(intensity[i]) for i in used) / total
+
+
+def entropy_similarity_prepared(
+    reference: PreparedSpectrum,
+    query: PreparedSpectrum,
+    *,
+    tolerance_da: float,
+) -> dict[str, Any]:
+    """Equation (2) on two prepared spectra, with additive per-pair contributions.
+
+    Returns the similarity, entropies, weight exponents, matched pairs and
+    per-pair assignments. ``sum(contribution) == similarity_unclipped`` and the
+    independently computed equation (2) value is required to agree; a
+    disagreement raises rather than reporting assignments that do not reproduce
+    the score.
+    """
+    if not (math.isfinite(tolerance_da) and tolerance_da > 0):
+        raise ValueError("tolerance_da must be finite and positive")
+    pairs = match_peaks_one_to_one(reference.mz, query.mz, tolerance_da)
+    matched_reference = {i for i, _ in pairs}
+    matched_query = {j for _, j in pairs}
+    # Contributions use f(x) = x log2 x of the merged pair; the factor 1/2 and
+    # the cancellation of unmatched peaks are derived from equation (2) and
+    # cross-checked against the independently computed S_AB below.
+    assignments = tuple(
+        EntropyPeakAssignment(
+            reference_index=int(reference.original_indices[i]),
+            query_index=int(query.original_indices[j]),
+            reference_mz=float(reference.mz[i]),
+            query_mz=float(query.mz[j]),
+            reference_intensity=float(reference.intensity[i]),
+            query_intensity=float(query.intensity[j]),
+            reference_weighted_intensity=float(reference.weighted_intensity[i]),
+            query_weighted_intensity=float(query.weighted_intensity[j]),
+            contribution=0.5
+            * (
+                (
+                    float(reference.weighted_intensity[i])
+                    + float(query.weighted_intensity[j])
+                )
+                * math.log2(
+                    float(reference.weighted_intensity[i])
+                    + float(query.weighted_intensity[j])
+                )
+                - float(reference.f2[i])
+                - float(query.f2[j])
+            ),
+            mz_residual=float(query.mz[j] - reference.mz[i]),
+        )
+        for i, j in pairs
+    )
+    similarity_unclipped = math.fsum(
+        assignment.contribution for assignment in assignments
+    )
+
+    mixture = (
+        [
+            (reference.weighted_intensity[i] + query.weighted_intensity[j]) / 2.0
+            for i, j in pairs
+        ]
+        + [
+            reference.weighted_intensity[i] / 2.0
+            for i in range(reference.mz.size)
+            if i not in matched_reference
+        ]
+        + [
+            query.weighted_intensity[j] / 2.0
+            for j in range(query.mz.size)
+            if j not in matched_query
+        ]
+    )
+    entropy_mixture = spectral_entropy(np.asarray(mixture, dtype=np.float64))
+    equation_2 = (
+        1.0
+        - (2.0 * entropy_mixture - reference.used_entropy - query.used_entropy) / LN4
+    )
+    if not math.isclose(equation_2, similarity_unclipped, rel_tol=1e-12, abs_tol=1e-10):
+        raise RuntimeError(
+            "entropy similarity decomposition disagrees with equation (2): "
+            f"{similarity_unclipped!r} vs {equation_2!r}"
+        )
+    similarity = min(1.0, max(0.0, similarity_unclipped))
+    return {
+        "similarity": similarity,
+        "similarity_unclipped": similarity_unclipped,
+        "weighted": reference.weighted,
+        # ``entropy_a``/``weight_a`` are retained aliases for the original
+        # reference/query naming used by the first release of this module.
+        "entropy_reference": reference.entropy,
+        "entropy_query": query.entropy,
+        "entropy_a": reference.entropy,
+        "entropy_b": query.entropy,
+        "weight_reference": reference.weight,
+        "weight_query": query.weight,
+        "weight_a": reference.weight,
+        "weight_b": query.weight,
+        "entropy_reference_used": reference.used_entropy,
+        "entropy_query_used": query.used_entropy,
+        "entropy_mixture": entropy_mixture,
+        "tolerance_da": tolerance_da,
+        "pairs": [(int(i), int(j)) for i, j in pairs],
+        "matched_peaks": len(pairs),
+        "assignments": assignments,
+        "unmatched_reference_indices": tuple(
+            int(reference.original_indices[i])
+            for i in sorted(set(range(reference.mz.size)) - matched_reference)
+        ),
+        "unmatched_query_indices": tuple(
+            int(query.original_indices[j])
+            for j in sorted(set(range(query.mz.size)) - matched_query)
+        ),
+        "explained_intensity_reference": _explained_intensity(
+            reference.intensity, matched_reference
+        ),
+        "explained_intensity_query": _explained_intensity(
+            query.intensity, matched_query
+        ),
+        "peaks_reference": int(reference.mz.size),
+        "peaks_query": int(query.mz.size),
+        "conventions": CONVENTIONS,
+    }
 
 
 def entropy_similarity(
@@ -187,48 +471,18 @@ def entropy_similarity(
     *,
     tolerance_da: float,
     weighted: bool = True,
+    noise_threshold: float | None = None,
 ) -> dict[str, Any]:
     """Equation (2) (with equation (3) weighting when ``weighted``).
 
-    Returns the similarity, S of A, B and the mixture (after weighting when
-    weighted), the unweighted S of A and B, the weight exponents, and the
-    merged peak pairs as indices into the m/z-sorted positive peaks.
+    Convenience wrapper that prepares both spectra with only the stated
+    preprocessing. The engine prepares spectra once per search and calls
+    :func:`entropy_similarity_prepared` directly.
     """
-    if not (math.isfinite(tolerance_da) and tolerance_da > 0):
-        raise ValueError("tolerance_da must be finite and positive")
-    ma, ia = _peaks(mz_a, intensity_a)
-    mb, ib = _peaks(mz_b, intensity_b)
-    pairs = _pairs(ma, mb, tolerance_da)
-    s_a0, s_b0 = spectral_entropy(ia), spectral_entropy(ib)
-    if weighted:
-        pa, _, wa = weighted_intensities(ia)
-        pb, _, wb = weighted_intensities(ib)
-    else:
-        pa, pb, wa, wb = ia / math.fsum(ia), ib / math.fsum(ib), 1.0, 1.0
-    s_a, s_b = spectral_entropy(pa), spectral_entropy(pb)
-    matched_a = {k for k, _ in pairs}
-    matched_b = {j for _, j in pairs}
-    mixture = (
-        [(pa[k] + pb[j]) / 2 for k, j in pairs]
-        + [pa[k] / 2 for k in range(pa.size) if k not in matched_a]
-        + [pb[j] / 2 for j in range(pb.size) if j not in matched_b]
+    reference = prepare_spectrum(
+        mz_a, intensity_a, weighted=weighted, noise_threshold=noise_threshold
     )
-    s_ab = spectral_entropy(np.asarray(mixture))
-    similarity = 1.0 - (2.0 * s_ab - s_a - s_b) / LN4
-    return {
-        "similarity": min(1.0, max(0.0, similarity)),
-        "similarity_unclipped": similarity,
-        "weighted": weighted,
-        "entropy_a": s_a0,
-        "entropy_b": s_b0,
-        "weight_a": wa,
-        "weight_b": wb,
-        "entropy_a_used": s_a,
-        "entropy_b_used": s_b,
-        "entropy_mixture": s_ab,
-        "tolerance_da": tolerance_da,
-        "pairs": pairs,
-        "peaks_a": int(ma.size),
-        "peaks_b": int(mb.size),
-        "conventions": CONVENTIONS,
-    }
+    query = prepare_spectrum(
+        mz_b, intensity_b, weighted=weighted, noise_threshold=noise_threshold
+    )
+    return entropy_similarity_prepared(reference, query, tolerance_da=tolerance_da)

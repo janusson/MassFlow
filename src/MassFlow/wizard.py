@@ -86,6 +86,11 @@ def run_config_wizard(output_path: Path) -> None:
         "library"
     )
     console.print(
+        "  - [bold]spectral_entropy[/bold]: Li et al. entropy similarity, "
+        "weighted by default; candidate domain follows the cosine identity "
+        "window unless search_domain is set in the configuration"
+    )
+    console.print(
         "  - spec2vec, ms2deepscore, consensus, cascade: experimental, outside "
         "the qualified release"
     )
@@ -94,6 +99,7 @@ def run_config_wizard(output_path: Path) -> None:
         choices=[
             "cosine",
             "modified_cosine",
+            "spectral_entropy",
             "spec2vec",
             "ms2deepscore",
             "consensus",

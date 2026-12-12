@@ -14,7 +14,8 @@
     "outcomes",
     "connectivity_endpoint",
     "by_stratum",
-    "score_distributions"
+    "score_distributions",
+    "matched_peak_distributions"
   ],
   "properties": {
     "schema_version": {

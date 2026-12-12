@@ -36,6 +36,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any
 
 import numpy as np
@@ -64,6 +65,7 @@ REVIEWED_MATCHMS_SOURCE = {
 DEFAULT_MAX_CANDIDATE_PAIRS = 2_000_000
 
 
+@lru_cache(maxsize=1)
 def matchms_source_fingerprint() -> dict[str, str]:
     """SHA-256 of the installed matchms source of the mirrored functions."""
     import hashlib
@@ -91,6 +93,8 @@ class PeakAssignment:
     query_index: int
     reference_mz: float
     query_mz: float
+    reference_intensity: float
+    query_intensity: float
     #: ``(ref m/z ** mz_power * ref intensity ** intensity_power) * (same for query)``
     product: float
     #: True when the pair was matched after the precursor shift (modified cosine).
@@ -280,6 +284,8 @@ def greedy_assignments(
             b,
             float(spec1[a, 0]),
             float(spec2[b, 0]),
+            float(spec1[a, 1]),
+            float(spec2[b, 1]),
             product,
             shifted,
             product / (norm1 * norm2),
