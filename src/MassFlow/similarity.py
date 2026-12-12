@@ -4476,7 +4476,7 @@ def get_similarity_engine(
     algo = config.algorithm
 
     # Classical algorithms: always available with zero overhead.
-    if algo in ("cosine", "modified_cosine"):
+    if algo in ("cosine", "modified_cosine", "spectral_entropy"):
         return SimilarityEngine(config)
 
     # ── Remote ML endpoints (massflow-ml satellite boundary) ────────────
@@ -4516,6 +4516,7 @@ def get_similarity_engine(
 
     raise ValueError(
         f"Unsupported algorithm: '{algo}'. "
-        f"Available classical algorithms: cosine, modified_cosine. "
+        f"Available classical algorithms: cosine, modified_cosine, "
+        f"spectral_entropy. "
         f"Registered ML algorithms: {list(_ML_ENGINE_REGISTRY.keys()) or 'none'}."
     )
