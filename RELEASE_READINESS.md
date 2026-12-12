@@ -673,6 +673,8 @@ New in this branch:
 
 ### 12.3 Benchmark evidence
 
+- All reported runs were repeated on the clean branch head `7a0fc7f`; the
+  benchmark provenance records that commit with `dirty: false`.
 - Historical cosine/modified-cosine reproduction on the frozen cohort: all four
   arms matched every committed count and every per-query top-1/top-5/rank/best
   score (zero differences).

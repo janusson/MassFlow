@@ -114,10 +114,10 @@ error rates for a deployment population.
 ## Runtime and memory
 
 Whole-run wall time and process high-water RSS are in the two comparison JSON files.
-On this macOS arm64 host, identity runs completed in roughly 13–16 s; hybrid entropy
-runs took roughly 49–51 s, dominated by exhaustive all-reference entropy matching.
-RSS is a whole-process high-water mark and includes earlier arms, so it is not a
-per-method memory measurement. Concurrent system load makes timing descriptive only.
+On this macOS arm64 host, identity runs completed in roughly 13–14 s; hybrid
+entropy runs took roughly 38–42 s, dominated by exhaustive all-reference entropy
+matching. RSS is a whole-process high-water mark and includes earlier arms, so it
+is not a per-method memory measurement. Concurrent system load makes timing descriptive only.
 
 ## Greedy versus optimal one-to-one assignment
 

@@ -187,13 +187,13 @@
           "value": 0.6595744680851063
         }
       },
-      "peak_process_rss_bytes": 895385600,
+      "peak_process_rss_bytes": 1044365312,
       "precision": {
         "denominator": 45,
         "numerator": 25,
         "value": 0.5555555555555556
       },
-      "result_sha256": "1950b1af25364aa0ecfddd50c0af2fd06d0c768c544f8ad7bc8989afe1c11a0e",
+      "result_sha256": "6a7a1d0edeaac2275ecea92851676a6aaffd2f9f9b7da2aec5d3738401e9de20",
       "score_distributions": {
         "decoys": {
           "count": 0,
@@ -258,7 +258,7 @@
           "min": 0.6002230229526224
         }
       },
-      "wall_seconds": 28.648508582962677,
+      "wall_seconds": 24.43495999998413,
       "warnings": [
         "8 of 100 validated query spectra were dropped by processing (configured peak filters, metadata processing or the strict 5 ppm physical-integrity gate) and were not searched; they are counted in spectra_rejected together with 0 input-validation rejection(s).",
         "No decoy hits survived scoring; q-values are uncalibrated (legacy 1/N rank diagnostic). FDR claims are not supported for this file. Decoys were generated and scored (583740 decoy pairs); the best decoy score was 0.9860, below the configured gates \u2014 no decoy-based false-positive estimate is possible at this configuration."
@@ -448,13 +448,13 @@
           "value": 0.02127659574468085
         }
       },
-      "peak_process_rss_bytes": 895385600,
+      "peak_process_rss_bytes": 1044365312,
       "precision": {
         "denominator": 91,
         "numerator": 16,
         "value": 0.17582417582417584
       },
-      "result_sha256": "d1225a63a2db5281aee6fb6540f030228d33736ac33e2ac42d51fea997fe08d0",
+      "result_sha256": "4a51b15034aa4977a0241afdfdd5368b140fa63214e70c38ebc509f4ae35eb6b",
       "score_distributions": {
         "decoys": {
           "count": 1,
@@ -519,7 +519,7 @@
           "min": 0.6001138880408285
         }
       },
-      "wall_seconds": 35.53544162493199,
+      "wall_seconds": 29.84796054090839,
       "warnings": [
         "8 of 100 validated query spectra were dropped by processing (configured peak filters, metadata processing or the strict 5 ppm physical-integrity gate) and were not searched; they are counted in spectra_rejected together with 0 input-validation rejection(s)."
       ]
@@ -686,13 +686,13 @@
           "value": 0.8297872340425532
         }
       },
-      "peak_process_rss_bytes": 895385600,
+      "peak_process_rss_bytes": 1044365312,
       "precision": {
         "denominator": 37,
         "numerator": 28,
         "value": 0.7567567567567568
       },
-      "result_sha256": "fd39e5ae4410a177e9b074bcaae96d91e3c53d71819dd80cf5cc82acb01aeec9",
+      "result_sha256": "1deeadbc0c7cbd96f12fa7401d57044386f85c521665b7d165901ec700017dc0",
       "score_distributions": {
         "decoys": {
           "count": 0,
@@ -752,12 +752,12 @@
             0.9,
             1.0
           ],
-          "max": 0.9866711270530496,
+          "max": 0.9866711270530497,
           "median": 0.7425652840815218,
-          "min": 0.601664968796912
+          "min": 0.6016649687969119
         }
       },
-      "wall_seconds": 49.02436275000218,
+      "wall_seconds": 38.30426120897755,
       "warnings": [
         "8 of 100 validated query spectra were dropped by processing (configured peak filters, metadata processing or the strict 5 ppm physical-integrity gate) and were not searched; they are counted in spectra_rejected together with 0 input-validation rejection(s).",
         "No decoy hits survived scoring; q-values are uncalibrated (legacy 1/N rank diagnostic). FDR claims are not supported for this file. Decoys were generated and scored (583740 decoy pairs); the best decoy score was 0.8744, below the configured gates \u2014 no decoy-based false-positive estimate is possible at this configuration."
@@ -925,13 +925,13 @@
           "value": 0.8297872340425532
         }
       },
-      "peak_process_rss_bytes": 895385600,
+      "peak_process_rss_bytes": 1044365312,
       "precision": {
         "denominator": 35,
         "numerator": 26,
         "value": 0.7428571428571429
       },
-      "result_sha256": "52946a5c4bb9de3be27022871fd4aa07112f6527b379ef59c4bd2c30ed3aa7d2",
+      "result_sha256": "9e7a04f8a68db0b0179b3cdce944c6789b034af09b918f05f624954fbe2c6128",
       "score_distributions": {
         "decoys": {
           "count": 0,
@@ -991,12 +991,12 @@
             0.9,
             1.0
           ],
-          "max": 0.9930199720301097,
-          "median": 0.7111365997968379,
-          "min": 0.6018085207511975
+          "max": 0.9930199720301096,
+          "median": 0.7111365997968377,
+          "min": 0.6018085207511976
         }
       },
-      "wall_seconds": 50.86207641591318,
+      "wall_seconds": 38.452273582923226,
       "warnings": [
         "8 of 100 validated query spectra were dropped by processing (configured peak filters, metadata processing or the strict 5 ppm physical-integrity gate) and were not searched; they are counted in spectra_rejected together with 0 input-validation rejection(s).",
         "No decoy hits survived scoring; q-values are uncalibrated (legacy 1/N rank diagnostic). FDR claims are not supported for this file. Decoys were generated and scored (583740 decoy pairs); the best decoy score was 0.6129, below the configured gates \u2014 no decoy-based false-positive estimate is possible at this configuration."
@@ -1194,13 +1194,13 @@
           "value": null
         }
       },
-      "peak_process_rss_bytes": 834338816,
+      "peak_process_rss_bytes": 834011136,
       "precision": {
         "denominator": 62,
         "numerator": 50,
         "value": 0.8064516129032258
       },
-      "result_sha256": "372e5a319d1635446c5e541c4bf3a7728b09099d4b01ccdce47af93b7ad568bc",
+      "result_sha256": "c3212a445c7ac796af805708b38c8a0917d10c4d064e83236abbfec5de22ade0",
       "score_distributions": {
         "decoys": {
           "count": 0,
@@ -1265,7 +1265,7 @@
           "min": 0.6000848245936606
         }
       },
-      "wall_seconds": 26.229920875048265,
+      "wall_seconds": 26.679420416010544,
       "warnings": [
         "8 of 100 validated query spectra were dropped by processing (configured peak filters, metadata processing or the strict 5 ppm physical-integrity gate) and were not searched; they are counted in spectra_rejected together with 0 input-validation rejection(s).",
         "No decoy hits survived scoring; q-values are uncalibrated (legacy 1/N rank diagnostic). FDR claims are not supported for this file. Decoys were generated and scored (636364 decoy pairs); the best decoy score was 0.9968, below the configured gates \u2014 no decoy-based false-positive estimate is possible at this configuration."
@@ -1469,13 +1469,13 @@
           "value": null
         }
       },
-      "peak_process_rss_bytes": 895385600,
+      "peak_process_rss_bytes": 1044365312,
       "precision": {
         "denominator": 92,
         "numerator": 27,
         "value": 0.29347826086956524
       },
-      "result_sha256": "284938461745764f4ceb5f9290a185f56af5c562a82b4651dc02964943522a9e",
+      "result_sha256": "92200f8ecfe0b2cfbb382d99afa99b00d3579f55980a10c3f236435baaf8aee3",
       "score_distributions": {
         "decoys": {
           "count": 1,
@@ -1540,7 +1540,7 @@
           "min": 0.6000379292990742
         }
       },
-      "wall_seconds": 34.546121791005135,
+      "wall_seconds": 31.940265625016764,
       "warnings": [
         "8 of 100 validated query spectra were dropped by processing (configured peak filters, metadata processing or the strict 5 ppm physical-integrity gate) and were not searched; they are counted in spectra_rejected together with 0 input-validation rejection(s)."
       ]
@@ -1715,13 +1715,13 @@
           "value": null
         }
       },
-      "peak_process_rss_bytes": 895385600,
+      "peak_process_rss_bytes": 1044365312,
       "precision": {
         "denominator": 53,
         "numerator": 49,
         "value": 0.9245283018867925
       },
-      "result_sha256": "90033bbd78025b6dae1848d2806609ef90543f33a7b78d41b9e9a86ea089b5e7",
+      "result_sha256": "a96ecccb897dfdcf8cdb72ab5f3301ea3a00a4aa840771e8675712aa83b1acfd",
       "score_distributions": {
         "decoys": {
           "count": 0,
@@ -1781,12 +1781,12 @@
             0.9,
             1.0
           ],
-          "max": 0.9866711270530496,
-          "median": 0.751942398905723,
-          "min": 0.6009110288441922
+          "max": 0.9866711270530497,
+          "median": 0.7519423989057228,
+          "min": 0.6009110288441921
         }
       },
-      "wall_seconds": 50.775657708989456,
+      "wall_seconds": 41.50552408292424,
       "warnings": [
         "8 of 100 validated query spectra were dropped by processing (configured peak filters, metadata processing or the strict 5 ppm physical-integrity gate) and were not searched; they are counted in spectra_rejected together with 0 input-validation rejection(s).",
         "No decoy hits survived scoring; q-values are uncalibrated (legacy 1/N rank diagnostic). FDR claims are not supported for this file. Decoys were generated and scored (636364 decoy pairs); the best decoy score was 0.9206, below the configured gates \u2014 no decoy-based false-positive estimate is possible at this configuration."
@@ -1962,13 +1962,13 @@
           "value": null
         }
       },
-      "peak_process_rss_bytes": 895385600,
+      "peak_process_rss_bytes": 1044365312,
       "precision": {
         "denominator": 51,
         "numerator": 48,
         "value": 0.9411764705882353
       },
-      "result_sha256": "1c48a75d56a7b88e353a9942b6bcded42d5801f662f2408490301fddec820bc3",
+      "result_sha256": "6d57759196211d4ff93fbe9e13719b5559414fc4c1ba4fb5778c7dea446f04a3",
       "score_distributions": {
         "decoys": {
           "count": 0,
@@ -2028,12 +2028,12 @@
             0.9,
             1.0
           ],
-          "max": 0.9930199720301097,
+          "max": 0.9930199720301096,
           "median": 0.7242877759159652,
-          "min": 0.6018085207511975
+          "min": 0.6018085207511976
         }
       },
-      "wall_seconds": 50.85228883300442,
+      "wall_seconds": 41.645589666906744,
       "warnings": [
         "8 of 100 validated query spectra were dropped by processing (configured peak filters, metadata processing or the strict 5 ppm physical-integrity gate) and were not searched; they are counted in spectra_rejected together with 0 input-validation rejection(s).",
         "No decoy hits survived scoring; q-values are uncalibrated (legacy 1/N rank diagnostic). FDR claims are not supported for this file. Decoys were generated and scored (636364 decoy pairs); the best decoy score was 0.6129, below the configured gates \u2014 no decoy-based false-positive estimate is possible at this configuration."
@@ -2413,7 +2413,7 @@
         "true_structure_rank": null
       },
       "mixed-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.7882316679489731,
+        "best_score": 0.7882316679489729,
         "called": true,
         "correct_top1": false,
         "distinct_candidate_structures": 4,
@@ -2423,13 +2423,13 @@
           "inchikey": "UZKBSZSTDQSMDR-UHFFFAOYSA-N",
           "matched_peaks": 4,
           "reference_id": "MSBNK-Eawag-EQ338303",
-          "score": 0.7882316679489731
+          "score": 0.7882316679489729
         },
         "top_structure": "UZKBSZSTDQSMDR-UHFFFAOYSA-N",
         "true_structure_rank": null
       },
       "mixed-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.7019583403356109,
+        "best_score": 0.7019583403356107,
         "called": true,
         "correct_top1": false,
         "distinct_candidate_structures": 3,
@@ -2439,7 +2439,7 @@
           "inchikey": "UZKBSZSTDQSMDR-UHFFFAOYSA-N",
           "matched_peaks": 4,
           "reference_id": "MSBNK-Eawag-EQ338303",
-          "score": 0.7019583403356109
+          "score": 0.7019583403356107
         },
         "top_structure": "UZKBSZSTDQSMDR-UHFFFAOYSA-N",
         "true_structure_rank": null
@@ -2477,7 +2477,7 @@
         "true_structure_rank": 3
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.7882316679489731,
+        "best_score": 0.7882316679489729,
         "called": true,
         "correct_top1": false,
         "distinct_candidate_structures": 5,
@@ -2487,7 +2487,7 @@
           "inchikey": "UZKBSZSTDQSMDR-UHFFFAOYSA-N",
           "matched_peaks": 4,
           "reference_id": "MSBNK-Eawag-EQ338303",
-          "score": 0.7882316679489731
+          "score": 0.7882316679489729
         },
         "top_structure": "UZKBSZSTDQSMDR-UHFFFAOYSA-N",
         "true_structure_rank": 3
@@ -2823,7 +2823,7 @@
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.7657097804914517,
+        "best_score": 0.7657097804914519,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -2833,7 +2833,7 @@
           "inchikey": "QZUDBNBUXVUHMW-UHFFFAOYSA-N",
           "matched_peaks": 6,
           "reference_id": "MSBNK-Eawag-EA284110",
-          "score": 0.7657097804914517
+          "score": 0.7657097804914519
         },
         "top_structure": "QZUDBNBUXVUHMW-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -2873,7 +2873,7 @@
         "true_structure_rank": null
       },
       "mixed-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.7443819305062027,
+        "best_score": 0.7443819305062025,
         "called": true,
         "correct_top1": false,
         "distinct_candidate_structures": 1,
@@ -2883,7 +2883,7 @@
           "inchikey": "LCGTWRLJTMHIQZ-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EA099205",
-          "score": 0.7443819305062027
+          "score": 0.7443819305062025
         },
         "top_structure": "LCGTWRLJTMHIQZ-UHFFFAOYSA-N",
         "true_structure_rank": null
@@ -2953,7 +2953,7 @@
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.8486468645173293,
+        "best_score": 0.8486468645173294,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 2,
@@ -2963,7 +2963,7 @@
           "inchikey": "FFGPTBGBLSHEPO-UHFFFAOYSA-N",
           "matched_peaks": 4,
           "reference_id": "MSBNK-Eawag-EA019410",
-          "score": 0.8486468645173293
+          "score": 0.8486468645173294
         },
         "top_structure": "FFGPTBGBLSHEPO-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -3003,7 +3003,7 @@
         "true_structure_rank": null
       },
       "mixed-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.6039175206651922,
+        "best_score": 0.6039175206651919,
         "called": true,
         "correct_top1": false,
         "distinct_candidate_structures": 1,
@@ -3013,13 +3013,13 @@
           "inchikey": "RLFWWDJHLFCNIJ-UHFFFAOYSA-N",
           "matched_peaks": 14,
           "reference_id": "MSBNK-Eawag-EA084510",
-          "score": 0.6039175206651922
+          "score": 0.6039175206651919
         },
         "top_structure": "RLFWWDJHLFCNIJ-UHFFFAOYSA-N",
         "true_structure_rank": null
       },
       "mixed-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.6464909198479059,
+        "best_score": 0.6464909198479061,
         "called": true,
         "correct_top1": false,
         "distinct_candidate_structures": 1,
@@ -3029,7 +3029,7 @@
           "inchikey": "RLFWWDJHLFCNIJ-UHFFFAOYSA-N",
           "matched_peaks": 14,
           "reference_id": "MSBNK-Eawag-EA084510",
-          "score": 0.6464909198479059
+          "score": 0.6464909198479061
         },
         "top_structure": "RLFWWDJHLFCNIJ-UHFFFAOYSA-N",
         "true_structure_rank": null
@@ -3083,7 +3083,7 @@
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.9185641362973402,
+        "best_score": 0.9185641362973405,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 3,
@@ -3093,7 +3093,7 @@
           "inchikey": "OIAGWXKSCXPNNZ-UHFFFAOYSA-N",
           "matched_peaks": 20,
           "reference_id": "MSBNK-Eawag-EA023604",
-          "score": 0.9185641362973402
+          "score": 0.9185641362973405
         },
         "top_structure": "OIAGWXKSCXPNNZ-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -3133,7 +3133,7 @@
         "true_structure_rank": null
       },
       "mixed-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.9043405993905087,
+        "best_score": 0.9043405993905089,
         "called": true,
         "correct_top1": false,
         "distinct_candidate_structures": 1,
@@ -3143,13 +3143,13 @@
           "inchikey": "DFJVUWAHTQPQCV-MDWZMJQESA-N",
           "matched_peaks": 33,
           "reference_id": "MSBNK-Eawag-EA273810",
-          "score": 0.9043405993905087
+          "score": 0.9043405993905089
         },
         "top_structure": "DFJVUWAHTQPQCV-MDWZMJQESA-N",
         "true_structure_rank": null
       },
       "mixed-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.9039407135739771,
+        "best_score": 0.9039407135739767,
         "called": true,
         "correct_top1": false,
         "distinct_candidate_structures": 1,
@@ -3159,7 +3159,7 @@
           "inchikey": "DFJVUWAHTQPQCV-MDWZMJQESA-N",
           "matched_peaks": 33,
           "reference_id": "MSBNK-Eawag-EA273810",
-          "score": 0.9039407135739771
+          "score": 0.9039407135739767
         },
         "top_structure": "DFJVUWAHTQPQCV-MDWZMJQESA-N",
         "true_structure_rank": null
@@ -3197,7 +3197,7 @@
         "true_structure_rank": 1
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.9257021774254831,
+        "best_score": 0.9257021774254829,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 2,
@@ -3207,13 +3207,13 @@
           "inchikey": "VMXUWOKSQNHOCA-UHFFFAOYSA-N",
           "matched_peaks": 37,
           "reference_id": "MSBNK-Eawag-EA019610",
-          "score": 0.9257021774254831
+          "score": 0.9257021774254829
         },
         "top_structure": "VMXUWOKSQNHOCA-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.9253339191979012,
+        "best_score": 0.9253339191979011,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 2,
@@ -3223,7 +3223,7 @@
           "inchikey": "VMXUWOKSQNHOCA-UHFFFAOYSA-N",
           "matched_peaks": 37,
           "reference_id": "MSBNK-Eawag-EA019610",
-          "score": 0.9253339191979012
+          "score": 0.9253339191979011
         },
         "top_structure": "VMXUWOKSQNHOCA-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -3373,7 +3373,7 @@
         "true_structure_rank": null
       },
       "mixed-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.6207717315469293,
+        "best_score": 0.620771731546929,
         "called": true,
         "correct_top1": false,
         "distinct_candidate_structures": 1,
@@ -3383,13 +3383,13 @@
           "inchikey": "SEEPANYCNGTZFQ-UHFFFAOYSA-N",
           "matched_peaks": 10,
           "reference_id": "MSBNK-Eawag-EA017904",
-          "score": 0.6207717315469293
+          "score": 0.620771731546929
         },
         "top_structure": "SEEPANYCNGTZFQ-UHFFFAOYSA-N",
         "true_structure_rank": null
       },
       "mixed-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.6261970107729973,
+        "best_score": 0.626197010772997,
         "called": true,
         "correct_top1": false,
         "distinct_candidate_structures": 1,
@@ -3399,7 +3399,7 @@
           "inchikey": "SEEPANYCNGTZFQ-UHFFFAOYSA-N",
           "matched_peaks": 10,
           "reference_id": "MSBNK-Eawag-EA017904",
-          "score": 0.6261970107729973
+          "score": 0.626197010772997
         },
         "top_structure": "SEEPANYCNGTZFQ-UHFFFAOYSA-N",
         "true_structure_rank": null
@@ -3437,7 +3437,7 @@
         "true_structure_rank": 1
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.9053298911204765,
+        "best_score": 0.9053298911204761,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 2,
@@ -3447,13 +3447,13 @@
           "inchikey": "GECHUMIMRBOMGK-UHFFFAOYSA-N",
           "matched_peaks": 14,
           "reference_id": "MSBNK-Eawag-EA023404",
-          "score": 0.9053298911204765
+          "score": 0.9053298911204761
         },
         "top_structure": "GECHUMIMRBOMGK-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.9021759175690884,
+        "best_score": 0.9021759175690887,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 2,
@@ -3463,7 +3463,7 @@
           "inchikey": "GECHUMIMRBOMGK-UHFFFAOYSA-N",
           "matched_peaks": 14,
           "reference_id": "MSBNK-Eawag-EA023404",
-          "score": 0.9021759175690884
+          "score": 0.9021759175690887
         },
         "top_structure": "GECHUMIMRBOMGK-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -3557,7 +3557,7 @@
         "true_structure_rank": 1
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.8749929016114185,
+        "best_score": 0.874992901611419,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 2,
@@ -3567,13 +3567,13 @@
           "inchikey": "ACWBQPMHZXGDFX-QFIPXVFZSA-N",
           "matched_peaks": 14,
           "reference_id": "MSBNK-Eawag-EA258309",
-          "score": 0.8749929016114185
+          "score": 0.874992901611419
         },
         "top_structure": "ACWBQPMHZXGDFX-QFIPXVFZSA-N",
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.8656601085774065,
+        "best_score": 0.8656601085774066,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -3583,7 +3583,7 @@
           "inchikey": "ACWBQPMHZXGDFX-QFIPXVFZSA-N",
           "matched_peaks": 14,
           "reference_id": "MSBNK-Eawag-EA258309",
-          "score": 0.8656601085774065
+          "score": 0.8656601085774066
         },
         "top_structure": "ACWBQPMHZXGDFX-QFIPXVFZSA-N",
         "true_structure_rank": 1
@@ -3672,7 +3672,7 @@
         "true_structure_rank": 1
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.799591548220609,
+        "best_score": 0.7995915482206088,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -3682,13 +3682,13 @@
           "inchikey": "ASWVTGNCAZCNNR-UHFFFAOYSA-N",
           "matched_peaks": 14,
           "reference_id": "MSBNK-Eawag-EA018104",
-          "score": 0.799591548220609
+          "score": 0.7995915482206088
         },
         "top_structure": "ASWVTGNCAZCNNR-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.8117268698801036,
+        "best_score": 0.8117268698801039,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -3698,7 +3698,7 @@
           "inchikey": "ASWVTGNCAZCNNR-UHFFFAOYSA-N",
           "matched_peaks": 14,
           "reference_id": "MSBNK-Eawag-EA018104",
-          "score": 0.8117268698801036
+          "score": 0.8117268698801039
         },
         "top_structure": "ASWVTGNCAZCNNR-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -3872,7 +3872,7 @@
         "true_structure_rank": 1
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.9110214953573385,
+        "best_score": 0.9110214953573386,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -3882,13 +3882,13 @@
           "inchikey": "NDAUXUAQIAJITI-UHFFFAOYSA-N",
           "matched_peaks": 7,
           "reference_id": "MSBNK-Eawag-EA285110",
-          "score": 0.9110214953573385
+          "score": 0.9110214953573386
         },
         "top_structure": "NDAUXUAQIAJITI-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.8587138354514294,
+        "best_score": 0.8587138354514297,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -3898,7 +3898,7 @@
           "inchikey": "NDAUXUAQIAJITI-UHFFFAOYSA-N",
           "matched_peaks": 7,
           "reference_id": "MSBNK-Eawag-EA285104",
-          "score": 0.8587138354514294
+          "score": 0.8587138354514297
         },
         "top_structure": "NDAUXUAQIAJITI-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -4297,7 +4297,7 @@
         "true_structure_rank": 3
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.9568902724105964,
+        "best_score": 0.9568902724105963,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -4307,7 +4307,7 @@
           "inchikey": "YQIXRXMOJFQVBV-UHFFFAOYSA-N",
           "matched_peaks": 6,
           "reference_id": "MSBNK-Eawag-EA066804",
-          "score": 0.9568902724105964
+          "score": 0.9568902724105963
         },
         "top_structure": "YQIXRXMOJFQVBV-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -4379,7 +4379,7 @@
         "true_structure_rank": null
       },
       "mixed-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.8661603975597906,
+        "best_score": 0.8661603975597905,
         "called": true,
         "correct_top1": false,
         "distinct_candidate_structures": 1,
@@ -4389,7 +4389,7 @@
           "inchikey": "RONZAEMNMFQXRA-UHFFFAOYSA-N",
           "matched_peaks": 9,
           "reference_id": "MSBNK-Eawag-EQ362204",
-          "score": 0.8661603975597906
+          "score": 0.8661603975597905
         },
         "top_structure": "RONZAEMNMFQXRA-UHFFFAOYSA-N",
         "true_structure_rank": null
@@ -4443,7 +4443,7 @@
         "true_structure_rank": null
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.8661603975597906,
+        "best_score": 0.8661603975597905,
         "called": true,
         "correct_top1": false,
         "distinct_candidate_structures": 1,
@@ -4453,7 +4453,7 @@
           "inchikey": "RONZAEMNMFQXRA-UHFFFAOYSA-N",
           "matched_peaks": 9,
           "reference_id": "MSBNK-Eawag-EQ362204",
-          "score": 0.8661603975597906
+          "score": 0.8661603975597905
         },
         "top_structure": "RONZAEMNMFQXRA-UHFFFAOYSA-N",
         "true_structure_rank": null
@@ -4888,7 +4888,7 @@
         "true_structure_rank": null
       },
       "mixed-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.9866711270530496,
+        "best_score": 0.9866711270530497,
         "called": true,
         "correct_top1": false,
         "distinct_candidate_structures": 1,
@@ -4898,13 +4898,13 @@
           "inchikey": "OIRDTQYFTABQOQ-KQYNXXCUSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EQ330404",
-          "score": 0.9866711270530496
+          "score": 0.9866711270530497
         },
         "top_structure": "OIRDTQYFTABQOQ-KQYNXXCUSA-N",
         "true_structure_rank": null
       },
       "mixed-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.9930199720301097,
+        "best_score": 0.9930199720301096,
         "called": true,
         "correct_top1": false,
         "distinct_candidate_structures": 1,
@@ -4914,7 +4914,7 @@
           "inchikey": "OIRDTQYFTABQOQ-KQYNXXCUSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EQ330404",
-          "score": 0.9930199720301097
+          "score": 0.9930199720301096
         },
         "top_structure": "OIRDTQYFTABQOQ-KQYNXXCUSA-N",
         "true_structure_rank": null
@@ -4952,7 +4952,7 @@
         "true_structure_rank": null
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.9866711270530496,
+        "best_score": 0.9866711270530497,
         "called": true,
         "correct_top1": false,
         "distinct_candidate_structures": 1,
@@ -4962,13 +4962,13 @@
           "inchikey": "OIRDTQYFTABQOQ-KQYNXXCUSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EQ330404",
-          "score": 0.9866711270530496
+          "score": 0.9866711270530497
         },
         "top_structure": "OIRDTQYFTABQOQ-KQYNXXCUSA-N",
         "true_structure_rank": null
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.9930199720301097,
+        "best_score": 0.9930199720301096,
         "called": true,
         "correct_top1": false,
         "distinct_candidate_structures": 1,
@@ -4978,7 +4978,7 @@
           "inchikey": "OIRDTQYFTABQOQ-KQYNXXCUSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EQ330404",
-          "score": 0.9930199720301097
+          "score": 0.9930199720301096
         },
         "top_structure": "OIRDTQYFTABQOQ-KQYNXXCUSA-N",
         "true_structure_rank": null
@@ -5282,7 +5282,7 @@
         "true_structure_rank": 1
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.9489660715478859,
+        "best_score": 0.9489660715478861,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -5292,7 +5292,7 @@
           "inchikey": "IQXXEPZFOOTTBA-UHFFFAOYSA-N",
           "matched_peaks": 4,
           "reference_id": "MSBNK-Eawag-EQ282003",
-          "score": 0.9489660715478859
+          "score": 0.9489660715478861
         },
         "top_structure": "IQXXEPZFOOTTBA-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -5413,7 +5413,7 @@
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.868310427409189,
+        "best_score": 0.8683104274091888,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -5423,7 +5423,7 @@
           "inchikey": "ZQEIXNIJLIKNTD-UHFFFAOYSA-N",
           "matched_peaks": 5,
           "reference_id": "MSBNK-Eawag-EA013502",
-          "score": 0.868310427409189
+          "score": 0.8683104274091888
         },
         "top_structure": "ZQEIXNIJLIKNTD-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -5612,7 +5612,7 @@
         "true_structure_rank": 1
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.9357349600780408,
+        "best_score": 0.935734960078041,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -5622,13 +5622,13 @@
           "inchikey": "YFBPRJGDJKVWAH-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EA293708",
-          "score": 0.9357349600780408
+          "score": 0.935734960078041
         },
         "top_structure": "YFBPRJGDJKVWAH-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.8149908054380847,
+        "best_score": 0.8149908054380849,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -5638,7 +5638,7 @@
           "inchikey": "YFBPRJGDJKVWAH-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EA293708",
-          "score": 0.8149908054380847
+          "score": 0.8149908054380849
         },
         "top_structure": "YFBPRJGDJKVWAH-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -5727,7 +5727,7 @@
         "true_structure_rank": 6
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.6295053832183445,
+        "best_score": 0.6295053832183444,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -5737,13 +5737,13 @@
           "inchikey": "OEBRKCOSUFCWJD-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EQ304701",
-          "score": 0.6295053832183445
+          "score": 0.6295053832183444
         },
         "top_structure": "OEBRKCOSUFCWJD-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.6343725527825861,
+        "best_score": 0.6343725527825862,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -5753,7 +5753,7 @@
           "inchikey": "OEBRKCOSUFCWJD-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EQ304701",
-          "score": 0.6343725527825861
+          "score": 0.6343725527825862
         },
         "top_structure": "OEBRKCOSUFCWJD-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -5842,7 +5842,7 @@
         "true_structure_rank": 1
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.8202395446250189,
+        "best_score": 0.8202395446250188,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -5852,13 +5852,13 @@
           "inchikey": "XUKUURHRXDUEBC-KAYWLYCHSA-N",
           "matched_peaks": 12,
           "reference_id": "MSBNK-Eawag-EA281009",
-          "score": 0.8202395446250189
+          "score": 0.8202395446250188
         },
         "top_structure": "XUKUURHRXDUEBC-KAYWLYCHSA-N",
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.7952335577813499,
+        "best_score": 0.7952335577813501,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -5868,7 +5868,7 @@
           "inchikey": "XUKUURHRXDUEBC-KAYWLYCHSA-N",
           "matched_peaks": 12,
           "reference_id": "MSBNK-Eawag-EA281009",
-          "score": 0.7952335577813499
+          "score": 0.7952335577813501
         },
         "top_structure": "XUKUURHRXDUEBC-KAYWLYCHSA-N",
         "true_structure_rank": 1
@@ -6162,7 +6162,7 @@
         "true_structure_rank": 2
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.84392457486693,
+        "best_score": 0.8439245748669298,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -6172,7 +6172,7 @@
           "inchikey": "KJONHKAYOJNZEC-UHFFFAOYSA-N",
           "matched_peaks": 12,
           "reference_id": "MSBNK-Eawag-EQ368303",
-          "score": 0.84392457486693
+          "score": 0.8439245748669298
         },
         "top_structure": "KJONHKAYOJNZEC-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -6277,7 +6277,7 @@
         "true_structure_rank": 2
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.6629415057542342,
+        "best_score": 0.662941505754234,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -6287,13 +6287,13 @@
           "inchikey": "HEMJJKBWTPKOJG-UHFFFAOYSA-N",
           "matched_peaks": 5,
           "reference_id": "MSBNK-Eawag-EQ307101",
-          "score": 0.6629415057542342
+          "score": 0.662941505754234
         },
         "top_structure": "HEMJJKBWTPKOJG-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.6525006932304237,
+        "best_score": 0.6525006932304243,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -6303,7 +6303,7 @@
           "inchikey": "HEMJJKBWTPKOJG-UHFFFAOYSA-N",
           "matched_peaks": 5,
           "reference_id": "MSBNK-Eawag-EQ307101",
-          "score": 0.6525006932304237
+          "score": 0.6525006932304243
         },
         "top_structure": "HEMJJKBWTPKOJG-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -6453,7 +6453,7 @@
         "true_structure_rank": null
       },
       "mixed-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.7559881426818602,
+        "best_score": 0.75598814268186,
         "called": true,
         "correct_top1": false,
         "distinct_candidate_structures": 1,
@@ -6463,13 +6463,13 @@
           "inchikey": "IKCXDZCEWZARFL-VBKFSLOCSA-N",
           "matched_peaks": 24,
           "reference_id": "MSBNK-Eawag-EA273410",
-          "score": 0.7559881426818602
+          "score": 0.75598814268186
         },
         "top_structure": "IKCXDZCEWZARFL-VBKFSLOCSA-N",
         "true_structure_rank": null
       },
       "mixed-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.7576185513068356,
+        "best_score": 0.7576185513068355,
         "called": true,
         "correct_top1": false,
         "distinct_candidate_structures": 1,
@@ -6479,7 +6479,7 @@
           "inchikey": "IKCXDZCEWZARFL-VBKFSLOCSA-N",
           "matched_peaks": 24,
           "reference_id": "MSBNK-Eawag-EA273410",
-          "score": 0.7576185513068356
+          "score": 0.7576185513068355
         },
         "top_structure": "IKCXDZCEWZARFL-VBKFSLOCSA-N",
         "true_structure_rank": null
@@ -6517,7 +6517,7 @@
         "true_structure_rank": 1
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.7868720796171844,
+        "best_score": 0.7868720796171846,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 2,
@@ -6527,13 +6527,13 @@
           "inchikey": "WFDXOXNFNRHQEC-GHRIWEEISA-N",
           "matched_peaks": 23,
           "reference_id": "MSBNK-Eawag-EA008910",
-          "score": 0.7868720796171844
+          "score": 0.7868720796171846
         },
         "top_structure": "WFDXOXNFNRHQEC-GHRIWEEISA-N",
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.7835559385018548,
+        "best_score": 0.783555938501855,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 2,
@@ -6543,7 +6543,7 @@
           "inchikey": "WFDXOXNFNRHQEC-GHRIWEEISA-N",
           "matched_peaks": 23,
           "reference_id": "MSBNK-Eawag-EA008910",
-          "score": 0.7835559385018548
+          "score": 0.783555938501855
         },
         "top_structure": "WFDXOXNFNRHQEC-GHRIWEEISA-N",
         "true_structure_rank": 1
@@ -6632,7 +6632,7 @@
         "true_structure_rank": 2
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.7961079866232645,
+        "best_score": 0.7961079866232644,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -6642,13 +6642,13 @@
           "inchikey": "PHMHHVKFXZNTKU-UHFFFAOYSA-N",
           "matched_peaks": 5,
           "reference_id": "MSBNK-Eawag-EA070608",
-          "score": 0.7961079866232645
+          "score": 0.7961079866232644
         },
         "top_structure": "PHMHHVKFXZNTKU-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.7737142641849044,
+        "best_score": 0.7737142641849043,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -6658,7 +6658,7 @@
           "inchikey": "PHMHHVKFXZNTKU-UHFFFAOYSA-N",
           "matched_peaks": 5,
           "reference_id": "MSBNK-Eawag-EA070608",
-          "score": 0.7737142641849044
+          "score": 0.7737142641849043
         },
         "top_structure": "PHMHHVKFXZNTKU-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -6747,7 +6747,7 @@
         "true_structure_rank": 3
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.8914569026102929,
+        "best_score": 0.891456902610293,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -6757,13 +6757,13 @@
           "inchikey": "WSJBSKRPKADYRQ-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EA103808",
-          "score": 0.8914569026102929
+          "score": 0.891456902610293
         },
         "top_structure": "WSJBSKRPKADYRQ-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.8425737116405119,
+        "best_score": 0.842573711640512,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -6773,7 +6773,7 @@
           "inchikey": "WSJBSKRPKADYRQ-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EA103808",
-          "score": 0.8425737116405119
+          "score": 0.842573711640512
         },
         "top_structure": "WSJBSKRPKADYRQ-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -7472,7 +7472,7 @@
         "true_structure_rank": 3
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.641569777022309,
+        "best_score": 0.6415697770223088,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -7482,13 +7482,13 @@
           "inchikey": "NQPDXQQQCQDHHW-UHFFFAOYSA-N",
           "matched_peaks": 12,
           "reference_id": "MSBNK-Eawag-EQ321103",
-          "score": 0.641569777022309
+          "score": 0.6415697770223088
         },
         "top_structure": "NQPDXQQQCQDHHW-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.6362056258608909,
+        "best_score": 0.6362056258608912,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -7498,7 +7498,7 @@
           "inchikey": "NQPDXQQQCQDHHW-UHFFFAOYSA-N",
           "matched_peaks": 12,
           "reference_id": "MSBNK-Eawag-EQ321103",
-          "score": 0.6362056258608909
+          "score": 0.6362056258608912
         },
         "top_structure": "NQPDXQQQCQDHHW-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -7703,7 +7703,7 @@
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.8725324854088637,
+        "best_score": 0.872532485408864,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -7713,7 +7713,7 @@
           "inchikey": "PUIYMUZLKQOUOZ-UHFFFAOYSA-N",
           "matched_peaks": 5,
           "reference_id": "MSBNK-Eawag-EA028604",
-          "score": 0.8725324854088637
+          "score": 0.872532485408864
         },
         "top_structure": "PUIYMUZLKQOUOZ-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -8043,7 +8043,7 @@
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.9272848120498809,
+        "best_score": 0.927284812049881,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 3,
@@ -8053,13 +8053,13 @@
           "inchikey": "PHVGLTMQBUFIQQ-UHFFFAOYSA-N",
           "matched_peaks": 23,
           "reference_id": "MSBNK-Eawag-EQ369203",
-          "score": 0.9272848120498809
+          "score": 0.927284812049881
         },
         "top_structure": "PHVGLTMQBUFIQQ-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.9273357919736878,
+        "best_score": 0.927335791973688,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 3,
@@ -8069,7 +8069,7 @@
           "inchikey": "PHVGLTMQBUFIQQ-UHFFFAOYSA-N",
           "matched_peaks": 23,
           "reference_id": "MSBNK-Eawag-EQ369203",
-          "score": 0.9273357919736878
+          "score": 0.927335791973688
         },
         "top_structure": "PHVGLTMQBUFIQQ-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -8107,7 +8107,7 @@
         "true_structure_rank": 1
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.9272848120498809,
+        "best_score": 0.927284812049881,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 3,
@@ -8117,13 +8117,13 @@
           "inchikey": "PHVGLTMQBUFIQQ-UHFFFAOYSA-N",
           "matched_peaks": 23,
           "reference_id": "MSBNK-Eawag-EQ369203",
-          "score": 0.9272848120498809
+          "score": 0.927284812049881
         },
         "top_structure": "PHVGLTMQBUFIQQ-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.9273357919736878,
+        "best_score": 0.927335791973688,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 3,
@@ -8133,7 +8133,7 @@
           "inchikey": "PHVGLTMQBUFIQQ-UHFFFAOYSA-N",
           "matched_peaks": 23,
           "reference_id": "MSBNK-Eawag-EQ369203",
-          "score": 0.9273357919736878
+          "score": 0.927335791973688
         },
         "top_structure": "PHVGLTMQBUFIQQ-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -8173,7 +8173,7 @@
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.9239017082482286,
+        "best_score": 0.9239017082482285,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -8183,13 +8183,13 @@
           "inchikey": "GDLIGKIOYRNHDA-UHFFFAOYSA-N",
           "matched_peaks": 7,
           "reference_id": "MSBNK-Eawag-EQ366903",
-          "score": 0.9239017082482286
+          "score": 0.9239017082482285
         },
         "top_structure": "GDLIGKIOYRNHDA-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.8433583570142111,
+        "best_score": 0.843358357014211,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -8199,7 +8199,7 @@
           "inchikey": "GDLIGKIOYRNHDA-UHFFFAOYSA-N",
           "matched_peaks": 7,
           "reference_id": "MSBNK-Eawag-EQ366903",
-          "score": 0.8433583570142111
+          "score": 0.843358357014211
         },
         "top_structure": "GDLIGKIOYRNHDA-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -8237,7 +8237,7 @@
         "true_structure_rank": 1
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.9239017082482286,
+        "best_score": 0.9239017082482285,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -8247,13 +8247,13 @@
           "inchikey": "GDLIGKIOYRNHDA-UHFFFAOYSA-N",
           "matched_peaks": 7,
           "reference_id": "MSBNK-Eawag-EQ366903",
-          "score": 0.9239017082482286
+          "score": 0.9239017082482285
         },
         "top_structure": "GDLIGKIOYRNHDA-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.8433583570142111,
+        "best_score": 0.843358357014211,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -8263,7 +8263,7 @@
           "inchikey": "GDLIGKIOYRNHDA-UHFFFAOYSA-N",
           "matched_peaks": 7,
           "reference_id": "MSBNK-Eawag-EQ366903",
-          "score": 0.8433583570142111
+          "score": 0.843358357014211
         },
         "top_structure": "GDLIGKIOYRNHDA-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -8303,7 +8303,7 @@
         "true_structure_rank": 102
       },
       "mixed-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.7669246456205371,
+        "best_score": 0.766924645620537,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -8313,13 +8313,13 @@
           "inchikey": "HPNSFSBZBAHARI-RUDMXATFSA-N",
           "matched_peaks": 4,
           "reference_id": "MSBNK-Eawag-EA280802",
-          "score": 0.7669246456205371
+          "score": 0.766924645620537
         },
         "top_structure": "HPNSFSBZBAHARI-RUDMXATFSA-N",
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.8061358479461289,
+        "best_score": 0.8061358479461286,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -8329,7 +8329,7 @@
           "inchikey": "HPNSFSBZBAHARI-RUDMXATFSA-N",
           "matched_peaks": 4,
           "reference_id": "MSBNK-Eawag-EA280802",
-          "score": 0.8061358479461289
+          "score": 0.8061358479461286
         },
         "top_structure": "HPNSFSBZBAHARI-RUDMXATFSA-N",
         "true_structure_rank": 1
@@ -8367,7 +8367,7 @@
         "true_structure_rank": 114
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.7669246456205371,
+        "best_score": 0.766924645620537,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -8377,13 +8377,13 @@
           "inchikey": "HPNSFSBZBAHARI-RUDMXATFSA-N",
           "matched_peaks": 4,
           "reference_id": "MSBNK-Eawag-EA280802",
-          "score": 0.7669246456205371
+          "score": 0.766924645620537
         },
         "top_structure": "HPNSFSBZBAHARI-RUDMXATFSA-N",
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.8061358479461289,
+        "best_score": 0.8061358479461286,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -8393,7 +8393,7 @@
           "inchikey": "HPNSFSBZBAHARI-RUDMXATFSA-N",
           "matched_peaks": 4,
           "reference_id": "MSBNK-Eawag-EA280802",
-          "score": 0.8061358479461289
+          "score": 0.8061358479461286
         },
         "top_structure": "HPNSFSBZBAHARI-RUDMXATFSA-N",
         "true_structure_rank": 1
@@ -8733,7 +8733,7 @@
         "true_structure_rank": 35
       },
       "mixed-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.6879169886774502,
+        "best_score": 0.6879169886774503,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -8743,13 +8743,13 @@
           "inchikey": "HJUFTIJOISQSKQ-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EA294002",
-          "score": 0.6879169886774502
+          "score": 0.6879169886774503
         },
         "top_structure": "HJUFTIJOISQSKQ-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.6933937973776916,
+        "best_score": 0.6933937973776917,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -8759,7 +8759,7 @@
           "inchikey": "HJUFTIJOISQSKQ-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EA294002",
-          "score": 0.6933937973776916
+          "score": 0.6933937973776917
         },
         "top_structure": "HJUFTIJOISQSKQ-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -8797,7 +8797,7 @@
         "true_structure_rank": 41
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.6879169886774502,
+        "best_score": 0.6879169886774503,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -8807,13 +8807,13 @@
           "inchikey": "HJUFTIJOISQSKQ-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EA294002",
-          "score": 0.6879169886774502
+          "score": 0.6879169886774503
         },
         "top_structure": "HJUFTIJOISQSKQ-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.6933937973776916,
+        "best_score": 0.6933937973776917,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -8823,7 +8823,7 @@
           "inchikey": "HJUFTIJOISQSKQ-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EA294002",
-          "score": 0.6933937973776916
+          "score": 0.6933937973776917
         },
         "top_structure": "HJUFTIJOISQSKQ-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -8863,7 +8863,7 @@
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.8239058519239875,
+        "best_score": 0.8239058519239876,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -8873,13 +8873,13 @@
           "inchikey": "STJMRWALKKWQGH-UHFFFAOYSA-N",
           "matched_peaks": 8,
           "reference_id": "MSBNK-Eawag-EQ359203",
-          "score": 0.8239058519239875
+          "score": 0.8239058519239876
         },
         "top_structure": "STJMRWALKKWQGH-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.7916474727817622,
+        "best_score": 0.7916474727817624,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -8889,7 +8889,7 @@
           "inchikey": "STJMRWALKKWQGH-UHFFFAOYSA-N",
           "matched_peaks": 8,
           "reference_id": "MSBNK-Eawag-EQ359203",
-          "score": 0.7916474727817622
+          "score": 0.7916474727817624
         },
         "top_structure": "STJMRWALKKWQGH-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -8927,7 +8927,7 @@
         "true_structure_rank": 1
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.8239058519239875,
+        "best_score": 0.8239058519239876,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -8937,13 +8937,13 @@
           "inchikey": "STJMRWALKKWQGH-UHFFFAOYSA-N",
           "matched_peaks": 8,
           "reference_id": "MSBNK-Eawag-EQ359203",
-          "score": 0.8239058519239875
+          "score": 0.8239058519239876
         },
         "top_structure": "STJMRWALKKWQGH-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.7916474727817622,
+        "best_score": 0.7916474727817624,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -8953,7 +8953,7 @@
           "inchikey": "STJMRWALKKWQGH-UHFFFAOYSA-N",
           "matched_peaks": 8,
           "reference_id": "MSBNK-Eawag-EQ359203",
-          "score": 0.7916474727817622
+          "score": 0.7916474727817624
         },
         "top_structure": "STJMRWALKKWQGH-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -9293,7 +9293,7 @@
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.8199409023003331,
+        "best_score": 0.819940902300333,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 7,
@@ -9303,13 +9303,13 @@
           "inchikey": "MQJKPEGWNLWLTK-UHFFFAOYSA-N",
           "matched_peaks": 5,
           "reference_id": "MSBNK-Eawag-EQ364402",
-          "score": 0.8199409023003331
+          "score": 0.819940902300333
         },
         "top_structure": "MQJKPEGWNLWLTK-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.8282752278722454,
+        "best_score": 0.828275227872245,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 6,
@@ -9319,7 +9319,7 @@
           "inchikey": "MQJKPEGWNLWLTK-UHFFFAOYSA-N",
           "matched_peaks": 9,
           "reference_id": "MSBNK-Eawag-EQ364403",
-          "score": 0.8282752278722454
+          "score": 0.828275227872245
         },
         "top_structure": "MQJKPEGWNLWLTK-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -9357,7 +9357,7 @@
         "true_structure_rank": 1
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.8199409023003331,
+        "best_score": 0.819940902300333,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 8,
@@ -9367,13 +9367,13 @@
           "inchikey": "MQJKPEGWNLWLTK-UHFFFAOYSA-N",
           "matched_peaks": 5,
           "reference_id": "MSBNK-Eawag-EQ364402",
-          "score": 0.8199409023003331
+          "score": 0.819940902300333
         },
         "top_structure": "MQJKPEGWNLWLTK-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.8282752278722454,
+        "best_score": 0.828275227872245,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 7,
@@ -9383,7 +9383,7 @@
           "inchikey": "MQJKPEGWNLWLTK-UHFFFAOYSA-N",
           "matched_peaks": 9,
           "reference_id": "MSBNK-Eawag-EQ364403",
-          "score": 0.8282752278722454
+          "score": 0.828275227872245
         },
         "top_structure": "MQJKPEGWNLWLTK-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -9539,7 +9539,7 @@
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.8493180248028399,
+        "best_score": 0.8493180248028396,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -9549,7 +9549,7 @@
           "inchikey": "PQFRTXSWDXZRRS-UHFFFAOYSA-N",
           "matched_peaks": 5,
           "reference_id": "MSBNK-Eawag-EQ369503",
-          "score": 0.8493180248028399
+          "score": 0.8493180248028396
         },
         "top_structure": "PQFRTXSWDXZRRS-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -9603,7 +9603,7 @@
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.8493180248028399,
+        "best_score": 0.8493180248028396,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -9613,7 +9613,7 @@
           "inchikey": "PQFRTXSWDXZRRS-UHFFFAOYSA-N",
           "matched_peaks": 5,
           "reference_id": "MSBNK-Eawag-EQ369503",
-          "score": 0.8493180248028399
+          "score": 0.8493180248028396
         },
         "top_structure": "PQFRTXSWDXZRRS-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -10128,7 +10128,7 @@
         "true_structure_rank": null
       },
       "mixed-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.6427127990584401,
+        "best_score": 0.64271279905844,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -10138,13 +10138,13 @@
           "inchikey": "DQWPFSLDHJDLRL-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EQ315401",
-          "score": 0.6427127990584401
+          "score": 0.64271279905844
         },
         "top_structure": "DQWPFSLDHJDLRL-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.7226888924194137,
+        "best_score": 0.7226888924194135,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -10154,7 +10154,7 @@
           "inchikey": "DQWPFSLDHJDLRL-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EQ315401",
-          "score": 0.7226888924194137
+          "score": 0.7226888924194135
         },
         "top_structure": "DQWPFSLDHJDLRL-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -10187,7 +10187,7 @@
         "true_structure_rank": null
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.6427127990584401,
+        "best_score": 0.64271279905844,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -10197,13 +10197,13 @@
           "inchikey": "DQWPFSLDHJDLRL-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EQ315401",
-          "score": 0.6427127990584401
+          "score": 0.64271279905844
         },
         "top_structure": "DQWPFSLDHJDLRL-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.7226888924194137,
+        "best_score": 0.7226888924194135,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -10213,7 +10213,7 @@
           "inchikey": "DQWPFSLDHJDLRL-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EQ315401",
-          "score": 0.7226888924194137
+          "score": 0.7226888924194135
         },
         "top_structure": "DQWPFSLDHJDLRL-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -10253,7 +10253,7 @@
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.9268360620401783,
+        "best_score": 0.9268360620401785,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -10263,13 +10263,13 @@
           "inchikey": "GAGWJHPBXLXJQN-UORFTKCHSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EQ284501",
-          "score": 0.9268360620401783
+          "score": 0.9268360620401785
         },
         "top_structure": "GAGWJHPBXLXJQN-UORFTKCHSA-N",
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.8193247881222165,
+        "best_score": 0.8193247881222162,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -10279,7 +10279,7 @@
           "inchikey": "GAGWJHPBXLXJQN-UORFTKCHSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EQ284501",
-          "score": 0.8193247881222165
+          "score": 0.8193247881222162
         },
         "top_structure": "GAGWJHPBXLXJQN-UORFTKCHSA-N",
         "true_structure_rank": 1
@@ -10317,7 +10317,7 @@
         "true_structure_rank": 1
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.9268360620401783,
+        "best_score": 0.9268360620401785,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -10327,13 +10327,13 @@
           "inchikey": "GAGWJHPBXLXJQN-UORFTKCHSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EQ284501",
-          "score": 0.9268360620401783
+          "score": 0.9268360620401785
         },
         "top_structure": "GAGWJHPBXLXJQN-UORFTKCHSA-N",
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.8193247881222165,
+        "best_score": 0.8193247881222162,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -10343,7 +10343,7 @@
           "inchikey": "GAGWJHPBXLXJQN-UORFTKCHSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EQ284501",
-          "score": 0.8193247881222165
+          "score": 0.8193247881222162
         },
         "top_structure": "GAGWJHPBXLXJQN-UORFTKCHSA-N",
         "true_structure_rank": 1
@@ -10609,7 +10609,7 @@
         "true_structure_rank": null
       },
       "mixed-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.6974278587779982,
+        "best_score": 0.6974278587779985,
         "called": true,
         "correct_top1": false,
         "distinct_candidate_structures": 2,
@@ -10619,7 +10619,7 @@
           "inchikey": "IVENSCMCQBJAKW-UHFFFAOYSA-N",
           "matched_peaks": 4,
           "reference_id": "MSBNK-Eawag-EA028714",
-          "score": 0.6974278587779982
+          "score": 0.6974278587779985
         },
         "top_structure": "IVENSCMCQBJAKW-UHFFFAOYSA-N",
         "true_structure_rank": 2
@@ -10673,7 +10673,7 @@
         "true_structure_rank": null
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.6974278587779982,
+        "best_score": 0.6974278587779985,
         "called": true,
         "correct_top1": false,
         "distinct_candidate_structures": 2,
@@ -10683,7 +10683,7 @@
           "inchikey": "IVENSCMCQBJAKW-UHFFFAOYSA-N",
           "matched_peaks": 4,
           "reference_id": "MSBNK-Eawag-EA028714",
-          "score": 0.6974278587779982
+          "score": 0.6974278587779985
         },
         "top_structure": "IVENSCMCQBJAKW-UHFFFAOYSA-N",
         "true_structure_rank": 2
@@ -10723,7 +10723,7 @@
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.9656754399460844,
+        "best_score": 0.9656754399460841,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -10733,13 +10733,13 @@
           "inchikey": "WJCNZQLZVWNLKY-UHFFFAOYSA-N",
           "matched_peaks": 6,
           "reference_id": "MSBNK-Eawag-EQ318004",
-          "score": 0.9656754399460844
+          "score": 0.9656754399460841
         },
         "top_structure": "WJCNZQLZVWNLKY-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.9041718370573286,
+        "best_score": 0.9041718370573288,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -10749,7 +10749,7 @@
           "inchikey": "WJCNZQLZVWNLKY-UHFFFAOYSA-N",
           "matched_peaks": 6,
           "reference_id": "MSBNK-Eawag-EQ318004",
-          "score": 0.9041718370573286
+          "score": 0.9041718370573288
         },
         "top_structure": "WJCNZQLZVWNLKY-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -10787,7 +10787,7 @@
         "true_structure_rank": 1
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.9656754399460844,
+        "best_score": 0.9656754399460841,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -10797,13 +10797,13 @@
           "inchikey": "WJCNZQLZVWNLKY-UHFFFAOYSA-N",
           "matched_peaks": 6,
           "reference_id": "MSBNK-Eawag-EQ318004",
-          "score": 0.9656754399460844
+          "score": 0.9656754399460841
         },
         "top_structure": "WJCNZQLZVWNLKY-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.9041718370573286,
+        "best_score": 0.9041718370573288,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -10813,7 +10813,7 @@
           "inchikey": "WJCNZQLZVWNLKY-UHFFFAOYSA-N",
           "matched_peaks": 6,
           "reference_id": "MSBNK-Eawag-EQ318004",
-          "score": 0.9041718370573286
+          "score": 0.9041718370573288
         },
         "top_structure": "WJCNZQLZVWNLKY-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -10869,7 +10869,7 @@
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.7054166571503576,
+        "best_score": 0.7054166571503575,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -10879,7 +10879,7 @@
           "inchikey": "FJLGEFLZQAZZCD-MCBHFWOFSA-N",
           "matched_peaks": 5,
           "reference_id": "MSBNK-Eawag-EQ313601",
-          "score": 0.7054166571503576
+          "score": 0.7054166571503575
         },
         "top_structure": "FJLGEFLZQAZZCD-MCBHFWOFSA-N",
         "true_structure_rank": 1
@@ -10933,7 +10933,7 @@
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.7054166571503576,
+        "best_score": 0.7054166571503575,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -10943,7 +10943,7 @@
           "inchikey": "FJLGEFLZQAZZCD-MCBHFWOFSA-N",
           "matched_peaks": 5,
           "reference_id": "MSBNK-Eawag-EQ313601",
-          "score": 0.7054166571503576
+          "score": 0.7054166571503575
         },
         "top_structure": "FJLGEFLZQAZZCD-MCBHFWOFSA-N",
         "true_structure_rank": 1
@@ -11193,7 +11193,7 @@
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.8144061020531118,
+        "best_score": 0.8144061020531115,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -11203,13 +11203,13 @@
           "inchikey": "LEZHOZPJYAQQNU-UVTDQMKNSA-N",
           "matched_peaks": 7,
           "reference_id": "MSBNK-Eawag-EA295504",
-          "score": 0.8144061020531118
+          "score": 0.8144061020531115
         },
         "top_structure": "LEZHOZPJYAQQNU-UVTDQMKNSA-N",
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.7777257790263387,
+        "best_score": 0.7777257790263383,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -11219,7 +11219,7 @@
           "inchikey": "LEZHOZPJYAQQNU-UVTDQMKNSA-N",
           "matched_peaks": 7,
           "reference_id": "MSBNK-Eawag-EA295504",
-          "score": 0.7777257790263387
+          "score": 0.7777257790263383
         },
         "top_structure": "LEZHOZPJYAQQNU-UVTDQMKNSA-N",
         "true_structure_rank": 1
@@ -11257,7 +11257,7 @@
         "true_structure_rank": 1
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.8144061020531118,
+        "best_score": 0.8144061020531115,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -11267,13 +11267,13 @@
           "inchikey": "LEZHOZPJYAQQNU-UVTDQMKNSA-N",
           "matched_peaks": 7,
           "reference_id": "MSBNK-Eawag-EA295504",
-          "score": 0.8144061020531118
+          "score": 0.8144061020531115
         },
         "top_structure": "LEZHOZPJYAQQNU-UVTDQMKNSA-N",
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.7777257790263387,
+        "best_score": 0.7777257790263383,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -11283,7 +11283,7 @@
           "inchikey": "LEZHOZPJYAQQNU-UVTDQMKNSA-N",
           "matched_peaks": 7,
           "reference_id": "MSBNK-Eawag-EA295504",
-          "score": 0.7777257790263387
+          "score": 0.7777257790263383
         },
         "top_structure": "LEZHOZPJYAQQNU-UVTDQMKNSA-N",
         "true_structure_rank": 1
@@ -11339,7 +11339,7 @@
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.7666596305386714,
+        "best_score": 0.7666596305386713,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -11349,7 +11349,7 @@
           "inchikey": "CSWIKHNSBZVWNQ-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EA070002",
-          "score": 0.7666596305386714
+          "score": 0.7666596305386713
         },
         "top_structure": "CSWIKHNSBZVWNQ-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -11403,7 +11403,7 @@
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.7666596305386714,
+        "best_score": 0.7666596305386713,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -11413,7 +11413,7 @@
           "inchikey": "CSWIKHNSBZVWNQ-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EA070002",
-          "score": 0.7666596305386714
+          "score": 0.7666596305386713
         },
         "top_structure": "CSWIKHNSBZVWNQ-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -11553,7 +11553,7 @@
         "true_structure_rank": 2
       },
       "mixed-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.7757837612862911,
+        "best_score": 0.7757837612862907,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -11563,13 +11563,13 @@
           "inchikey": "HZRSNVGNWUDEFX-UHFFFAOYSA-N",
           "matched_peaks": 8,
           "reference_id": "MSBNK-Eawag-EA277908",
-          "score": 0.7757837612862911
+          "score": 0.7757837612862907
         },
         "top_structure": "HZRSNVGNWUDEFX-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.7581864638786008,
+        "best_score": 0.758186463878601,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -11579,7 +11579,7 @@
           "inchikey": "HZRSNVGNWUDEFX-UHFFFAOYSA-N",
           "matched_peaks": 8,
           "reference_id": "MSBNK-Eawag-EA277908",
-          "score": 0.7581864638786008
+          "score": 0.758186463878601
         },
         "top_structure": "HZRSNVGNWUDEFX-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -11617,7 +11617,7 @@
         "true_structure_rank": 3
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.7757837612862911,
+        "best_score": 0.7757837612862907,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -11627,13 +11627,13 @@
           "inchikey": "HZRSNVGNWUDEFX-UHFFFAOYSA-N",
           "matched_peaks": 8,
           "reference_id": "MSBNK-Eawag-EA277908",
-          "score": 0.7757837612862911
+          "score": 0.7757837612862907
         },
         "top_structure": "HZRSNVGNWUDEFX-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.7581864638786008,
+        "best_score": 0.758186463878601,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -11643,7 +11643,7 @@
           "inchikey": "HZRSNVGNWUDEFX-UHFFFAOYSA-N",
           "matched_peaks": 8,
           "reference_id": "MSBNK-Eawag-EA277908",
-          "score": 0.7581864638786008
+          "score": 0.758186463878601
         },
         "top_structure": "HZRSNVGNWUDEFX-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -11893,7 +11893,7 @@
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.940510840346204,
+        "best_score": 0.9405108403462042,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -11903,7 +11903,7 @@
           "inchikey": "UHGULLIUJBCTEF-UHFFFAOYSA-N",
           "matched_peaks": 4,
           "reference_id": "MSBNK-Eawag-EQ337404",
-          "score": 0.940510840346204
+          "score": 0.9405108403462042
         },
         "top_structure": "UHGULLIUJBCTEF-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -11957,7 +11957,7 @@
         "true_structure_rank": 1
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.940510840346204,
+        "best_score": 0.9405108403462042,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -11967,7 +11967,7 @@
           "inchikey": "UHGULLIUJBCTEF-UHFFFAOYSA-N",
           "matched_peaks": 4,
           "reference_id": "MSBNK-Eawag-EQ337404",
-          "score": 0.940510840346204
+          "score": 0.9405108403462042
         },
         "top_structure": "UHGULLIUJBCTEF-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -12023,7 +12023,7 @@
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.7639892105060896,
+        "best_score": 0.7639892105060894,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -12033,13 +12033,13 @@
           "inchikey": "PHNUZKMIPFFYSO-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EQ317501",
-          "score": 0.7639892105060896
+          "score": 0.7639892105060894
         },
         "top_structure": "PHNUZKMIPFFYSO-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.6901819663146376,
+        "best_score": 0.6901819663146378,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -12049,7 +12049,7 @@
           "inchikey": "PHNUZKMIPFFYSO-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EQ317501",
-          "score": 0.6901819663146376
+          "score": 0.6901819663146378
         },
         "top_structure": "PHNUZKMIPFFYSO-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -12087,7 +12087,7 @@
         "true_structure_rank": 1
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.7639892105060896,
+        "best_score": 0.7639892105060894,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -12097,13 +12097,13 @@
           "inchikey": "PHNUZKMIPFFYSO-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EQ317501",
-          "score": 0.7639892105060896
+          "score": 0.7639892105060894
         },
         "top_structure": "PHNUZKMIPFFYSO-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.6901819663146376,
+        "best_score": 0.6901819663146378,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -12113,7 +12113,7 @@
           "inchikey": "PHNUZKMIPFFYSO-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EQ317501",
-          "score": 0.6901819663146376
+          "score": 0.6901819663146378
         },
         "top_structure": "PHNUZKMIPFFYSO-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -12283,7 +12283,7 @@
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.9058966861529271,
+        "best_score": 0.905896686152927,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -12293,13 +12293,13 @@
           "inchikey": "IRCMYGHHKLLGHV-UHFFFAOYSA-N",
           "matched_peaks": 7,
           "reference_id": "MSBNK-Eawag-EA011702",
-          "score": 0.9058966861529271
+          "score": 0.905896686152927
         },
         "top_structure": "IRCMYGHHKLLGHV-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.8591849226434322,
+        "best_score": 0.8591849226434324,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -12309,7 +12309,7 @@
           "inchikey": "IRCMYGHHKLLGHV-UHFFFAOYSA-N",
           "matched_peaks": 7,
           "reference_id": "MSBNK-Eawag-EA011702",
-          "score": 0.8591849226434322
+          "score": 0.8591849226434324
         },
         "top_structure": "IRCMYGHHKLLGHV-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -12347,7 +12347,7 @@
         "true_structure_rank": 1
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.9058966861529271,
+        "best_score": 0.905896686152927,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -12357,13 +12357,13 @@
           "inchikey": "IRCMYGHHKLLGHV-UHFFFAOYSA-N",
           "matched_peaks": 7,
           "reference_id": "MSBNK-Eawag-EA011702",
-          "score": 0.9058966861529271
+          "score": 0.905896686152927
         },
         "top_structure": "IRCMYGHHKLLGHV-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.8591849226434322,
+        "best_score": 0.8591849226434324,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -12373,7 +12373,7 @@
           "inchikey": "IRCMYGHHKLLGHV-UHFFFAOYSA-N",
           "matched_peaks": 7,
           "reference_id": "MSBNK-Eawag-EA011702",
-          "score": 0.8591849226434322
+          "score": 0.8591849226434324
         },
         "top_structure": "IRCMYGHHKLLGHV-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -12413,7 +12413,7 @@
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.7702526306943516,
+        "best_score": 0.7702526306943515,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -12423,13 +12423,13 @@
           "inchikey": "XKJMBINCVNINCA-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EA016002",
-          "score": 0.7702526306943516
+          "score": 0.7702526306943515
         },
         "top_structure": "XKJMBINCVNINCA-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.687267307112081,
+        "best_score": 0.6872673071120811,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -12439,7 +12439,7 @@
           "inchikey": "XKJMBINCVNINCA-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EA016002",
-          "score": 0.687267307112081
+          "score": 0.6872673071120811
         },
         "top_structure": "XKJMBINCVNINCA-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -12477,7 +12477,7 @@
         "true_structure_rank": 1
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.7702526306943516,
+        "best_score": 0.7702526306943515,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -12487,13 +12487,13 @@
           "inchikey": "XKJMBINCVNINCA-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EA016002",
-          "score": 0.7702526306943516
+          "score": 0.7702526306943515
         },
         "top_structure": "XKJMBINCVNINCA-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.687267307112081,
+        "best_score": 0.6872673071120811,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -12503,7 +12503,7 @@
           "inchikey": "XKJMBINCVNINCA-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EA016002",
-          "score": 0.687267307112081
+          "score": 0.6872673071120811
         },
         "top_structure": "XKJMBINCVNINCA-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -12643,7 +12643,7 @@
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.8719550670410424,
+        "best_score": 0.8719550670410423,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -12653,13 +12653,13 @@
           "inchikey": "SGTNSNPWRIOYBX-UHFFFAOYSA-N",
           "matched_peaks": 6,
           "reference_id": "MSBNK-Eawag-EA067403",
-          "score": 0.8719550670410424
+          "score": 0.8719550670410423
         },
         "top_structure": "SGTNSNPWRIOYBX-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.8281940411309184,
+        "best_score": 0.8281940411309183,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -12669,7 +12669,7 @@
           "inchikey": "SGTNSNPWRIOYBX-UHFFFAOYSA-N",
           "matched_peaks": 6,
           "reference_id": "MSBNK-Eawag-EA067403",
-          "score": 0.8281940411309184
+          "score": 0.8281940411309183
         },
         "top_structure": "SGTNSNPWRIOYBX-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -12707,7 +12707,7 @@
         "true_structure_rank": 1
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.8719550670410424,
+        "best_score": 0.8719550670410423,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -12717,13 +12717,13 @@
           "inchikey": "SGTNSNPWRIOYBX-UHFFFAOYSA-N",
           "matched_peaks": 6,
           "reference_id": "MSBNK-Eawag-EA067403",
-          "score": 0.8719550670410424
+          "score": 0.8719550670410423
         },
         "top_structure": "SGTNSNPWRIOYBX-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.8281940411309184,
+        "best_score": 0.8281940411309183,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -12733,7 +12733,7 @@
           "inchikey": "SGTNSNPWRIOYBX-UHFFFAOYSA-N",
           "matched_peaks": 6,
           "reference_id": "MSBNK-Eawag-EA067403",
-          "score": 0.8281940411309184
+          "score": 0.8281940411309183
         },
         "top_structure": "SGTNSNPWRIOYBX-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -12789,7 +12789,7 @@
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.6215565730144473,
+        "best_score": 0.6215565730144471,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -12799,7 +12799,7 @@
           "inchikey": "CMWTZPSULFXXJA-UHFFFAOYSA-N",
           "matched_peaks": 4,
           "reference_id": "MSBNK-Eawag-EA020210",
-          "score": 0.6215565730144473
+          "score": 0.6215565730144471
         },
         "top_structure": "CMWTZPSULFXXJA-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -12853,7 +12853,7 @@
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.6215565730144473,
+        "best_score": 0.6215565730144471,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -12863,7 +12863,7 @@
           "inchikey": "CMWTZPSULFXXJA-UHFFFAOYSA-N",
           "matched_peaks": 4,
           "reference_id": "MSBNK-Eawag-EA020210",
-          "score": 0.6215565730144473
+          "score": 0.6215565730144471
         },
         "top_structure": "CMWTZPSULFXXJA-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -13033,7 +13033,7 @@
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.8564972696162511,
+        "best_score": 0.8564972696162508,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -13043,13 +13043,13 @@
           "inchikey": "NGBFQHCMQULJNZ-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EQ314501",
-          "score": 0.8564972696162511
+          "score": 0.8564972696162508
         },
         "top_structure": "NGBFQHCMQULJNZ-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.8056680405819592,
+        "best_score": 0.8056680405819593,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -13059,7 +13059,7 @@
           "inchikey": "NGBFQHCMQULJNZ-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EQ314501",
-          "score": 0.8056680405819592
+          "score": 0.8056680405819593
         },
         "top_structure": "NGBFQHCMQULJNZ-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -13097,7 +13097,7 @@
         "true_structure_rank": 2
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.8564972696162511,
+        "best_score": 0.8564972696162508,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -13107,13 +13107,13 @@
           "inchikey": "NGBFQHCMQULJNZ-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EQ314501",
-          "score": 0.8564972696162511
+          "score": 0.8564972696162508
         },
         "top_structure": "NGBFQHCMQULJNZ-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.8056680405819592,
+        "best_score": 0.8056680405819593,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -13123,7 +13123,7 @@
           "inchikey": "NGBFQHCMQULJNZ-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EQ314501",
-          "score": 0.8056680405819592
+          "score": 0.8056680405819593
         },
         "top_structure": "NGBFQHCMQULJNZ-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -13263,7 +13263,7 @@
         "true_structure_rank": 2
       },
       "mixed-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.8294160272375071,
+        "best_score": 0.829416027237507,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -13273,7 +13273,7 @@
           "inchikey": "CPEUVMUXAHMANV-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EQ365903",
-          "score": 0.8294160272375071
+          "score": 0.829416027237507
         },
         "top_structure": "CPEUVMUXAHMANV-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -13327,7 +13327,7 @@
         "true_structure_rank": 2
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.8294160272375071,
+        "best_score": 0.829416027237507,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -13337,7 +13337,7 @@
           "inchikey": "CPEUVMUXAHMANV-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EQ365903",
-          "score": 0.8294160272375071
+          "score": 0.829416027237507
         },
         "top_structure": "CPEUVMUXAHMANV-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -13409,7 +13409,7 @@
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.6728657206991342,
+        "best_score": 0.6728657206991343,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -13419,7 +13419,7 @@
           "inchikey": "WYEMLYFITZORAB-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EA293802",
-          "score": 0.6728657206991342
+          "score": 0.6728657206991343
         },
         "top_structure": "WYEMLYFITZORAB-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -13473,7 +13473,7 @@
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.6728657206991342,
+        "best_score": 0.6728657206991343,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 1,
@@ -13483,7 +13483,7 @@
           "inchikey": "WYEMLYFITZORAB-UHFFFAOYSA-N",
           "matched_peaks": 3,
           "reference_id": "MSBNK-Eawag-EA293802",
-          "score": 0.6728657206991342
+          "score": 0.6728657206991343
         },
         "top_structure": "WYEMLYFITZORAB-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -13523,7 +13523,7 @@
         "true_structure_rank": 2
       },
       "mixed-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.9287811829432632,
+        "best_score": 0.9287811829432631,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 3,
@@ -13533,13 +13533,13 @@
           "inchikey": "SHXWCVYOXRDMCX-UHFFFAOYSA-N",
           "matched_peaks": 10,
           "reference_id": "MSBNK-Eawag-EQ361304",
-          "score": 0.9287811829432632
+          "score": 0.9287811829432631
         },
         "top_structure": "SHXWCVYOXRDMCX-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "mixed-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.9140335582328997,
+        "best_score": 0.9140335582328998,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 3,
@@ -13549,7 +13549,7 @@
           "inchikey": "SHXWCVYOXRDMCX-UHFFFAOYSA-N",
           "matched_peaks": 10,
           "reference_id": "MSBNK-Eawag-EQ361304",
-          "score": 0.9140335582328997
+          "score": 0.9140335582328998
         },
         "top_structure": "SHXWCVYOXRDMCX-UHFFFAOYSA-N",
         "true_structure_rank": 1
@@ -13587,7 +13587,7 @@
         "true_structure_rank": 2
       },
       "present-spectral_entropy_unweighted_hybrid": {
-        "best_score": 0.9287811829432632,
+        "best_score": 0.9287811829432631,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 3,
@@ -13597,13 +13597,13 @@
           "inchikey": "SHXWCVYOXRDMCX-UHFFFAOYSA-N",
           "matched_peaks": 10,
           "reference_id": "MSBNK-Eawag-EQ361304",
-          "score": 0.9287811829432632
+          "score": 0.9287811829432631
         },
         "top_structure": "SHXWCVYOXRDMCX-UHFFFAOYSA-N",
         "true_structure_rank": 1
       },
       "present-spectral_entropy_weighted_hybrid": {
-        "best_score": 0.9140335582328997,
+        "best_score": 0.9140335582328998,
         "called": true,
         "correct_top1": true,
         "distinct_candidate_structures": 3,
@@ -13613,13 +13613,13 @@
           "inchikey": "SHXWCVYOXRDMCX-UHFFFAOYSA-N",
           "matched_peaks": 10,
           "reference_id": "MSBNK-Eawag-EQ361304",
-          "score": 0.9140335582328997
+          "score": 0.9140335582328998
         },
         "top_structure": "SHXWCVYOXRDMCX-UHFFFAOYSA-N",
         "true_structure_rank": 1
       }
     }
   },
-  "run_directory": "/Users/ericjanusson/.cache/massflow-validation/runs/ae-v1-scoring-hybrid-f5daa4d",
+  "run_directory": "/Users/ericjanusson/.cache/massflow-validation/runs/ae-v1-scoring-hybrid-final-7a0fc7f",
   "schema_version": 1
 }
