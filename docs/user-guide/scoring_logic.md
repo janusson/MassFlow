@@ -2,8 +2,17 @@
 
 Classical cosine and modified cosine use matchms greedy one-to-one peak assignment
 with configured fragment tolerance. Modified cosine also considers precursor-shifted
-matches and can retrieve different structures. Spectral agreement is not structural
+matches and can retrieve different structures. The 1.0 convergence candidate adds
+weighted/unweighted spectral entropy similarity (Li et al., *Nature Methods* 2021)
+with its own deterministic one-to-one matching; its score range and threshold
+behaviour are not interchangeable with cosine. Spectral agreement is not structural
 identity, and a score is not a probability.
+
+Candidate eligibility is declared separately from scoring: `search_domain:
+identity` gates on the configurable precursor window, while `hybrid` scores every
+reference. Omitting the setting preserves each algorithm's historical effective
+behaviour. The fixed 5 ppm chemical-metadata consistency policy is a different
+check and is not a universal instrument tolerance.
 
 The exact query-maxima formula, tie policy, empty-null behavior, explicit confidence
 states, machine-readable limitations and compatibility rules are documented in

@@ -2,7 +2,7 @@
 
 **MassFlow is a local, chemically informed, information-theoretic MS/MS spectral library-search engine, with reproducible and inspectable analytical data.**
 
-Designed for mass spectrometrists and analytical chemists working with small-molecule tandem mass spectrometry. The current alpha supports cosine and modified cosine; entropy similarity and the intended modified-cosine default are 1.0 objectives pending qualification.
+Designed for mass spectrometrists and analytical chemists working with small-molecule tandem mass spectrometry. The 1.0 convergence candidate supports cosine, modified cosine, and weighted/unweighted spectral entropy similarity, with explicit identity/hybrid candidate domains. These additions remain subject to benchmark acceptance, independent review and owner release approval; the published alpha supports cosine and modified cosine.
 
 !!! example "TL;DR - Dead easy to run"
     Run your entire annotation pipeline in just two commands:
@@ -34,6 +34,7 @@ We prioritize impartial data handling, reproducible spectral searching, transpar
 | Open-format ingestion (`mzML`, `mzXML`, `MGF`, `MSP`) | **Stable** | Vendor raw formats rejected with an actionable error; `massflow convert` (experimental wrapper) can convert them externally |
 | SQLite library workflows (`massflow db ...`) | **Stable** | Recommended for reusable local libraries. `db inspect` reports build lineage: input files, config hash, processing parameters, target-decoy configuration, and exact build timestamps (records written by `db build`, `db merge`, and annotate library-store builds) |
 | `cosine` and `modified_cosine` | **Stable** | Best-supported classical scoring paths |
+| `spectral_entropy`, explicit `identity`/`hybrid` search domain, verified peak assignments | *1.0 candidate* | Implemented and tested on the convergence branch; subject to benchmark acceptance, independent review and owner approval. Not a published-release claim |
 | CSV export | **Stable** | Main reporting surface, with YAML provenance reports. FBMN export is **not shipped** |
 | mzTab-shaped export (`format: mztab`) | *Experimental* | Not mzTab-M standards-conformant: it uses MassFlow-specific SMH/SML columns and omits mandatory mzTab-M structure and `null` encoding. Retained for diagnostic interchange only; do not treat it as mzTab-M |
 | Chemical metadata checks (fixed 5 ppm policy, theoretical isotopic envelopes) | **Stable** | Implemented in `MassFlow.models`/`cheminformatics`; enforced as a processing gate on spectra with declared structural claims in the classical `annotate`/`db build` paths (query rejections counted per file; raw reference-library violations abort `annotate`), plus the streaming ingestion gate. Spectra without structural claims are exempt. These software checks do not establish identification accuracy or a universal instrument tolerance |

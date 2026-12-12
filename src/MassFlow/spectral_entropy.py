@@ -347,54 +347,22 @@ def entropy_similarity_prepared(
     query: PreparedSpectrum,
     *,
     tolerance_da: float,
+    with_assignments: bool = True,
 ) -> dict[str, Any]:
-    """Equation (2) on two prepared spectra, with additive per-pair contributions.
+    """Equation (2) on two prepared spectra.
 
-    Returns the similarity, entropies, weight exponents, matched pairs and
-    per-pair assignments. ``sum(contribution) == similarity_unclipped`` and the
-    independently computed equation (2) value is required to agree; a
-    disagreement raises rather than reporting assignments that do not reproduce
-    the score.
+    ``with_assignments=True`` (the default) also returns per-pair assignments
+    and requires ``sum(contribution) == similarity_unclipped`` and agreement
+    with the independently computed equation (2) value; disagreement raises
+    rather than reporting assignments that do not reproduce the score.
+    ``with_assignments=False`` computes only the score and match count for the
+    exhaustive search path, avoiding per-pair object allocation.
     """
     if not (math.isfinite(tolerance_da) and tolerance_da > 0):
         raise ValueError("tolerance_da must be finite and positive")
     pairs = match_peaks_one_to_one(reference.mz, query.mz, tolerance_da)
     matched_reference = {i for i, _ in pairs}
     matched_query = {j for _, j in pairs}
-    # Contributions use f(x) = x log2 x of the merged pair; the factor 1/2 and
-    # the cancellation of unmatched peaks are derived from equation (2) and
-    # cross-checked against the independently computed S_AB below.
-    assignments = tuple(
-        EntropyPeakAssignment(
-            reference_index=int(reference.original_indices[i]),
-            query_index=int(query.original_indices[j]),
-            reference_mz=float(reference.mz[i]),
-            query_mz=float(query.mz[j]),
-            reference_intensity=float(reference.intensity[i]),
-            query_intensity=float(query.intensity[j]),
-            reference_weighted_intensity=float(reference.weighted_intensity[i]),
-            query_weighted_intensity=float(query.weighted_intensity[j]),
-            contribution=0.5
-            * (
-                (
-                    float(reference.weighted_intensity[i])
-                    + float(query.weighted_intensity[j])
-                )
-                * math.log2(
-                    float(reference.weighted_intensity[i])
-                    + float(query.weighted_intensity[j])
-                )
-                - float(reference.f2[i])
-                - float(query.f2[j])
-            ),
-            mz_residual=float(query.mz[j] - reference.mz[i]),
-        )
-        for i, j in pairs
-    )
-    similarity_unclipped = math.fsum(
-        assignment.contribution for assignment in assignments
-    )
-
     mixture = (
         [
             (reference.weighted_intensity[i] + query.weighted_intensity[j]) / 2.0
@@ -416,11 +384,49 @@ def entropy_similarity_prepared(
         1.0
         - (2.0 * entropy_mixture - reference.used_entropy - query.used_entropy) / LN4
     )
-    if not math.isclose(equation_2, similarity_unclipped, rel_tol=1e-12, abs_tol=1e-10):
-        raise RuntimeError(
-            "entropy similarity decomposition disagrees with equation (2): "
-            f"{similarity_unclipped!r} vs {equation_2!r}"
+    assignments: tuple[EntropyPeakAssignment, ...] = ()
+    similarity_unclipped = equation_2
+    if with_assignments:
+        # Contributions use f(x) = x log2 x of the merged pair; the factor 1/2
+        # and the cancellation of unmatched peaks are derived from equation (2)
+        # and cross-checked against the independently computed S_AB above.
+        assignments = tuple(
+            EntropyPeakAssignment(
+                reference_index=int(reference.original_indices[i]),
+                query_index=int(query.original_indices[j]),
+                reference_mz=float(reference.mz[i]),
+                query_mz=float(query.mz[j]),
+                reference_intensity=float(reference.intensity[i]),
+                query_intensity=float(query.intensity[j]),
+                reference_weighted_intensity=float(reference.weighted_intensity[i]),
+                query_weighted_intensity=float(query.weighted_intensity[j]),
+                contribution=0.5
+                * (
+                    (
+                        float(reference.weighted_intensity[i])
+                        + float(query.weighted_intensity[j])
+                    )
+                    * math.log2(
+                        float(reference.weighted_intensity[i])
+                        + float(query.weighted_intensity[j])
+                    )
+                    - float(reference.f2[i])
+                    - float(query.f2[j])
+                ),
+                mz_residual=float(query.mz[j] - reference.mz[i]),
+            )
+            for i, j in pairs
         )
+        similarity_unclipped = math.fsum(
+            assignment.contribution for assignment in assignments
+        )
+        if not math.isclose(
+            equation_2, similarity_unclipped, rel_tol=1e-12, abs_tol=1e-10
+        ):
+            raise RuntimeError(
+                "entropy similarity decomposition disagrees with equation (2): "
+                f"{similarity_unclipped!r} vs {equation_2!r}"
+            )
     similarity = min(1.0, max(0.0, similarity_unclipped))
     return {
         "similarity": similarity,

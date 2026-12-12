@@ -4,10 +4,13 @@
 
 Built for tandem mass spectrometry (MS/MS), specifically small-molecule spectral library searching by mass spectrometrists and analytical chemists.
 
-> **Current alpha.** Ingest open-format spectra, search local MSP/SQLite libraries
-> with classical spectral similarity, and export ranked candidates and analytical
-> data in CSV with provenance. Information-theoretic entropy similarity is part of
-> the approved 1.0 direction, not a shipped alpha search engine.
+> **Current release candidate (branch, not yet published).** Ingest open-format
+> spectra, search local MSP/SQLite libraries with classical spectral similarity,
+> and export ranked candidates and analytical data in CSV with provenance. The
+> 1.0 convergence candidate adds weighted/unweighted spectral entropy
+> similarity, explicit identity/hybrid candidate domains, and bounded verified
+> peak assignments. These remain subject to benchmark acceptance, independent
+> review and owner release approval.
 >
 > **Status.** The v0.1 product surface is defined in
 > [`docs/CAPABILITY_MATRIX.md`](docs/CAPABILITY_MATRIX.md), which governs where docs
@@ -23,7 +26,10 @@ Built for tandem mass spectrometry (MS/MS), specifically small-molecule spectral
 [![Python 3.13](https://img.shields.io/badge/python-3.13-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-The current exploratory alpha supports classical cosine and modified cosine.
+The 1.0 convergence candidate supports classical cosine, modified cosine and
+weighted/unweighted spectral entropy similarity, with candidate eligibility
+declared separately as an identity (precursor-gated) or hybrid (all-reference)
+search domain.
 
 It produces spectral similarity scores, ranked candidate annotations, and
 query-level numerical target/decoy diagnostics with provenance. These outputs are

@@ -7,6 +7,30 @@ Unreleased section and current documentation take precedence.
 
 ## [Unreleased]
 
+### Added
+
+- **Spectral entropy similarity** (`algorithm: "spectral_entropy"`): weighted
+  and unweighted Li et al. (2021) entropy similarity with float64 peak arrays,
+  an explicit noise threshold, deterministic maximum-cardinality one-to-one
+  peak matching, and explicit undefined-pair accounting. Dense or ambiguous
+  peaks are matched deterministically instead of refused; undefined spectra are
+  never reported as computed zero similarity.
+- **Explicit candidate search domains** (`search_domain: "identity" | "hybrid"`):
+  candidate eligibility is now declared separately from the scoring algorithm.
+  Omitting the setting preserves the historical effective behaviour (identity
+  for cosine and spectral entropy, hybrid for modified cosine). Explicit domains
+  score the declared domain exhaustively and skip the experimental Numba
+  prefilter.
+- **Inspectable peak assignments**: retained top results carry bounded,
+  verified `peak_assignments` with query/reference peak indices, m/z and
+  intensity values, direct versus precursor-shifted pairing, applied shift,
+  signed residuals, score contributions, explained intensity and unmatched
+  peaks. Assignments reproduce the reported score and match count or return an
+  explicit unavailable/not-generated state.
+- **Search-semantics provenance**: run-level and per-file provenance now record
+  the resolved candidate domain, effective tolerances, entropy preprocessing and
+  assignment bound.
+
 ### Fixed
 
 - `massflow db merge` now builds the merged SQLite database in a staging file

@@ -68,21 +68,26 @@ Defines the scoring algorithm and the strict chemical constraints required for a
 ```yaml
 similarity:
   algorithm: "cosine"
+  search_domain: "identity"   # optional; per-algorithm compatibility default
   ms1_tolerance: 0.02
   ms2_tolerance: 0.02
   min_score: 0.6
   min_matched_peaks: 3
   fdr_threshold: 0.05
 ```
-*   `algorithm`: The core engine. Stable choices are `"cosine"` and `"modified_cosine"`; `"spec2vec"` and `"ms2deepscore"` require the `ml` extra; `"consensus"` and `"cascade"` combine multiple engines (see the [Similarity API](../api/similarity.md)).
-*   `ms1_tolerance`: Precursor mass tolerance (in `Da`).
-*   `resolution_ppm`: Optional precursor mass tolerance in ppm. For cosine's sparse MS1 prefilter, this overrides `ms1_tolerance`. When both precursor masses are positive and finite, a pair is eligible for scoring if `abs(query_mz - reference_mz) / reference_mz * 1e6 <= resolution_ppm` in float64. The window is inclusive. Use a finite, non-negative tolerance. Missing precursor metadata follows the existing bypass rules.
-*   `ms2_tolerance`: Fragment mass tolerance (typically in `Da`).
-*   `min_score`: The absolute minimum score required to keep a hit.
+*   `algorithm`: The core engine. Stable choices are `"cosine"`, `"modified_cosine"` and `"spectral_entropy"`; `"spec2vec"` and `"ms2deepscore"` require the `ml` extra; `"consensus"` and `"cascade"` combine multiple engines (see the [Similarity API](../api/similarity.md)).
+*   `search_domain`: Candidate eligibility, separate from scoring. `"identity"` admits only references inside the MS1 precursor window; `"hybrid"` makes every reference a candidate (modified cosine may align a precursor shift). Omit to preserve the historical effective behaviour: `identity` for cosine and spectral entropy, `hybrid` for modified cosine. Explicit values require a classical algorithm. See [Classical Similarity](similarity.md#candidate-search-domain).
+*   `ms1_tolerance`: Precursor mass tolerance in `Da` for `identity` candidate eligibility.
+*   `resolution_ppm`: Optional precursor mass tolerance in ppm for `identity` candidate eligibility; overrides `ms1_tolerance`. When both precursor masses are positive and finite, a pair is eligible if `abs(query_mz - reference_mz) / reference_mz * 1e6 <= resolution_ppm` in float64. The window is inclusive. Missing precursor metadata follows the existing bypass rules. Not applied in the `hybrid` domain.
+*   `ms2_tolerance`: Fragment mass tolerance in `Da`. Must be positive for `spectral_entropy`.
+*   `min_score`: The absolute minimum score required to keep a hit. Thresholds are algorithm-specific and not interchangeable.
 *   `min_matched_peaks`: Minimum number of matched fragment peaks.
 *   `fdr_threshold`: Legacy cutoff for numerical query-level target/decoy estimates. Those estimates are uncalibrated; the cutoff is not a controlled FDR guarantee.
+*   `spectral_entropy_weighted`: Apply the Li et al. equation (3) intensity weighting to `spectral_entropy` (default `true`). Set `false` for unweighted equation (2).
+*   `spectral_entropy_noise_threshold`: Explicit fraction-of-base-peak filter applied before entropy matching (default `0.01`; `0` keeps every positive peak).
+*   `peak_assignment_top_n`: Generate verified peak assignments for at most this many retained results per query and streamed library chunk (default `5`; `0` disables).
 
-Advanced `similarity` keys include `analog_search`, the `consensus_*` / `cascade_*` engine settings, the `hnsw_*` approximate-candidate retrieval knobs (requires the `hnsw` extra), and `ml_endpoints` for routing Spec2Vec/MS2DeepScore scoring to a remote REST/gRPC service with automatic fallback to the classical engines.
+Advanced `similarity` keys include `analog_search` (deprecated and inert), the `consensus_*` / `cascade_*` engine settings, the `hnsw_*` approximate-candidate retrieval knobs (requires the `hnsw` extra), and `ml_endpoints` for routing Spec2Vec/MS2DeepScore scoring to a remote REST/gRPC service with automatic fallback to the classical engines.
 
 ### `export`
 Defines the output format.

@@ -77,7 +77,7 @@ def main() -> None:
     greedy = CosineGreedy(tolerance=0.02)
     optimal = CosineHungarian(tolerance=0.02)
 
-    greedy_matrix = greedy.matrix(library_spectra, query_spectra)
+    greedy_matrix = greedy.matrix(library_spectra, query_spectra, progress_bar=False)
     rng = np.random.default_rng(args.seed)
     per_query: list[dict[str, Any]] = []
     all_deltas: list[float] = []
@@ -122,6 +122,7 @@ def main() -> None:
             all_match_deltas.append(match_delta)
             row = {
                 "reference_accession": library[reference_index].accession,
+                "inchikey": library[reference_index].inchikey,
                 "truth": library[reference_index].inchikey
                 == queries[query_index].inchikey,
                 "greedy_score": greedy_score,
@@ -150,13 +151,20 @@ def main() -> None:
         )
         greedy_top = str(greedy_ranking[0]["reference_accession"])
         optimal_top = str(optimal_ranking[0]["reference_accession"])
+        greedy_top_structure = str(greedy_ranking[0]["inchikey"])
+        optimal_top_structure = str(optimal_ranking[0]["inchikey"])
         per_query.append(
             {
                 "query_id": f"query_{query_index:04d}",
                 "sampled_candidates": len(rows),
                 "greedy_top1": greedy_top,
                 "optimal_top1": optimal_top,
+                "greedy_top1_inchikey": greedy_top_structure,
+                "optimal_top1_inchikey": optimal_top_structure,
                 "top1_changed": greedy_top != optimal_top,
+                "top1_structure_changed": (
+                    greedy_top_structure != optimal_top_structure
+                ),
                 "greedy_top1_truth": greedy_ranking[0]["truth"],
                 "optimal_top1_truth": optimal_ranking[0]["truth"],
                 "truth_rank_greedy": next(
@@ -218,6 +226,9 @@ def main() -> None:
             "match_delta": _summary([float(value) for value in all_match_deltas]),
             "top1_changes_within_sample": int(
                 sum(1 for row in per_query if row["top1_changed"])
+            ),
+            "top1_structure_changes_within_sample": int(
+                sum(1 for row in per_query if row["top1_structure_changed"])
             ),
             "queries": len(per_query),
             "greedy_seconds": greedy_seconds,

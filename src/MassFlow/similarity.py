@@ -2410,7 +2410,10 @@ class SimilarityEngine:
                     query_spectra[int(query_index)],
                 )
                 result = entropy_similarity_prepared(
-                    reference, query, tolerance_da=scorer.tolerance
+                    reference,
+                    query,
+                    tolerance_da=scorer.tolerance,
+                    with_assignments=False,
                 )
             except SpectralEntropyUndefined as exc:
                 failures += 1

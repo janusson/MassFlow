@@ -26,10 +26,10 @@ The proposed supported candidate-release surface (subject to the evidence gates 
 | Configuration | YAML → `MassFlowConfig` (`project`, `input`, `processing`, `similarity`, `export`) |
 | Ingestion | `mzML`, `mzXML`, `MGF`, `MSP`, MassFlow SQLite (`.db`/`.sqlite`); vendor raw formats rejected with `UnsupportedVendorFormatError` |
 | Processing | `matchms`-based metadata cleaning, RT extraction, intensity/m/z filters, top-N reduction, normalization |
-| Similarity | `cosine`, `modified_cosine` (always available) |
+| Similarity | `cosine`, `modified_cosine` (always available); 1.0 candidate adds weighted/unweighted `spectral_entropy` and explicit `search_domain: identity|hybrid` |
 | Confidence | Pooled per-query target/decoy numerical diagnostics with explicit estimated_uncalibrated/unavailable/invalid states; no calibrated-FDR claim (see the [confidence contract](user-guide/confidence-semantics.md)) |
 | Storage | SQLite libraries (`massflow db build/inspect/merge`) with persisted build lineage; Zarr/hybrid and migration utilities are experimental |
-| Exports | Per-input CSV tables (stable) and experimental mzTab-shaped tables, with YAML provenance and source-record metadata. The `mztab` format is not mzTab-M standards-conformant; its stable conformance claim is withdrawn |
+| Exports | Per-input CSV tables (stable) and experimental mzTab-shaped tables, with YAML provenance and source-record metadata. The `mztab` format is not mzTab-M standards-conformant; its stable conformance claim is withdrawn. The 1.0 candidate adds bounded, verified `peak_assignments` and `search_semantics` provenance |
 | Metadata checks | Recognized declared adduct/charge pairs must agree in signed charge; fixed 5 ppm precursor checks require structural and precursor context. These checks do not confirm identity or establish universal instrument/adduct validity |
 | Python API | `MassFlow.config`, `io`, `processing`, `similarity`, `database`, `storage`, `zarr_store`, `workflow`, `models`, `cheminformatics`, `protocols`, `ml_client` |
 
@@ -70,6 +70,19 @@ Status legend: **✅ Stable** (implemented and tested within the supported candi
 | SQLite library build / inspect / merge (incl. lineage: `db inspect` reports build history, processing parameters & target-decoy configuration; annotation sidecars link to the exact build row) | `database.py`, `cli.py`, `library.py`, `workflow.py` | `test_database.py`, `test_cli_db.py`, `test_db_lineage.py` |
 | CSV, experimental mzTab-shaped, YAML report, MSP/MGF export | `io.py`, `workflow.py` | `test_io.py`, `test_workflow.py`, `test_cli.py` |
 | 5 ppm precursor validation + isotopic envelopes (model layer and annotate-path gate) | `models.py`, `cheminformatics.py`, `processing.py` (`physical_integrity_reason`, `process_spectra[_batch]` gate), `library.py` (`prepare_library` strict raw-library abort), `workflow.py` | `test_precursor_physics.py`, `test_scientific_boundaries.py`, `test_cheminformatics.py`, `test_isotopic_distribution.py`, `test_adduct_validation.py`, `test_adduct_registry.py`, `test_physics_gate.py` |
+
+### 2.1a 1.0 convergence candidate additions (branch, not yet published)
+
+These rows are implemented and tested on `release/1.0-scientific-convergence`, a
+successor to PR #163. They are not part of a published release and remain subject
+to independent review, benchmark acceptance and owner approval.
+
+| Capability | Where | Test evidence |
+| --- | --- | --- |
+| Weighted and unweighted `spectral_entropy` similarity (Li et al. 2021), float64, explicit noise threshold, deterministic maximum-cardinality one-to-one matching, undefined-pair accounting | `spectral_entropy.py`, `similarity.py`, `config.py` | `test_spectral_entropy.py`, `test_entropy_similarity_engine.py`, `test_entropy_workflow.py` |
+| Explicit `search_domain` (`identity`/`hybrid`) with legacy compatibility policy; exhaustive scoring of the declared domain; experimental Numba prefilter skipped when a domain is stated | `config.py`, `similarity.py` | `test_entropy_similarity_engine.py`, `test_ms1_prefilter.py` |
+| Bounded, verified `peak_assignments` for retained results; explicit unavailable/not-generated states; score and matched-peak reproduction | `peak_assignment.py`, `similarity.py`, `spectral_entropy.py` | `test_peak_assignment.py`, `test_entropy_similarity_engine.py`, `test_entropy_workflow.py` |
+| Effective search semantics and entropy parameters in run and per-file provenance | `workflow.py`, `config.py` | `test_entropy_workflow.py`, `test_provenance.py` |
 
 ### 2.2 Implemented and tested — experimental (🧪)
 

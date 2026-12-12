@@ -282,6 +282,30 @@ def test_frozen_settings_reject_tampering() -> None:
         runner.verify_parameters(parameters, digest)
 
 
+def test_schema_two_methods_are_pinned_and_validated() -> None:
+    _, _, runner = _api()
+    parameters: dict[str, Any] = {
+        "schema_version": 2,
+        "methods": [
+            {"name": "entropy", "algorithm": "spectral_entropy"},
+            {
+                "name": "cosine",
+                "algorithm": "cosine",
+                "overrides": {"search_domain": "hybrid"},
+            },
+        ],
+    }
+    digest = hashlib.sha256(
+        __import__("json")
+        .dumps(parameters, sort_keys=True, separators=(",", ":"))
+        .encode()
+    ).hexdigest()
+    runner.verify_parameters(parameters, digest)
+    parameters["methods"][0]["algorithm"] = "not_an_algorithm"
+    with pytest.raises(ValueError, match="Unsupported benchmark algorithm"):
+        runner.verify_parameters(parameters, digest)
+
+
 def test_output_metric_schema_contract_is_versioned() -> None:
     import json
 
