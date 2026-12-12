@@ -712,7 +712,7 @@ New in this branch:
 Artifacts from the final tree: wheel SHA-256
 `d09935cfb5da9446797170417d57a59a7548dae52befd3b2fcf4187dcba838d5`;
 sdist SHA-256
-`d3e7b9b0a4a5ee139f2cad33cd67c3d8a9d69ac2aae6dd27138194ae54889019`.
+`8ca30ca3781a400da11c2e71c0bb8885b47a6a3938e5ee0ab6c1437e4a3f78e0`.
 Installed CLI workflows ran outside the source checkout in fresh venvs. The
 installed runs used dependency ranges rather than the repository lock, so their
 scientific output is a plumbing check, not a lock-qualified numerical run.
