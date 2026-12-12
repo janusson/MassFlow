@@ -81,6 +81,22 @@ hybrid arm it calls 91/99 eligible queries and assigns an absent truth in 46/50
 removed-truth queries. That is expected analogue-search behaviour, not a validated
 identification result.
 
+## Dense-peak prevalence and the removed 2×tolerance refusal
+
+The historical entropy module refused any spectrum whose adjacent peaks were
+within `2 × ms2_tolerance` (0.04 Da at the frozen 0.02 Da tolerance). On the raw
+deposited peak lists of this frozen corpus:
+
+- 3,114/7,530 reference spectra (41.4%) had at least one adjacent peak pair at or
+  below 0.04 Da; 36,353 such pairs occurred, with up to 331 in one spectrum.
+- 13/100 query spectra had at least one such pair; 24 pairs occurred, up to 4 in
+  one spectrum.
+
+Refusing those records would have removed a large, non-random part of a valid
+library. The replacement rule matches every peak deterministically and one-to-one
+inside the inclusive tolerance without merging or rejecting the record. The count
+is descriptive of the raw deposited lists; configured processing may alter it.
+
 ## Candidate-domain differences
 
 - Identity → hybrid, cosine: present calls 55 → 62, wrong top-1 3 → 12; mixed absent
