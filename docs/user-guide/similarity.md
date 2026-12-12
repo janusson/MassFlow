@@ -128,6 +128,24 @@ the submitted peak list is retained and matching is strictly one-to-one. The
 published equations are cross-checked against the reference implementation's
 equivalent `f(x) = x log2 x` form in the test suite.
 
+## Peak assignments
+
+For retained results, `peak_assignments` records the scorer's own pairing rather
+than a proximity guess. Cosine and modified cosine assignments are reconstructed
+from the reviewed matchms candidate ordering and are returned only if they
+reproduce `pair()`'s score and match count. Modified-cosine assignments mark
+whether the pair was direct or precursor-shifted and record the applied shift.
+Entropy assignments are recomputed from the deterministic one-to-one matcher and
+their contributions sum to the unclipped equation (2) value before clipping.
+
+Each assignment carries query/reference peak indices, m/z, raw and (for entropy)
+weighted intensities, signed m/z residual in Da, the applied precursor shift and
+the score contribution where meaningful. The payload also reports explained
+intensity fractions and unmatched peak indices. A changed matchms source, an
+undefined spectrum, a failed reconstruction or a result beyond
+`peak_assignment_top_n` yields an explicit `unavailable` or `not_generated`
+state; no pairing is fabricated.
+
 ## Configuration parameters
 
 The legacy `fdr_threshold` is a numerical candidate filter, not a calibrated

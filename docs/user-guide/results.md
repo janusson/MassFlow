@@ -40,6 +40,16 @@ SHA-256/ordinal locator when available, plus the acquisition metadata carried by
 the library record (for example collision energy, instrument, adduct and charge).
 This acquisition identity is distinct from chemical identity such as InChIKey.
 
+The 1.0 convergence candidate adds `search_domain` (the resolved candidate
+eligibility), `similarity_algorithm`, and `peak_assignments`. The last is a JSON
+object with the matched query/reference peak indices, m/z and intensity values,
+direct versus precursor-shifted pairing, applied shift, signed m/z residual,
+score contribution, explained intensity fractions and unmatched peaks. It is
+generated only for retained top results (`peak_assignment_top_n`); every result
+carries an explicit `available`, `unavailable` or `not_generated` state. An
+assignment is reported only after the scorer's score and matched-peak count are
+reproduced. See [Classical Similarity](similarity.md#peak-assignments).
+
 `Annotation_Status` values:
 
 | Status | Meaning |
