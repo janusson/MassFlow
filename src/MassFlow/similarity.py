@@ -2538,6 +2538,8 @@ class SimilarityEngine:
         return {
             "status": "available",
             "algorithm": self.config.algorithm,
+            "query_id": str(candidate["query_id"]),
+            "reference_id": str(candidate["reference_id"]),
             "search_domain": self.config.effective_search_domain,
             "matching": "greedy_descending_intensity_product",
             "tolerance_da": assignments.tolerance,
@@ -2615,6 +2617,8 @@ class SimilarityEngine:
         return {
             "status": "available",
             "algorithm": "spectral_entropy",
+            "query_id": str(candidate["query_id"]),
+            "reference_id": str(candidate["reference_id"]),
             "search_domain": self.config.effective_search_domain,
             "matching": "deterministic_one_to_one_sorted",
             "tolerance_da": scorer.tolerance,

@@ -31,7 +31,7 @@ from MassFlow.log_config import setup_structured_logging
 from MassFlow.tui.diagnostics import suggest_fix
 
 app = typer.Typer(
-    help="MassFlow: config-first MS/MS reference-library candidate retrieval and annotation-evidence toolkit.",
+    help="MassFlow: local, chemically informed MS/MS spectral library searching with reproducible, inspectable results and provenance.",
     no_args_is_help=True,
     add_completion=False,
 )
@@ -240,7 +240,8 @@ def main_callback(
     ),
 ):
     """
-    MassFlow: config-first MS/MS reference-library candidate retrieval and annotation-evidence toolkit.
+    MassFlow: local, chemically informed MS/MS spectral library searching with
+    reproducible, inspectable results and provenance.
     """
     setup_logging()
 

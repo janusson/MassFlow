@@ -8,6 +8,7 @@ import json
 
 import numpy as np
 import polars as pl
+import pytest
 import yaml
 from matchms import Spectrum
 from matchms.exporting import save_as_mgf, save_as_msp
@@ -21,6 +22,8 @@ from MassFlow.config import (
     SimilarityConfig,
 )
 from MassFlow.workflow import run_annotation_pipeline
+
+pytestmark = pytest.mark.scientific
 
 
 def _spectrum(mz, intensity, name, precursor_mz):

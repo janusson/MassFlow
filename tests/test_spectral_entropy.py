@@ -20,6 +20,8 @@ from MassFlow.spectral_entropy import (
     weighted_intensities,
 )
 
+pytestmark = pytest.mark.scientific
+
 
 def test_equation_1_hand_values():
     assert math.isclose(spectral_entropy([1, 1]), math.log(2))

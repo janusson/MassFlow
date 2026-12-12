@@ -15,6 +15,8 @@ from matchms import Spectrum
 from MassFlow.config import SimilarityConfig
 from MassFlow.similarity import SimilarityEngine
 
+pytestmark = pytest.mark.scientific
+
 
 def spectrum(mz, intensity, *, identifier, precursor_mz=None, name=None):
     metadata = {"id": identifier}

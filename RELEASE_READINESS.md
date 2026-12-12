@@ -695,9 +695,9 @@ New in this branch:
 
 | Command | Result |
 | --- | --- |
-| `uv run pytest --cov=src/MassFlow --cov-report=xml --cov-fail-under=80 -v` | 2028 passed, 8 skipped, 35 deselected; coverage 85.24% |
-| `uv run pytest -m core -v` | 486 passed |
-| `uv run pytest -m scientific -v` | 495 passed |
+| `uv run pytest --cov=src/MassFlow --cov-report=xml --cov-fail-under=80 -v` | 2034 passed, 8 skipped, 35 deselected; coverage 85.26% |
+| `uv run pytest -m core -v` | 491 passed |
+| `uv run pytest -m scientific -v` | 522 passed |
 | `uv run ruff check .` | clean |
 | `uv run ruff format --check .` | 185 files formatted |
 | `uv run mypy .` | no issues in 194 source files |
@@ -707,10 +707,10 @@ New in this branch:
 | Wheel build/install, core `massflow annotate` for cosine/modified_cosine/entropy weighted+unweighted, `db build/inspect/merge` | exit 0; assignments and provenance inspected |
 | Sdist build/install, entropy `annotate`, `db build/inspect` | exit 0 |
 
-Artifacts from this tree: wheel SHA-256
-`f481116424319b3894290a9fef9b0ca0a3232c8a2a0082289a7d20a5feaf8f5b`;
+Artifacts from the final tree: wheel SHA-256
+`d09935cfb5da9446797170417d57a59a7548dae52befd3b2fcf4187dcba838d5`;
 sdist SHA-256
-`f7fe4899ef87c0574f9b952c6b5cc78dfd30e0cca44ccaa43b25d40c8be90d79`.
+`d3e7b9b0a4a5ee139f2cad33cd67c3d8a9d69ac2aae6dd27138194ae54889019`.
 Installed CLI workflows ran outside the source checkout in fresh venvs. The
 installed runs used dependency ranges rather than the repository lock, so their
 scientific output is a plumbing check, not a lock-qualified numerical run.

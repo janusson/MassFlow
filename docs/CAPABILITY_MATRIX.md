@@ -14,7 +14,7 @@
 
 **MassFlow is a local, chemically informed, information-theoretic MS/MS spectral library-search engine, with reproducible and inspectable analytical data.**
 
-MassFlow is specifically for small-molecule tandem mass spectrometry. The owner-approved 1.0 direction (2026-12-08) is modified cosine as intended default subject to qualification, cosine as baseline, and weighted/unweighted spectral entropy similarity, with explicit identity/hybrid search semantics and inspectable analytical results. See [AGENTS.md on GitHub](https://github.com/janusson/MassFlow/blob/main/AGENTS.md#0-owner-approved-product-vision-and-completion-boundary-2026-12-08) for the completion boundary. This direction supersedes older future-feature plans; the capability tables describe the current alpha unless explicitly qualified otherwise.
+MassFlow is specifically for small-molecule tandem mass spectrometry. The owner-approved 1.0 direction (2026-12-08) is modified cosine as intended default subject to qualification, cosine as baseline, and weighted/unweighted spectral entropy similarity, with explicit identity/hybrid search semantics and inspectable analytical results. See [AGENTS.md on GitHub](https://github.com/janusson/MassFlow/blob/main/AGENTS.md#0-owner-approved-product-vision-and-completion-boundary-2026-12-08) for the completion boundary. This direction supersedes older future-feature plans; the capability tables describe the current alpha unless explicitly qualified otherwise. The 1.0 convergence candidate additions are listed separately in §2.1a and are not published-release claims until review and approval.
 
 The current alpha ingests open-format spectra, applies transparent processing, ranks local-library candidates with classical similarity scores, and exports source-linked tabular data. Numerical target/decoy estimates are explicitly uncalibrated; this software does not establish chemical identity or controlled FDR.
 
@@ -143,6 +143,9 @@ change; they are the executable form of §1):
 - `test_io.py`, `test_io_validation_layer.py`, `test_validation_scenarios.py`
 - `test_processing.py`, `test_similarity.py`, `test_mathematical_proof.py`,
   `test_ms1_prefilter.py`, `test_decoy_generation.py`, `test_fdr.py`
+- `test_spectral_entropy.py`, `test_entropy_similarity_engine.py`,
+  `test_entropy_workflow.py`, `test_peak_assignment.py` (1.0 candidate
+  scientific/reporting contract; see §2.1a)
 - `test_database.py`, `test_precursor_physics.py`, `test_cheminformatics.py`,
   `test_isotopic_distribution.py`, `test_adduct_validation.py`,
   `test_adduct_registry.py`
