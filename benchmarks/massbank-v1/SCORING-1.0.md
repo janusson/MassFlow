@@ -146,6 +146,30 @@ the production path is not justified; greedy remains the production scorer.
 - `parameters-scoring-identity.json`, `parameters-scoring-hybrid.json` — frozen
   method definitions and digests above.
 
+## Applicable audit constraints (#97, #124, #125)
+
+- **Denominators (#97).** Top-1/top-5 denominators are eligible truth-present
+  queries (99 present; 49 present in the mixed arms). Absent-call denominators
+  are eligible truth-absent queries (50). Candidate calls are qualified target
+  calls/rows, not independent structural discoveries. Every rate in the JSON
+  retains its numerator and denominator; no percentage is reported without them.
+- **Comparisons (#97).** Within one parameter file, corpus, manifest,
+  preprocessing, tolerances, score/peak gates, seed and legacy q threshold are
+  fixed; only the method definition changes. The identity-versus-hybrid contrast
+  changes two prespecified things (method and candidate domain) and is reported
+  as a separate domain comparison, not attributed to one cause. No threshold was
+  optimized on these outcomes.
+- **Polarity/adduct/charge (#124).** This comparison reuses the frozen
+  positive-mode `[M+H]+` MassBank diagnostic selection; it does not use the
+  legacy VF-NPL rewriter and does not substitute positive/+1 for source values.
+  Original record metadata is retained in the manifest and reference ledgers.
+  Negative-mode, multiply charged and missing-field corpora are **not**
+  evaluated here.
+- **Truth (#125).** Truth is the depositor's standard-compound label, not an
+  independently adjudicated identity ledger. No confirmatory accuracy claim is
+  made; a rights-cleared, independently reviewed corpus remains a separate
+  prerequisite.
+
 ## Limitations
 
 This is a small, deposited-label diagnostic cohort with Athens queries and Eawag
