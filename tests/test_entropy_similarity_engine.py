@@ -162,6 +162,19 @@ def test_undefined_spectrum_is_counted_not_reported_as_zero_similarity():
     assert "spectral_entropy_undefined_pairs" in searched.degraded_mode_flags
 
 
+def test_nonfinite_spectrum_is_counted_not_reported_as_zero_similarity():
+    query = spectrum([100.0], [1.0], identifier="q", precursor_mz=300)
+    for bad_mz, bad_intensity in (
+        ([100.0, np.inf], [1.0, 1.0]),
+        ([100.0, 200.0], [1.0, np.nan]),
+        ([100.0, 200.0], [1.0, np.inf]),
+    ):
+        reference = spectrum(bad_mz, bad_intensity, identifier="bad", precursor_mz=300)
+        searched = engine("spectral_entropy", min_score=0.0, min_matched_peaks=0)
+        assert searched.search([query], [reference], include_decoys=False) == []
+        assert "spectral_entropy_undefined_pairs" in searched.degraded_mode_flags
+
+
 def test_assignment_contributions_reproduce_the_reported_score():
     query = spectrum(
         [100.0, 150.0, 200.0], [3.0, 1.0, 2.0], identifier="q", precursor_mz=300
