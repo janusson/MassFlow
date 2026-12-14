@@ -352,7 +352,7 @@ def preflight_annotation_run(config: MassFlowConfig) -> list[str]:
                 f"Supported query formats: .mzML, .mzXML, .mgf, .msp (or "
                 f"MassFlow stores .db/.sqlite/.zarr)."
             )
-        return optional_extra_warnings(config)
+        return optional_extra_warnings(config) + retention_time_unit_warnings(config)
 
     query_inputs = _discover_query_inputs(input_path)
     if not query_inputs:
@@ -361,7 +361,7 @@ def preflight_annotation_run(config: MassFlowConfig) -> list[str]:
     # Vendor raw files in a directory keep the documented batch semantics
     # (explicit per-file failures) — but they are announced here instead of
     # appearing only after the library store has been built.
-    warnings = optional_extra_warnings(config)
+    warnings = optional_extra_warnings(config) + retention_time_unit_warnings(config)
     vendor_entries = [p for p in query_inputs if io.is_vendor_raw(p)]
     if vendor_entries:
         names = "".join(f"\n  - {p}" for p in vendor_entries[:5])
@@ -373,6 +373,47 @@ def preflight_annotation_run(config: MassFlowConfig) -> list[str]:
             f"`massflow convert`:{names}{extra}"
         )
     return warnings
+
+
+def retention_time_unit_warnings(config: MassFlowConfig) -> list[str]:
+    """Warn when an assumed RT unit can change which candidates survive.
+
+    ``retention.py`` follows a documented seconds contract for unlabelled
+    canonical/MSP fields (``retention_time``, ``retentiontime``, ``rt``) and
+    records the assumption as ``unit_origin: field_contract`` in
+    ``retention_time_source``. That assumption is inert until
+    ``rt_tolerance`` gates pairs, at which point a library that actually
+    stores minutes is read 60x shorter and valid pairs are silently dropped.
+    The run boundary is the only place this can be said once instead of per
+    spectrum.
+
+    Parameters
+    ----------
+    config : MassFlowConfig
+        The validated pipeline configuration.
+
+    Returns
+    -------
+    list of str
+        A single advisory when RT tolerance filtering is active, otherwise
+        an empty list.
+
+    Examples
+    --------
+    >>> retention_time_unit_warnings(config)  # doctest: +SKIP
+    ['Retention-time tolerance filtering is enabled: ...']
+    """
+    if config.similarity.rt_tolerance_seconds is None:
+        return []
+    return [
+        "Retention-time tolerance filtering is enabled. Unlabelled "
+        "retention_time/retentiontime/rt values are interpreted as seconds "
+        "(the documented contract) and marked "
+        "retention_time_source.unit_origin = 'field_contract'. A library "
+        "that stores minutes without a unit will be read 60x shorter and its "
+        "pairs will be filtered out: declare retention_time_unit or use "
+        "rtinminutes for those sources."
+    ]
 
 
 def experimental_surface_flags(config: MassFlowConfig) -> list[str]:

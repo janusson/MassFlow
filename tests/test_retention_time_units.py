@@ -21,6 +21,7 @@ from MassFlow.config import (
     InputConfig,
     MassFlowConfig,
     ProcessingConfig,
+    ProjectConfig,
     SimilarityConfig,
 )
 from MassFlow.library import prepare_library
@@ -420,3 +421,38 @@ def test_mzxml_original_duration_joins_by_scan_id(tmp_path: Path) -> None:
         for spectrum in spectra
         if spectrum is not None
     ] == [("1", 120.0, "PT120S"), ("2", 180.0, "PT180S")]
+
+
+def test_unlabelled_rt_unit_assumption_is_warned_when_tolerance_active(
+    tmp_path: Path,
+) -> None:
+    """The seconds assumption is inert until RT gating is on; warn once there."""
+    from MassFlow.workflow import retention_time_unit_warnings
+
+    library_path = tmp_path / "library.msp"
+    library_path.write_text("")
+
+    config = MassFlowConfig(
+        project=ProjectConfig(output_directory=tmp_path / "results"),
+        input=InputConfig(
+            input_path=tmp_path / "inputs",
+            library_path=library_path,
+        ),
+        processing=ProcessingConfig(min_peaks=1),
+        similarity=SimilarityConfig(rt_tolerance=2.0, rt_tolerance_unit="minutes"),
+    )
+
+    warnings = retention_time_unit_warnings(config)
+    assert len(warnings) == 1
+    assert "interpreted as seconds" in warnings[0]
+
+    ungated = MassFlowConfig(
+        project=ProjectConfig(output_directory=tmp_path / "results"),
+        input=InputConfig(
+            input_path=tmp_path / "inputs",
+            library_path=library_path,
+        ),
+        processing=ProcessingConfig(min_peaks=1),
+        similarity=SimilarityConfig(),
+    )
+    assert retention_time_unit_warnings(ungated) == []
