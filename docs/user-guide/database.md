@@ -98,6 +98,17 @@ uv run massflow db merge \
 
 The merged database will retain all the processed spectra and metadata from the inputs.
 
+!!! warning "Merge only databases you trust"
+    The fast SQLite path attaches each input database to the output connection
+    and copies its rows directly. SQLite executes schema objects contained in
+    an attached file, so merging a database from an untrusted source is
+    equivalent to giving that file code execution against the merge
+    connection. MassFlow validates that the path is a MassFlow store and quotes
+    it correctly (a quote in the path cannot inject a statement), but it does
+    not sandbox the contents. Merge downloaded libraries only after building
+    them yourself with `massflow db build`, or inside a container you are
+    willing to expose.
+
 ---
 
 ## Using the Database in Annotation
