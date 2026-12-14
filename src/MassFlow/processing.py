@@ -141,10 +141,11 @@ def physical_integrity_reason(spectrum: Spectrum) -> Optional[str]:
     * malformed structural metadata (e.g. an unparseable formula) is
       rejected with the underlying error.
 
-    Missing context (no charge, no adduct, no derivable ion mode) disables
-    the strict mass check for that spectrum, exactly as documented for
-    ``SpectrumMetadata``; without RDKit, smiles/inchi-only claims degrade to
-    the documented formula-only fallback.
+    Missing context (no adduct, no derivable ion mode and no explicit charge)
+    disables the strict mass check for that spectrum, exactly as documented
+    for ``SpectrumMetadata``; a recognised adduct supplies the implied charge,
+    so an omitted ``charge`` field alone does not disable it. Without RDKit,
+    smiles/inchi-only claims degrade to the documented formula-only fallback.
 
     Parameters
     ----------

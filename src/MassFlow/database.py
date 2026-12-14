@@ -919,6 +919,74 @@ def _create_backup_table_name() -> str:
     return f"spectra_backup_{_current_utc_timestamp_for_names()}"
 
 
+def quote_sqlite_string_literal(value: str) -> str:
+    """
+    Render ``value`` as a safe single-quoted SQLite string literal.
+
+    ``ATTACH DATABASE`` does not accept a bound parameter for its file name,
+    so the path has to be embedded in the statement text. Doubling embedded
+    single quotes (SQLite's own escape) keeps a path containing ``'`` from
+    terminating the literal and appending SQL to the statement; rejecting NUL
+    prevents the C string boundary from truncating the literal. The returned
+    text is a complete literal, including its quotes.
+
+    Parameters
+    ----------
+    value : str
+        Raw text to embed as a string literal.
+
+    Returns
+    -------
+    str
+        Quoted literal, for example ``'my library.db'``.
+
+    Raises
+    ------
+    ValueError
+        If ``value`` contains a NUL byte.
+
+    Examples
+    --------
+    >>> quote_sqlite_string_literal("it's mine.db")
+    "'it''s mine.db'"
+    """
+    if "\x00" in value:
+        raise ValueError("SQLite string literals cannot contain NUL bytes.")
+    return "'" + value.replace("'", "''") + "'"
+
+
+def quote_sqlite_identifier(value: str) -> str:
+    """
+    Render ``value`` as a safe double-quoted SQLite identifier.
+
+    Table names cannot be bound as parameters either. Doubling embedded
+    double quotes keeps a name from closing the identifier and injecting SQL.
+
+    Parameters
+    ----------
+    value : str
+        Raw identifier to embed in a statement.
+
+    Returns
+    -------
+    str
+        Quoted identifier, for example ``"spectra"``.
+
+    Raises
+    ------
+    ValueError
+        If ``value`` contains a NUL byte.
+
+    Examples
+    --------
+    >>> quote_sqlite_identifier('spectra_backup_20250101_120000')
+    '"spectra_backup_20250101_120000"'
+    """
+    if "\x00" in value:
+        raise ValueError("SQLite identifiers cannot contain NUL bytes.")
+    return '"' + value.replace('"', '""') + '"'
+
+
 def create_legacy_backup_table(
     connection: sqlite3.Connection,
     backup_table_name: Optional[str] = None,
@@ -954,7 +1022,9 @@ def create_legacy_backup_table(
 
     table_name = backup_table_name or _create_backup_table_name()
     cursor = connection.cursor()
-    cursor.execute(f'CREATE TABLE "{table_name}" AS SELECT * FROM spectra')
+    cursor.execute(
+        f"CREATE TABLE {quote_sqlite_identifier(table_name)} AS SELECT * FROM spectra"
+    )
     return table_name
 
 
@@ -2688,7 +2758,10 @@ class SpectralDatabase(SpectralStore):
         cursor = connection.cursor()
 
         # Determine columns present in the source (attached) database.
-        cursor.execute(f"ATTACH DATABASE '{source_abs}' AS _merge_source")
+        cursor.execute(
+            f"ATTACH DATABASE {quote_sqlite_string_literal(source_abs)} "
+            "AS _merge_source"
+        )
 
         inserted = 0
         try:
@@ -2738,8 +2811,7 @@ class SpectralDatabase(SpectralStore):
             for col in common_cols:
                 if col == "category":
                     # Use the caller-supplied category literal.
-                    escaped = category.replace("'", "''")
-                    select_parts.append(f"'{escaped}'")
+                    select_parts.append(quote_sqlite_string_literal(category))
                 elif col == "triage_flags":
                     select_parts.append(
                         "COALESCE(_merge_source.spectra.triage_flags, '{}')"

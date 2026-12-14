@@ -210,6 +210,17 @@ class SpectrumMetadata(BaseModel):
         if self.molecule and not self.molecule.is_physically_valid:
             self.__dict__["is_physically_valid"] = False
 
+        # An explicit, registry-recognised adduct fully determines the signed
+        # charge of the ion, so a missing ``charge`` must not disable the mass
+        # check. MSP/MGF exports routinely declare ``Ion_mode``/``Adduct``
+        # without a ``Charge`` column; skipping here would admit a spectrum
+        # whose precursor contradicts its own formula. Unknown adducts imply
+        # no charge and still fall through to the unverified skip below.
+        if not self.charge and self.adduct:
+            implied_charge = adduct_charge(self.adduct)
+            if implied_charge is not None:
+                self.charge = implied_charge
+
         # Skip strict validation if structural data is missing
         if not (
             self.molecule and self.molecule.exact_mass and self.charge and self.adduct
