@@ -104,7 +104,7 @@ library:
     spectrum_count: 15420
     config_digest_sha256: 5c7725e3…                     # config hash recorded at build
     processing_fingerprint: 9f4a…
-    massflow_version: 0.1.0
+    massflow_version: 0.1.0a1
 ```
 
 Comparing the sidecar's own `config.config_digest_sha256` (this run) with
