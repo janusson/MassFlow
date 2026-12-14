@@ -882,7 +882,23 @@ class SimilarityConfig(MassFlowBaseModel):
     @field_validator("ms1_tolerance", "ms2_tolerance")
     @classmethod
     def validate_mass_tolerances(cls, v: float, info: ValidationInfo) -> float:
-        """Ensure mass tolerances are not negative."""
+        """Ensure mass tolerances are finite and non-negative."""
+        if not math.isfinite(v):
+            raise ValueError(f"{info.field_name} must be finite. Received: {v}")
+        if v < 0:
+            raise ValueError(f"{info.field_name} cannot be negative. Received: {v}")
+        return v
+
+    @field_validator("resolution_ppm")
+    @classmethod
+    def validate_resolution_ppm(
+        cls, v: Optional[float], info: ValidationInfo
+    ) -> Optional[float]:
+        """Ensure the optional ppm mass window is finite and non-negative."""
+        if v is None:
+            return v
+        if not math.isfinite(v):
+            raise ValueError(f"{info.field_name} must be finite. Received: {v}")
         if v < 0:
             raise ValueError(f"{info.field_name} cannot be negative. Received: {v}")
         return v
