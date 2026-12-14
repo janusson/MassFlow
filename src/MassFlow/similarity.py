@@ -222,6 +222,17 @@ def yield_fixed_chunks(
         yield current_chunk
 
 
+# Queries scored against one reference chunk per scoring block.
+#
+# The scoring matrix is dense and allocated per (reference chunk x query chunk),
+# so its size -- not the library size -- sets peak memory. Reference chunks are
+# 10 000 spectra and decoys double that, at 16 B per cell (score + matches), so
+# a 1 000-query block costs ~320 MB instead of the ~16 GB a 50 000-spectrum
+# query file would take in one block. Chunking the query dimension also keeps
+# the per-query column reads cache-friendly.
+_MAX_QUERIES_PER_SCORING_CHUNK = 1000
+
+
 def _merge_decoy_diagnostics(per_chunk: list[dict[str, Any]]) -> dict[str, Any]:
     """Aggregate per-chunk decoy diagnostics into one search-level summary.
 
@@ -559,6 +570,15 @@ def _handle_lazy_reference_spectra(func):
             }
 
             seen_reference_ids: set[str] = set()
+            # Materialize the query chunks once: a generator query stream would
+            # otherwise be exhausted by the first reference chunk. The chunks
+            # hold references to spectra that are already in memory, so this
+            # adds no payload copies.
+            query_chunks = list(
+                yield_fixed_chunks(
+                    query_spectra, chunk_size=_MAX_QUERIES_PER_SCORING_CHUNK
+                )
+            )
             for chunk in yield_fixed_chunks(reference_spectra, chunk_size=10000):
                 if not chunk:
                     continue
@@ -573,37 +593,40 @@ def _handle_lazy_reference_spectra(func):
                     f"Streaming library... scored against {processed_count} reference spectra so far."
                 )
 
-                all_results.extend(
-                    func(
-                        self,
-                        query_spectra,
-                        chunk,
-                        min_score=min_score,
-                        top_n=top_n,
-                        include_decoys=include_decoys,
-                        **chunk_kwargs,
+                for query_chunk in query_chunks:
+                    all_results.extend(
+                        func(
+                            self,
+                            query_chunk,
+                            chunk,
+                            min_score=min_score,
+                            top_n=top_n,
+                            include_decoys=include_decoys,
+                            **chunk_kwargs,
+                        )
                     )
-                )
-                current_search_diagnostics = getattr(self, "retrieval_diagnostics", {})
-                if current_search_diagnostics:
-                    if not merged_queries:
-                        merged_generation = str(
-                            current_search_diagnostics.get(
-                                "candidate_generation", "unknown"
+                    current_search_diagnostics = getattr(
+                        self, "retrieval_diagnostics", {}
+                    )
+                    if current_search_diagnostics:
+                        if not merged_queries:
+                            merged_generation = str(
+                                current_search_diagnostics.get(
+                                    "candidate_generation", "unknown"
+                                )
                             )
+                            merged_algorithm = str(
+                                current_search_diagnostics.get("algorithm", "unknown")
+                            )
+                        _merge_query_diagnostic_counts(
+                            merged_queries,
+                            current_search_diagnostics.get("queries", {}),
                         )
-                        merged_algorithm = str(
-                            current_search_diagnostics.get("algorithm", "unknown")
+                    if include_decoys:
+                        chunk_diagnostics.append(
+                            dict(getattr(self, "decoy_diagnostics", {}) or {})
                         )
-                    _merge_query_diagnostic_counts(
-                        merged_queries,
-                        current_search_diagnostics.get("queries", {}),
-                    )
-                if include_decoys:
-                    chunk_diagnostics.append(
-                        dict(getattr(self, "decoy_diagnostics", {}) or {})
-                    )
-                chunk_flags.extend(getattr(self, "degraded_mode_flags", []) or [])
+                    chunk_flags.extend(getattr(self, "degraded_mode_flags", []) or [])
 
             # Re-publish the per-chunk records as one search-level record so the
             # caller sees the whole streamed search, not the last chunk only.
@@ -1987,7 +2010,11 @@ class SimilarityEngine:
                 f"Could not resolve 'matches' column in array fields: {scores_array.dtype.names}"
             )
 
-        numeric_scores = scores_array[score_cols[0]].astype(float)
+        # ``asarray`` keeps the existing float64 column instead of the copy
+        # ``astype(float)`` always makes: the structured matrix already holds
+        # score as float64, so the copy only doubled the peak footprint of the
+        # largest allocation in the search.
+        numeric_scores = np.asarray(scores_array[score_cols[0]], dtype=np.float64)
         matches_count = scores_array[match_cols[0]]
         collect_diagnostics = self.config.collect_retrieval_diagnostics
         query_stage_counts: list[dict[str, Any]] = []
@@ -2090,6 +2117,7 @@ class SimilarityEngine:
 
         # Iterate per query to apply top_n filtering
         # Note: Filtering is vectorized per query column
+        reference_metadata_cache: dict[str, dict[str, Any]] = {}
         for i in range(n_queries):
             query_scores = numeric_scores[:, i]
             query_matches = matches_count[:, i]
@@ -2190,6 +2218,17 @@ class SimilarityEngine:
                 ref_mz_val = float(ref_mz) if ref_mz is not None else None
 
                 is_decoy = bool(effective_decoy_mask[idx])
+                reference_id = str(ref.get("id"))
+
+                # The metadata conversion is per reference, not per hit: a
+                # library spectrum that matches many queries would otherwise be
+                # re-serialized for every one of them. Cache the converted dict
+                # and hand each hit its own shallow copy, so callers still own
+                # their row without the repeated deep conversion.
+                converted_metadata = reference_metadata_cache.get(reference_id)
+                if converted_metadata is None:
+                    converted_metadata = _reference_metadata(ref)
+                    reference_metadata_cache[reference_id] = converted_metadata
 
                 query_results.append(
                     {
@@ -2206,7 +2245,7 @@ class SimilarityEngine:
                         "inchikey": str(ref.get("inchikey"))
                         if ref.get("inchikey")
                         else None,
-                        "reference_metadata": _reference_metadata(ref),
+                        "reference_metadata": dict(converted_metadata),
                         "is_decoy": is_decoy,
                         "q_value": 1.0,  # Will be updated by FDR calculation
                         "p_value": None,  # Will be updated by empirical p-value calculation
