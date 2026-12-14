@@ -122,11 +122,17 @@ Scientific conventions:
   produce a computed `0.0` (subject to `min_score`), distinguishable from an
   unevaluated pair.
 
-The reference implementation centroids peaks within tolerance and allows
-several reference peaks to contribute to one query peak. MassFlow does neither:
-the submitted peak list is retained and matching is strictly one-to-one. The
-published equations are cross-checked against the reference implementation's
-equivalent `f(x) = x log2 x` form in the test suite.
+The authoritative reference implementation (Yuanyue Li, `ms_entropy` 1.6.2)
+uses the same left-to-right one-to-one two-pointer matching and equations, but
+its default cleaning first centroids peaks within `2 × tolerance` before the
+noise filter. MassFlow does not centroid implicitly: the submitted peak list is
+retained and matching is strictly one-to-one, so dense peak lists are matched
+rather than merged or rejected. On spectra whose within-spectrum spacing
+already exceeds `2 × tolerance`, weighted and unweighted scores reproduce
+`ms_entropy` 1.6.2 to its float32 precision. The published equations are also
+cross-checked against the reference implementation's equivalent
+`f(x) = x log2 x` form in the test suite; `centroid_peaks` is available when
+explicit merging is wanted.
 
 ## Peak assignments
 

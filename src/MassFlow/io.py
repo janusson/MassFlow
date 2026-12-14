@@ -734,6 +734,32 @@ def _optional_float(value: Any) -> Optional[float]:
         return None
 
 
+def _json_safe_metadata_export(value: Any) -> Any:
+    """Convert one metadata value into deterministic JSON-safe data.
+
+    Mirrors the reference-metadata normalization in
+    :func:`MassFlow.similarity._reference_metadata`: NumPy scalars/arrays become
+    built-in values, non-finite floats become ``None``, and nested containers
+    are converted element-wise so a malformed metadata field cannot abort the
+    export.
+    """
+    if isinstance(value, np.ndarray):
+        return [_json_safe_metadata_export(item) for item in value.tolist()]
+    if isinstance(value, np.generic):
+        return _json_safe_metadata_export(value.item())
+    if isinstance(value, float) and not np.isfinite(value):
+        return None
+    if isinstance(value, dict):
+        return {
+            str(key): _json_safe_metadata_export(item) for key, item in value.items()
+        }
+    if isinstance(value, (list, tuple)):
+        return [_json_safe_metadata_export(item) for item in value]
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    return str(value)
+
+
 def _build_results_dataframe(
     results: list[dict[str, Any]],
     query_spectra: Optional[Iterable[Spectrum]] = None,
@@ -774,6 +800,7 @@ def _build_results_dataframe(
         q_ids, q_mzs, query_times_seconds, query_time_sources = [], [], [], []
         q_source_ids: list[Optional[str]] = []
         q_source_indices: list[Optional[int]] = []
+        q_metadata: list[str] = []
         for q in query_spectra:
             q_ids.append(str(q.get("id")))
             source_id = q.get("massflow_source_id")
@@ -794,12 +821,24 @@ def _build_results_dataframe(
                     separators=(",", ":"),
                 )
             )
+            q_metadata.append(
+                json.dumps(
+                    {
+                        str(key): _json_safe_metadata_export(value)
+                        for key, value in q.metadata.items()
+                    },
+                    sort_keys=True,
+                    separators=(",", ":"),
+                    allow_nan=False,
+                )
+            )
 
         base_df = pl.DataFrame(
             {
                 "query_id": q_ids,
                 "query_source_id": q_source_ids,
                 "query_source_index": q_source_indices,
+                "query_metadata": q_metadata,
                 "query_precursor_mz": q_mzs,
                 "query_retention_time": query_times_seconds,
                 "query_retention_time_seconds": query_times_seconds,
@@ -810,6 +849,7 @@ def _build_results_dataframe(
                 "query_id": pl.Utf8,
                 "query_source_id": pl.Utf8,
                 "query_source_index": pl.Int64,
+                "query_metadata": pl.Utf8,
                 "query_precursor_mz": pl.Float64,
                 "query_retention_time": pl.Float64,
                 "query_retention_time_seconds": pl.Float64,

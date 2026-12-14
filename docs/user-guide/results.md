@@ -40,6 +40,12 @@ SHA-256/ordinal locator when available, plus the acquisition metadata carried by
 the library record (for example collision energy, instrument, adduct and charge).
 This acquisition identity is distinct from chemical identity such as InChIKey.
 
+The query side retains `query_metadata`, a compact JSON object containing the
+acquisition and source metadata carried by the processed query spectrum (for
+example instrument type, collision energy, ionmode and source locators). It is
+reported alongside `query_id`, `query_source_id` and `query_source_index`; it is
+descriptive provenance, not evidence of chemical identity.
+
 The 1.0 convergence candidate adds `search_domain` (the resolved candidate
 eligibility), `similarity_algorithm`, and `peak_assignments`. The last is a JSON
 object with the matched query/reference peak indices, m/z and intensity values,

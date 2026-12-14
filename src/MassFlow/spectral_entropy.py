@@ -28,12 +28,21 @@ unmatched reference peak inside the inclusive tolerance window, and a peak can
 participate in at most one pair. This is the earliest-deadline greedy matching
 for equal-width intervals and maximises the number of one-to-one pairs. Dense
 or ambiguous peaks are therefore matched deterministically rather than refused
-or silently merged. The reference implementation (Yuanyue Li, SpectralEntropy)
-centroids peaks within the tolerance first and lets several reference peaks
-contribute to one query peak; neither convention is reproduced here because
-both alter the submitted peak list or violate one-to-one matching. Equation
-(2) is cross-checked against the reference implementation's documented
-``f(x) = x log2 x`` form in the tests.
+or silently merged.
+
+The authoritative reference implementation (Yuanyue Li, ``ms_entropy`` 1.6.2,
+``calculate_entropy_similarity``) uses the same left-to-right one-to-one
+two-pointer matching and the same equations, but its default cleaning first
+centroids peaks within ``2 * tolerance`` and then applies the noise threshold,
+so its cleaned peak list can differ from the submitted one. MassFlow does not
+centroid implicitly: it applies the stated noise filter and equation
+(2)/(3) directly to the sorted submitted peak list. On spectra whose within-
+spectrum peak spacing already exceeds ``2 * tolerance`` the two implementations
+agree to the reference implementation's float32 precision; on dense peak lists
+the difference is the documented implicit centroiding step, not the matching or
+scoring equation. :func:`centroid_peaks` is available when explicit merging is
+wanted. Equation (2) is also cross-checked against the reference
+implementation's documented ``f(x) = x log2 x`` form in the tests.
 
 Note: :func:`MassFlow.similarity.spectral_entropy`, used by the decoy
 diagnostics, weights every spectrum by ``I ** 0.5`` before normalising and
@@ -75,6 +84,7 @@ LN4 = math.log(4.0)
 
 CONVENTIONS = {
     "reference": "Li et al., Nat. Methods 18, 1524-1531 (2021), doi:10.1038/s41592-021-01331-z",
+    "reference_implementation": "Yuanyue Li, ms_entropy 1.6.2 (PyPI), equations and two-pointer matching",
     "spectral_entropy": "S = -sum(I ln I), I divided by the total intensity; nats (eq. 1)",
     "unweighted_similarity": "1 - (2 S_AB - S_A - S_B) / ln 4; AB = 1:1 mixture, ions within tolerance merged, intensities / 2 (eq. 2)",
     "weighting": "S < 3: I -> I**(0.25 + 0.25 S), renormalised; S >= 3 unchanged (eq. 3)",
@@ -138,6 +148,51 @@ def _validate_peak_arrays(mz: Any, intensity: Any) -> tuple[np.ndarray, np.ndarr
     return m, i
 
 
+def _normalised_probabilities(i: np.ndarray) -> np.ndarray:
+    """Normalise positive finite intensities without overflow.
+
+    A finite but extreme intensity scale can overflow ``sum(i)``; rescaling by
+    the maximum before summing avoids that and preserves scale invariance.
+    Small probabilities may legitimately underflow to 0 and are masked by the
+    entropy/contribution helpers rather than evaluated as ``0 * log(0)``.
+    """
+    total = math.fsum(i)
+    if math.isfinite(total) and total > 0:
+        return i / total
+    scale = float(np.max(i))
+    if not (math.isfinite(scale) and scale > 0):
+        raise SpectralEntropyUndefined(
+            "spectral entropy is undefined without a positive intensity"
+        )
+    scaled = i / scale
+    scaled_total = math.fsum(scaled)
+    if not (math.isfinite(scaled_total) and scaled_total > 0):
+        raise SpectralEntropyUndefined(
+            "spectral entropy is undefined without a positive total intensity"
+        )
+    return scaled / scaled_total
+
+
+def _entropy_from_probabilities(p: np.ndarray) -> float:
+    """``-sum(p ln p)`` in nats, masking zero probabilities."""
+    if p.ndim != 1 or not np.all(np.isfinite(p)) or np.any(p < 0):
+        raise ValueError(
+            "probabilities must be finite, non-negative and one-dimensional"
+        )
+    positive = p > 0
+    if not np.any(positive):
+        raise SpectralEntropyUndefined(
+            "spectral entropy is undefined without a positive intensity"
+        )
+    q = p[positive]
+    return float(-math.fsum(q * np.log(q)))
+
+
+def _xlog2(value: float) -> float:
+    """``x log2(x)`` with the continuous limit 0 at ``x = 0``."""
+    return float(value * math.log2(value)) if value > 0 else 0.0
+
+
 def spectral_entropy(intensity: Any) -> float:
     """Equation (1): ``S = -sum(I ln I)`` after dividing by the total, in nats.
 
@@ -153,13 +208,7 @@ def spectral_entropy(intensity: Any) -> float:
         raise SpectralEntropyUndefined(
             "spectral entropy is undefined without a positive intensity"
         )
-    total = math.fsum(i)
-    if not total > 0:
-        raise SpectralEntropyUndefined(
-            "spectral entropy is undefined without a positive total intensity"
-        )
-    p = i / total
-    return float(-math.fsum(p * np.log(p)))
+    return _entropy_from_probabilities(_normalised_probabilities(i))
 
 
 def entropy_weight(entropy: float) -> float:
@@ -170,10 +219,17 @@ def entropy_weight(entropy: float) -> float:
 def weighted_intensities(intensity: Any) -> tuple[np.ndarray, float, float]:
     """Equation (3): (normalised weighted intensities, S before weighting, w)."""
     i = np.asarray(intensity, dtype=np.float64)
-    s = spectral_entropy(i)
+    if i.ndim != 1 or not np.all(np.isfinite(i)) or np.any(i < 0):
+        raise ValueError("intensities must be finite, non-negative and one-dimensional")
+    i = i[i > 0]
+    if i.size == 0:
+        raise SpectralEntropyUndefined(
+            "spectral entropy is undefined without a positive intensity"
+        )
+    p = _normalised_probabilities(i)
+    s = _entropy_from_probabilities(p)
     w = entropy_weight(s)
-    p = i / math.fsum(i)
-    q = np.where(p > 0, p**w, 0.0)
+    q = np.power(p, w)
     return q / math.fsum(q), s, w
 
 
@@ -219,14 +275,15 @@ def prepare_spectrum(
         raise SpectralEntropyUndefined("noise filtering removed every peak")
     order = np.argsort(m, kind="stable")
     m, i, original_indices = m[order], i[order], original_indices[order]
-    total = math.fsum(i)
-    p = i / total
-    s0 = spectral_entropy(p)
+    p = _normalised_probabilities(i)
+    s0 = _entropy_from_probabilities(p)
     w = entropy_weight(s0) if weighted else 1.0
-    q = np.where(p > 0, p**w, 0.0) if weighted else p
+    q = np.power(p, w) if weighted else p
     q = q / math.fsum(q)
-    s_used = spectral_entropy(q)
-    f2 = np.where(q > 0, q * np.log2(q), 0.0)
+    s_used = _entropy_from_probabilities(q)
+    f2 = np.zeros_like(q)
+    positive = q > 0
+    f2[positive] = q[positive] * np.log2(q[positive])
     return PreparedSpectrum(
         mz=m,
         intensity=i,
@@ -402,11 +459,7 @@ def entropy_similarity_prepared(
                 query_weighted_intensity=float(query.weighted_intensity[j]),
                 contribution=0.5
                 * (
-                    (
-                        float(reference.weighted_intensity[i])
-                        + float(query.weighted_intensity[j])
-                    )
-                    * math.log2(
+                    _xlog2(
                         float(reference.weighted_intensity[i])
                         + float(query.weighted_intensity[j])
                     )

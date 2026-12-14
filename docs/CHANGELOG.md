@@ -30,6 +30,10 @@ Unreleased section and current documentation take precedence.
 - **Search-semantics provenance**: run-level and per-file provenance now record
   the resolved candidate domain, effective tolerances, entropy preprocessing and
   assignment bound.
+- **Query acquisition metadata export**: CSV rows (with `query_spectra`) carry
+  an additive `query_metadata` JSON column alongside `reference_metadata`, so
+  available query acquisition metadata (instrument, collision energy, ionmode,
+  source locators) is retained with the analytical result.
 
 ### Fixed
 

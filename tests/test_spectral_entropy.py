@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 
 from MassFlow.spectral_entropy import (
+    SpectralEntropyUndefined,
     centroid_peaks,
     clean_peaks,
     entropy_similarity,
@@ -127,3 +128,100 @@ def test_cleaning_applies_only_stated_filters():
     assert m.tolist() == [100.0, 199.0]
     with pytest.raises(ValueError):
         clean_peaks([1.0], [1.0], remove_within_da_of_precursor=1.6)
+
+
+@pytest.mark.parametrize("weighted", [False, True])
+def test_rescaling_peak_permutation_and_symmetry_invariance(weighted):
+    ma, ia = [100.0, 150.0, 200.0], [3.0, 1.0, 2.0]
+    mb, ib = [100.004, 200.0, 250.0], [1.0, 4.0, 1.0]
+    baseline = entropy_similarity(ma, ia, mb, ib, tolerance_da=0.01, weighted=weighted)
+    for scale_a, scale_b in ((1e-4, 7.3), (7.3, 1e-4), (1e6, 1e6)):
+        scaled = entropy_similarity(
+            [150.0, 200.0, 100.0],
+            [1.0 * scale_a, 2.0 * scale_a, 3.0 * scale_a],
+            [250.0, 100.004, 200.0],
+            [1.0 * scale_b, 1.0 * scale_b, 4.0 * scale_b],
+            tolerance_da=0.01,
+            weighted=weighted,
+        )
+        assert math.isclose(
+            scaled["similarity"], baseline["similarity"], rel_tol=1e-12, abs_tol=1e-12
+        )
+        assert scaled["pairs"] == baseline["pairs"]
+    swapped = entropy_similarity(mb, ib, ma, ia, tolerance_da=0.01, weighted=weighted)
+    assert math.isclose(
+        swapped["similarity"], baseline["similarity"], rel_tol=1e-12, abs_tol=1e-12
+    )
+    assert swapped["matched_peaks"] == baseline["matched_peaks"]
+
+
+def test_symmetry_bounds_and_numeric_stability_on_dense_peaks():
+    rng = np.random.default_rng(20261214)
+    for _ in range(50):
+        size_a, size_b = rng.integers(1, 6, size=2)
+        ma = np.sort(rng.uniform(99.0, 101.0, size=size_a))
+        mb = np.sort(rng.uniform(99.0, 101.0, size=size_b))
+        ia = rng.uniform(0.05, 10.0, size=size_a)
+        ib = rng.uniform(0.05, 10.0, size=size_b)
+        tolerance = float(rng.uniform(0.002, 0.08))
+        for weighted in (False, True):
+            forward = entropy_similarity(
+                ma, ia, mb, ib, tolerance_da=tolerance, weighted=weighted
+            )
+            reverse = entropy_similarity(
+                mb, ib, ma, ia, tolerance_da=tolerance, weighted=weighted
+            )
+            assert math.isfinite(forward["similarity"])
+            assert 0.0 <= forward["similarity"] <= 1.0
+            assert math.isclose(
+                forward["similarity"],
+                reverse["similarity"],
+                rel_tol=1e-12,
+                abs_tol=1e-12,
+            )
+            assert forward["matched_peaks"] == reverse["matched_peaks"]
+    # Extreme but finite intensity scales remain finite and bounded.
+    extreme = entropy_similarity(
+        [100.0, 200.0],
+        [1e-200, 1e200],
+        [100.0, 200.0],
+        [1e-200, 1e200],
+        tolerance_da=0.01,
+    )
+    assert math.isfinite(extreme["similarity"])
+    assert 0.0 <= extreme["similarity"] <= 1.0
+    assert math.isclose(extreme["similarity"], 1.0, abs_tol=1e-12)
+
+
+def test_duplicate_mz_peaks_are_matched_one_to_one_in_stable_order():
+    result = entropy_similarity(
+        [100.0, 100.0, 200.0],
+        [1.0, 2.0, 1.0],
+        [100.0, 200.0],
+        [1.0, 2.0],
+        tolerance_da=0.02,
+        weighted=False,
+        noise_threshold=None,
+    )
+    assert result["pairs"] == [(0, 0), (2, 1)]
+    assert result["matched_peaks"] == 2
+    assert result["unmatched_reference_indices"] == (1,)
+
+
+def test_empty_zero_and_invalid_entropy_inputs_are_explicit():
+    with pytest.raises(SpectralEntropyUndefined):
+        spectral_entropy([])
+    with pytest.raises(SpectralEntropyUndefined):
+        spectral_entropy([0.0, 0.0])
+    with pytest.raises(SpectralEntropyUndefined):
+        entropy_similarity([], [], [100.0], [1.0], tolerance_da=0.02)
+    with pytest.raises(SpectralEntropyUndefined):
+        entropy_similarity([100.0], [0.0], [100.0], [1.0], tolerance_da=0.02)
+    with pytest.raises(ValueError):
+        entropy_similarity([100.0], [1.0], [100.0], [1.0], tolerance_da=0.0)
+    with pytest.raises(ValueError):
+        entropy_similarity(
+            [100.0], [1.0], [100.0], [1.0], tolerance_da=0.02, noise_threshold=1.0
+        )
+    with pytest.raises(ValueError):
+        entropy_similarity([100.0], [-1.0], [100.0], [1.0], tolerance_da=0.02)
