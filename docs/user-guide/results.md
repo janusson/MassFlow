@@ -60,6 +60,15 @@ This acquisition identity is distinct from chemical identity such as InChIKey.
 !!! note "Unmatched Queries"
     The CSV includes matched *and* unmatched query spectra. A query with no retained candidate still has a row with reference-specific columns left blank. Historical q-value filtering may affect candidate retention, but it is not validated FDR control.
 
+`query_id` is a display label and is unique within the file. Source identity is
+reported separately. `query_source_id` is the record identifier exactly as it
+appears in the input (for example the mzML native ID, or an MGF/MSP `ID`), blank
+when the record has none. `query_source_index` is the record's zero-based position
+among the records the reader yields (MS2 spectra for mzML), counted before any
+spectrum is quarantined. When a file repeats an identifier, the display label of
+the later record gains a suffix (`dup`, `dup_1`, …). Use the source columns, not
+the label, to attribute a row to its source spectrum.
+
 The retained `query_retention_time` column is in seconds. New
 `query_retention_time_seconds` and `query_retention_time_unit` columns make this
 explicit; `query_retention_time_source` contains JSON with the original input

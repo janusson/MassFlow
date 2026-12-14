@@ -3,7 +3,7 @@ from pathlib import Path
 
 import yaml
 from rich.console import Console
-from rich.prompt import Prompt, IntPrompt, FloatPrompt
+from rich.prompt import Confirm, FloatPrompt, IntPrompt, Prompt
 
 console = Console()
 logger = logging.getLogger(__name__)
@@ -36,7 +36,8 @@ def run_config_wizard(output_path: Path) -> None:
     console.print("Choose a storage backend:")
     console.print("  - [bold]sqlite[/bold]: Standard, compatible (Default)")
     console.print(
-        "  - [bold]hybrid[/bold]: Metadata in SQLite, arrays in Zarr (Faster for large libraries)"
+        "  - [bold]hybrid[/bold] / [bold]zarr[/bold]: experimental storage "
+        "backends, outside the qualified release"
     )
     storage_backend = Prompt.ask(
         "Backend", choices=["sqlite", "hybrid", "zarr"], default="sqlite"
@@ -44,16 +45,50 @@ def run_config_wizard(output_path: Path) -> None:
 
     # 3. Processing Settings
     console.print("\n[bold yellow]--- Processing Settings ---[/bold yellow]")
-    min_peaks = IntPrompt.ask("Minimum peaks to keep per spectrum", default=5)
-    noise_threshold = FloatPrompt.ask(
-        "Noise threshold (intensities below this are dropped)", default=1000.0
+    # Each filter is applied only when the user explicitly enables it, so a
+    # value typed here is never silently inert (or silently applied).
+    filter_min_peaks = Confirm.ask(
+        "Drop spectra with fewer than a minimum number of fragment peaks?",
+        default=False,
+    )
+    min_peaks = (
+        IntPrompt.ask("Minimum fragment peaks per spectrum", default=5)
+        if filter_min_peaks
+        else None
+    )
+    console.print(
+        "Absolute intensity filtering removes peaks below a threshold in your "
+        "data's own intensity units (libraries scaled to a maximum of 999 or 100 "
+        "lose every peak at 1000). It is off by default."
+    )
+    filter_by_intensity = Confirm.ask(
+        "Enable absolute intensity filtering?", default=False
+    )
+    noise_threshold = (
+        FloatPrompt.ask(
+            "Absolute intensity threshold (peaks below it are dropped)",
+            default=1000.0,
+        )
+        if filter_by_intensity
+        else None
     )
 
     # 4. Similarity Settings
     console.print("\n[bold yellow]--- Similarity Settings ---[/bold yellow]")
     console.print("Choose a similarity algorithm:")
-    console.print("  - [bold]cosine[/bold]: Standard cosine similarity")
-    console.print("  - [bold]modified_cosine[/bold]: Better for analogues (Default)")
+    console.print(
+        "  - [bold]cosine[/bold]: precursor-windowed spectral match (default; "
+        "the qualified 0.1.0a1 ranking path)"
+    )
+    console.print(
+        "  - [bold]modified_cosine[/bold]: precursor-shifted (analogue) search; "
+        "returns many more candidates, including for compounds absent from the "
+        "library"
+    )
+    console.print(
+        "  - spec2vec, ms2deepscore, consensus, cascade: experimental, outside "
+        "the qualified release"
+    )
     algorithm = Prompt.ask(
         "Algorithm",
         choices=[
@@ -64,16 +99,25 @@ def run_config_wizard(output_path: Path) -> None:
             "consensus",
             "cascade",
         ],
-        default="modified_cosine",
+        default="cosine",
     )
 
+    console.print(
+        "MassFlow's target-decoy q-values are uncalibrated diagnostics, not "
+        "validated FDR control. The cutoff is applied only when decoys compete; "
+        "otherwise candidates are kept and marked uncalibrated."
+    )
     fdr_threshold = FloatPrompt.ask(
-        "FDR threshold (e.g., 0.01 for 1% FDR)", default=0.01
+        "Uncalibrated target-decoy q-value cutoff (fdr_threshold)", default=0.01
     )
     ms1_tol = FloatPrompt.ask("MS1 precursor tolerance (Da)", default=0.02)
 
     # 5. Export Settings
     console.print("\n[bold yellow]--- Export Settings ---[/bold yellow]")
+    console.print(
+        "CSV is the supported export; 'mztab' writes an experimental, "
+        "non-conformant mzTab-shaped table."
+    )
     export_format = Prompt.ask("Export format", choices=["csv", "mztab"], default="csv")
 
     # Construct the config dict
@@ -88,8 +132,14 @@ def run_config_wizard(output_path: Path) -> None:
             "storage_backend": storage_backend,
         },
         "processing": {
-            "min_peaks": min_peaks,
-            "noise_threshold": noise_threshold,
+            "filter_min_peaks": filter_min_peaks,
+            **({"min_peaks": min_peaks} if min_peaks is not None else {}),
+            "filter_by_intensity": filter_by_intensity,
+            **(
+                {"noise_threshold": noise_threshold}
+                if noise_threshold is not None
+                else {}
+            ),
         },
         "similarity": {
             "algorithm": algorithm,

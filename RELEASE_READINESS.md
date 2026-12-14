@@ -362,3 +362,51 @@ Details: `docs/validation/release-0.1.0a1/logs/c32a4fe/`.
 **Remaining qualification gates:** hosted CI on the final head, a `release.yml`
 qualify run on the exact merged SHA, then the owner steps in §5 and §7 (PyPI
 pending publisher, approval model, tag, publish).
+
+## 10. Post-merge reconciliation of the Gemini swarm review (2026-11-30)
+
+PR #153 was merged by the owner as `a47feb7` (candidate `676e075`). An
+independent Gemini/Antigravity review of `6b59fab` was reconciled afterwards on
+branch `claude/charming-thompson-mwwpck`, commits `1767792`…`7b8aa6a` on top of
+`a47feb7`. These corrections are **not in `a47feb7`**.
+
+- **B-01, mzML polarity.**
+  - The PSI mzML 1.1 mapping allows scan polarity only on the spectrum (directly or
+    via referenceable parameter groups). Genuine ProteoWizard output was already
+    handled.
+  - Pre-1.0 and non-conformant writers put polarity on the nested `scan`; that case
+    produced a cross-polarity match end to end (reproduced).
+  - Fixed: polarity is read at both levels, and contradictions are quarantined.
+- **B-03, query identity.**
+  - The reported label collision was fixed earlier (`100516e`).
+  - A remaining attribution hazard is fixed: the CSV now carries `query_source_id`
+    and `query_source_index`, independent of display labels.
+- **C-01, docs.** Six invalid configuration examples were corrected, and a schema
+  test now covers every documentation block.
+- **C-03, wizard.** Filters are applied only when explicitly enabled, the q-value
+  cutoff is described as uncalibrated, and the default algorithm is `cosine`, as in
+  the model and `init`.
+- **B-02 (#132).** Per-category `rejection_counts` are now in the report sidecar.
+  #137 is not merged.
+- **D-01, memory.** Measured peak RSS is documented. It scales at about 0.5 MiB per
+  MS2 spectrum in a query file (10k queries ≈ 5.1 GiB); split large files. Query
+  batching is deferred.
+- **D-03.** matchms `parsing_utils` imports verified on 0.33.1 (lock) and 0.34.0
+  (unpinned). No vendoring.
+- **A-04.** Already resolved in `abe0b60`. Consensus and cascade are symmetric
+  between Da and ppm, and documented as experimental.
+
+**Verification on `7b8aa6a`:** see `docs/validation/release-0.1.0a1/logs/7b8aa6a/gates.txt`.
+
+- Full suite: 1910 passed, 84.53 % coverage. Core: 426 passed. Scientific: 495 passed.
+- Static checks and strict MkDocs are clean.
+- Frozen MassBank benchmark: zero per-query differences.
+- Installed wheel: lock-pinned and unpinned outcomes are identical, and the unpinned
+  install passes 755 core and scientific tests.
+
+**Not reconciled:**
+
+- The Gemini report and its benchmark artifacts were not available to this session
+  (they were not on the PR, in the repository, Drive or Notion). Only findings
+  described in the owner's instructions were assessed.
+- Gemini's benchmark run is **not verified**.

@@ -1,0 +1,22 @@
+# Gates on 7b8aa6af2d7cecf62528c8fcbaf82817cd33d503 (2026-11-30, Linux x86_64, Python 3.13.18)
+
+HEAD=7b8aa6af2d7cecf62528c8fcbaf82817cd33d503
+Resolved 138 packages in 1ms
+All checks passed!
+173 files already formatted
+Success: no issues found in 182 source files
+0
+mkdocs_rc=0
+
+Required test coverage of 80% reached. Total coverage: 84.53%
+SKIPPED [1] tests/test_cli_internals.py:224: Minimal test DB not found.
+SKIPPED [1] tests/test_database_internals.py:498: Minimal test database not found. Run generate_minimal_db.py first.
+SKIPPED [1] tests/test_database_internals.py:522: Minimal test database not found.
+SKIPPED [1] tests/test_docs_config_examples.py:57: not a MassFlow configuration block
+SKIPPED [4] tests/test_ml_guards.py:176: ML extras not installed
+=== 1910 passed, 8 skipped, 35 deselected, 110 warnings in 197.21s (0:03:17) ===
+rc=0
+core: 426 passed, 1527 deselected in 18.35s rc=0 
+scientific: 495 passed, 1458 deselected in 19.23s rc=0 
+frozen MassBank benchmark: rc=0 wall_seconds=183; zero per-query differences on all four arms (benchmark/comparison-7b8aa6a.json); provenance application_commit 7b8aa6a, dirty false
+installed wheel (unpinned: matchms 0.34.0, numpy 2.5.5, polars 2.2.0, pyteomics 5.0.2): core+scientific 755 passed, 1 skipped; lock-pinned and unpinned evidence workflows identical

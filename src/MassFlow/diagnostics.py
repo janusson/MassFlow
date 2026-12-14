@@ -11,6 +11,7 @@ class DiagnosticReason(StrEnum):
     """Stable reason codes for observed spectrum and candidate rejection."""
 
     INPUT_INVALID = "input_invalid"
+    POLARITY_CONFLICT = "polarity_conflict"
     PRECURSOR_MISSING = "precursor_missing"
     PRECURSOR_NONFINITE = "precursor_nonfinite"
     PRECURSOR_NONPOSITIVE = "precursor_nonpositive"

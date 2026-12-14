@@ -110,6 +110,9 @@ class FileExecutionResult:
     warnings: list[str] = field(default_factory=list)
     fatal_errors: list[str] = field(default_factory=list)
     degraded_mode_flags: list[str] = field(default_factory=list)
+    # Rejected query spectra per category (input validation, the physical
+    # integrity gate, and otherwise unattributed processing drops).
+    rejection_counts: dict[str, int] = field(default_factory=dict)
 
     # Internal payload for the exporter (not part of the failure contract).
     query_spectra: List[Spectrum] = field(default_factory=list, repr=False)
@@ -147,11 +150,16 @@ class _RejectionCollector:
     def __init__(self) -> None:
         self.count: int = 0
         self.reasons: list[str] = []
+        # Counts per rejection category (the reason without its offending
+        # value), so every rejection class survives into the report sidecar.
+        self.category_counts: dict[str, int] = {}
 
     def __call__(self, reason: str) -> None:
         self.count += 1
         if len(self.reasons) < 10 and reason not in self.reasons:
             self.reasons.append(reason)
+        category = reason.split(":", 1)[0].split(" (", 1)[0].strip() or "unspecified"
+        self.category_counts[category] = self.category_counts.get(category, 0) + 1
 
 
 class _CountingIterator:
@@ -665,6 +673,16 @@ def _process_single_file(
         n_processing_drops = max(n_validated - len(query_spectra), 0)
         result.spectra_loaded = n_validated
         result.spectra_rejected = rejection_collector.count + n_processing_drops
+        rejection_counts = dict(rejection_collector.category_counts)
+        for category, count in physics_collector.category_counts.items():
+            key = f"physical_integrity: {category}"
+            rejection_counts[key] = rejection_counts.get(key, 0) + count
+        unattributed_drops = n_processing_drops - physics_collector.count
+        if unattributed_drops > 0:
+            rejection_counts["processing (peak filters or metadata)"] = (
+                unattributed_drops
+            )
+        result.rejection_counts = rejection_counts
         if result.retrieval_diagnostics is not None and rejection_summary is not None:
             known_processing_rejections = sum(
                 count
@@ -735,6 +753,11 @@ def _process_single_file(
         seen_ids = set()
         for i, q in enumerate(query_spectra):
             base_id = q.get("id")
+            # Source identity is exported separately from the display label
+            # (query_source_id / query_source_index), so a deduplicated label
+            # such as "X_1" is never mistaken for a source record called "X_1".
+            # This sets one bookkeeping key on a pipeline-owned spectrum.
+            q.set("massflow_source_id", None if base_id is None else str(base_id))
             if base_id is None:
                 source_index = q.get("massflow_source_index")
                 ordinal = source_index if isinstance(source_index, int) else i
@@ -1203,6 +1226,7 @@ def _write_analysis_report(
         "status": result.status,
         "spectra_loaded": result.spectra_loaded,
         "spectra_rejected": result.spectra_rejected,
+        "rejection_counts": dict(result.rejection_counts),
         "hits_produced": result.hits_produced,
         "warnings": list(result.warnings),
         "fatal_errors": list(result.fatal_errors),
