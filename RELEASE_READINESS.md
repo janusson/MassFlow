@@ -823,3 +823,40 @@ Python 3.13.18, `uv sync --all-extras --frozen` environment):
 The prior `7a0fc7f` gate table in §12.4 and artifacts in §12.4 remain historical
 evidence for that head. Installed wheel/sdist verification for the current head
 is recorded in §12.7.
+
+### 12.7 Installed wheel and sdist verification (2026-12-14)
+
+Built from the clean tree at evidence commit
+`3afc9d6ef92fc9153020815a60ec189dc428d888` (code head `0b20f33`; no source
+changes after that head):
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `massflow_msms-0.1.0a1-py3-none-any.whl` | `fa551c081e24ebaa2dfbd47aefe28e8dfd5aedd22be99b28f12eeae20a70831d` |
+| `massflow_msms-0.1.0a1.tar.gz` | `545365ac034117912d1820ad1b8a63d407b306df6eb2182cfcec486bbcbd903a` |
+
+Each artifact was installed separately into a fresh Python 3.13.18 virtual
+environment outside the checkout (`/tmp/massflow-wheel-3afc9d6`,
+`/tmp/massflow-sdist-3afc9d6`) with `uv pip install`; `uv pip check` reported
+all packages compatible. Both resolved dependency ranges rather than the
+repository lock (matchms 0.34.0, numpy 2.5.5, rdkit 2026.9.3), so the installed
+smoke is a plumbing/export check, not a lock-qualified numerical qualification.
+
+Wheel checks: `MassFlow` imported from the isolated site-packages, RDKit and the
+generated gRPC/protobuf modules imported, `massflow --help`, `massflow init`,
+the removed `massflow tutorial` command exited nonzero, and the installed CLI
+ran the tutorial config (exit 0; expected degraded decoy-null warning). On
+installed inputs, `massflow annotate` passed for `cosine`,
+`modified_cosine`, `spectral_entropy` weighted and unweighted; each CSV carried
+`similarity_algorithm`, resolved `search_domain`, `query_metadata` and
+`peak_assignments` (`status: available`), and `run_provenance.json` carried
+`search_semantics`. `massflow db build`, `db inspect` and `db merge` succeeded.
+
+Sdist checks: `MassFlow` imported from the isolated site-packages, `massflow
+--help` and `massflow init` succeeded, the tutorial annotation exited 0, an
+unweighted `spectral_entropy` annotation produced an available verified
+assignment payload, and `db build` / `db inspect` succeeded.
+
+Both artifacts and the clean-tree build were produced after the full gate run
+on `0b20f33`; the docs-only commits after `0b20f33` do not modify source,
+tests, configuration, lockfile or package metadata.
