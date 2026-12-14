@@ -5,13 +5,17 @@
 **Verified `main` baseline prior to release-prep PR:** `fd36a149433fd2ddc058b03698412d2ccd04bf53` (includes `#144`, `#145`, `#146`, `#147`, `#148`)
 **Assessment:** Exploratory scope defined. Alpha release qualification is pending hosted CI and a successful `release.yml` qualification run on the exact merged SHA. Tagging and publication require separate owner approval.
 
-> **Current status (2026-12-08).** Sections 1–10 are the historical `0.1.0a1`
+> **Current status (2026-12-14).** Sections 1–10 are the historical `0.1.0a1`
 > qualification record and the post-merge review reconciliation; they describe
-> their own SHAs and are not evidence for the present candidate. The current
-> engineering-convergence candidate — exact base and head SHAs, integrated
-> PRs, verification commands and results, and remaining blockers — is in
-> [§11](#11-engineering-convergence-candidate-2026-12-08). It does not change
-> the release scope, scoring mathematics, defaults, or confidence semantics.
+> their own SHAs and are not evidence for the present candidate. The
+> engineering-convergence record is [§11](#11-engineering-convergence-candidate-2026-12-08).
+> The current sequential successor candidate — entropy similarity, explicit
+> search domains, verified peak assignments, query acquisition metadata,
+> reference-software cross-check and extended frozen-benchmark analysis — is
+> `release/1.0-scientific-convergence` at code head `0b20f33`, recorded in
+> [§12](#12-scientific-convergence-successor-to-pr-163-2026-12-12). Neither
+> section changes the production default or confidence semantics; no merge,
+> tag or publication has been performed.
 
 ---
 
@@ -612,7 +616,7 @@ virtual environment outside the checkout (`/tmp/massflow-final-venv`):
    directories accumulate one directory per distinct source content,
    processing fingerprint, and backend.
 
-## 12. Scientific-convergence successor to PR #163 (2026-12-12)
+## 12. Scientific-convergence successor to PR #163 (2026-12-12, verified 2026-12-14)
 
 This section records the 1.0 scientific/engineering convergence work on
 `release/1.0-scientific-convergence`, a single successor branch to PR #163. It
@@ -657,9 +661,14 @@ New in this branch:
 - Matching is deterministic and one-to-one. Each peak takes the lowest-m/z
   unmatched partner inside the inclusive fragment tolerance; the rule is
   maximum-cardinality and is checked against exhaustive enumeration. The
-  reference implementation's within-tolerance centroiding and many-to-one
-  contribution were deliberately not reproduced because they alter the submitted
-  peak list or violate one-to-one matching.
+  authoritative reference implementation (Yuanyue Li, `ms_entropy` 1.6.2) uses
+  the same two-pointer one-to-one matching and equations, but its default
+  cleaning first centroids peaks within `2×` tolerance. MassFlow deliberately
+  does not centroid implicitly: it retains the submitted peak list and applies
+  the one-to-one rule directly. On spectra already separated by more than
+  `2×` tolerance, weighted and unweighted scores match `ms_entropy` 1.6.2 to its
+  float32 precision (see §12.6); on dense lists the difference is the stated
+  implicit centroiding, not the equations or matching rule.
 - Undefined entropy (no positive intensity, non-finite peak values) is counted
   and excluded, never emitted as `0.0`. A defined disjoint pair can still be a
   computed `0.0`.
@@ -731,3 +740,86 @@ Remaining owner/review actions:
 The frozen 1.0 scoring/reporting scope on this branch is complete. The candidate
 is **ready for independent 1.0 review**, not for publication. The benchmark
 remains a diagnostic cohort, not identification validation or calibrated FDR.
+
+### 12.6 Final scoring/reporting completion and verification (2026-12-14)
+
+Code head: `0b20f334558a1f1b88aa7baa9a195222348f1e58`
+(`3ef3cbc` query-metadata/reporting/edge-case changes plus `0b20f33`
+normal-range rounding preservation). Base: `1e2a385`. Branch:
+`release/1.0-scientific-convergence`, a sequential continuation of the PR #163
+branch; PR #163 itself was not modified.
+
+Changes in this pass:
+
+- `query_metadata` is now exported as an additive JSON column beside
+  `reference_metadata`, retaining available query acquisition metadata
+  (instrument, collision energy, ionmode, source locators) without changing
+  reference identity or scoring. Tests verify JSON-safe normalization and the
+  golden compatibility allowlist.
+- Entropy normalization handles extreme finite intensity ratios without
+  `0 * log(0)` NaN or math-domain errors; normalized zero probabilities are
+  masked and overflow-safe rescaling is used only when the finite total
+  overflows. Normal-range results are bit-identical to the prior module on 800
+  random pairs and on all 9,811 frozen-run candidate rows.
+- The spectral-entropy documentation now accurately states the `ms_entropy`
+  1.6.2 convention (shared equations and two-pointer matching; implicit
+  `2×` tolerance centroiding in reference cleaning that MassFlow deliberately
+  does not perform).
+- New tests cover rescaling, peak-permutation invariance, symmetry, score
+  bounds, duplicate m/z peaks, empty/zero/invalid inputs and dense-peak
+  stability. The scientific and core lanes gained 5 and 1 tests respectively.
+- `scripts/compare_entropy_reference.py` cross-checks against pinned
+  `ms_entropy==1.6.2` (PyPI sdist SHA-256
+  `e8848a08c1cc54836db9c562de33d1838cf4a7959dda96ea37fd101519a2aafb`): 200
+  sparse synthetic pairs had maximum absolute differences 4.65e-08 weighted
+  and 4.99e-08 unweighted (acceptance 1e-6, reference float32 arithmetic). A
+  dense-peak example records the implicit-centroiding difference
+  (reference 0.97156155 vs MassFlow 0.84776538).
+- `scripts/validation_benchmark/scoring_1_0_summary.py` and
+  `benchmarks/massbank-v1/scoring-1.0-analysis.json` add top-10, MRR,
+  connectivity/acquisition-record ranking levels, candidate-pool summaries,
+  collision-energy and raw-peak-count strata, and pairwise top-1 disagreement
+  counts/examples. All rates retain numerator and denominator. The frozen corpus
+  is uniformly positive `LC-ESI-QTOF` `[M+H]+`, so instrument and polarity
+  contrasts are not available; ion-level ranking is not separately justified
+  because there is no independent ion-species truth.
+- Both frozen benchmark parameter sets were rerun on clean HEAD `0b20f33`
+  (`ae-v1-scoring-identity-0b20f33`, `ae-v1-scoring-hybrid-0b20f33`) and
+  compared with the previous clean head `7a0fc7f`: all 16 method-arm result
+  files and all 9,811 candidate rows matched with zero score and zero outcome
+  differences. Regenerated comparison ledgers and the extended analysis are
+  committed under `benchmarks/massbank-v1/`.
+- `scripts/compare_peak_assignment.py` was repeated on the cached frozen corpus:
+  2/6,466 pairs differed, maximum Δ 0.005240176809218677, 4/100 acquisition-record
+  top-1 changes and 0/100 chemical-structure changes; greedy 0.0775 s vs
+  Hungarian 0.1348 s (1.74×). Greedy remains the production scorer.
+- No default change was made. The frozen cohort still does not support switching
+  the default to modified cosine: hybrid modified cosine called 91/99 eligible
+  queries and assigned an absent truth in 46/50 removed-truth queries, with
+  15.3–16.9 distinct structures per called query. Cosine remains the default;
+  entropy is the qualified advanced method with weighted default and unweighted
+  option.
+
+Verification actually run on clean code head `0b20f33` (macOS 27 arm64,
+Python 3.13.18, `uv sync --all-extras --frozen` environment):
+
+| Command | Exit | Result |
+| --- | --- | --- |
+| `uv run pytest --cov=src/MassFlow --cov-report=xml --cov-fail-under=80 -v` | 0 | 2040 passed, 8 skipped, 35 deselected; coverage 85.22%; 119.48 s |
+| `uv run pytest -m core -v` | 0 | 492 passed, 1591 deselected; 13.43 s |
+| `uv run pytest -m scientific -v` | 0 | 527 passed, 1556 deselected; 13.09 s |
+| `uv run ruff check .` | 0 | clean |
+| `uv run ruff format --check .` | 0 | 187 files already formatted |
+| `uv run mypy .` | 0 | no issues in 196 source files |
+| `uv lock --check` | 0 | in sync |
+| `uv run mkdocs build --strict` | 0 | built |
+| `git diff --check` | 0 | clean |
+| `uv run massflow annotate --config tutorial/tutorial_config.yaml` | 0 | completed; expected degraded decoy-null warning |
+| identity frozen benchmark rerun (`scripts.validation_benchmark.runner`) | 0 | 109 s; exact reproduction vs `7a0fc7f` |
+| hybrid frozen benchmark rerun (`scripts.validation_benchmark.runner`) | 0 | 280 s; exact reproduction vs `7a0fc7f` |
+| `scripts.compare_entropy_reference.py` with `ms_entropy==1.6.2` | 0 | sparse max Δ 4.65e-08 / 4.99e-08; dense difference recorded |
+| `scripts.compare_peak_assignment.py` rerun | 0 | exact counts/deltas reproduced; 1.74× runtime ratio |
+
+The prior `7a0fc7f` gate table in §12.4 and artifacts in §12.4 remain historical
+evidence for that head. Installed wheel/sdist verification for the current head
+is recorded in §12.7.

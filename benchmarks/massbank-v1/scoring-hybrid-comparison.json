@@ -187,13 +187,13 @@
           "value": 0.6595744680851063
         }
       },
-      "peak_process_rss_bytes": 1044365312,
+      "peak_process_rss_bytes": 1094156288,
       "precision": {
         "denominator": 45,
         "numerator": 25,
         "value": 0.5555555555555556
       },
-      "result_sha256": "6a7a1d0edeaac2275ecea92851676a6aaffd2f9f9b7da2aec5d3738401e9de20",
+      "result_sha256": "4bc0e848479874c392cfac258ccff88f37ccd303b5d7902022baef912a3fddb1",
       "score_distributions": {
         "decoys": {
           "count": 0,
@@ -258,7 +258,7 @@
           "min": 0.6002230229526224
         }
       },
-      "wall_seconds": 24.43495999998413,
+      "wall_seconds": 22.321218041994143,
       "warnings": [
         "8 of 100 validated query spectra were dropped by processing (configured peak filters, metadata processing or the strict 5 ppm physical-integrity gate) and were not searched; they are counted in spectra_rejected together with 0 input-validation rejection(s).",
         "No decoy hits survived scoring; q-values are uncalibrated (legacy 1/N rank diagnostic). FDR claims are not supported for this file. Decoys were generated and scored (583740 decoy pairs); the best decoy score was 0.9860, below the configured gates \u2014 no decoy-based false-positive estimate is possible at this configuration."
@@ -448,13 +448,13 @@
           "value": 0.02127659574468085
         }
       },
-      "peak_process_rss_bytes": 1044365312,
+      "peak_process_rss_bytes": 1094156288,
       "precision": {
         "denominator": 91,
         "numerator": 16,
         "value": 0.17582417582417584
       },
-      "result_sha256": "4a51b15034aa4977a0241afdfdd5368b140fa63214e70c38ebc509f4ae35eb6b",
+      "result_sha256": "4b59997f8ecda327536fd9cc35f0e5c129ae46c6ed5d18ce6bbe87a98d82ff8d",
       "score_distributions": {
         "decoys": {
           "count": 1,
@@ -519,7 +519,7 @@
           "min": 0.6001138880408285
         }
       },
-      "wall_seconds": 29.84796054090839,
+      "wall_seconds": 26.198241999998572,
       "warnings": [
         "8 of 100 validated query spectra were dropped by processing (configured peak filters, metadata processing or the strict 5 ppm physical-integrity gate) and were not searched; they are counted in spectra_rejected together with 0 input-validation rejection(s)."
       ]
@@ -686,13 +686,13 @@
           "value": 0.8297872340425532
         }
       },
-      "peak_process_rss_bytes": 1044365312,
+      "peak_process_rss_bytes": 1094156288,
       "precision": {
         "denominator": 37,
         "numerator": 28,
         "value": 0.7567567567567568
       },
-      "result_sha256": "1deeadbc0c7cbd96f12fa7401d57044386f85c521665b7d165901ec700017dc0",
+      "result_sha256": "fe302f98bbfe8776d6e5e5eadd638ec7892a23c9afd7c5c1e784f69057d26784",
       "score_distributions": {
         "decoys": {
           "count": 0,
@@ -757,7 +757,7 @@
           "min": 0.6016649687969119
         }
       },
-      "wall_seconds": 38.30426120897755,
+      "wall_seconds": 38.15861041600874,
       "warnings": [
         "8 of 100 validated query spectra were dropped by processing (configured peak filters, metadata processing or the strict 5 ppm physical-integrity gate) and were not searched; they are counted in spectra_rejected together with 0 input-validation rejection(s).",
         "No decoy hits survived scoring; q-values are uncalibrated (legacy 1/N rank diagnostic). FDR claims are not supported for this file. Decoys were generated and scored (583740 decoy pairs); the best decoy score was 0.8744, below the configured gates \u2014 no decoy-based false-positive estimate is possible at this configuration."
@@ -925,13 +925,13 @@
           "value": 0.8297872340425532
         }
       },
-      "peak_process_rss_bytes": 1044365312,
+      "peak_process_rss_bytes": 1094156288,
       "precision": {
         "denominator": 35,
         "numerator": 26,
         "value": 0.7428571428571429
       },
-      "result_sha256": "9e7a04f8a68db0b0179b3cdce944c6789b034af09b918f05f624954fbe2c6128",
+      "result_sha256": "29daf9cf9c2955d24645cf2bc7dc723e0566a9a426d4ee62492c640df30ebe59",
       "score_distributions": {
         "decoys": {
           "count": 0,
@@ -996,7 +996,7 @@
           "min": 0.6018085207511976
         }
       },
-      "wall_seconds": 38.452273582923226,
+      "wall_seconds": 38.11456149999867,
       "warnings": [
         "8 of 100 validated query spectra were dropped by processing (configured peak filters, metadata processing or the strict 5 ppm physical-integrity gate) and were not searched; they are counted in spectra_rejected together with 0 input-validation rejection(s).",
         "No decoy hits survived scoring; q-values are uncalibrated (legacy 1/N rank diagnostic). FDR claims are not supported for this file. Decoys were generated and scored (583740 decoy pairs); the best decoy score was 0.6129, below the configured gates \u2014 no decoy-based false-positive estimate is possible at this configuration."
@@ -1194,13 +1194,13 @@
           "value": null
         }
       },
-      "peak_process_rss_bytes": 834011136,
+      "peak_process_rss_bytes": 836304896,
       "precision": {
         "denominator": 62,
         "numerator": 50,
         "value": 0.8064516129032258
       },
-      "result_sha256": "c3212a445c7ac796af805708b38c8a0917d10c4d064e83236abbfec5de22ade0",
+      "result_sha256": "f1c8282731c4efac924a29b8c3854060d981f996c94d65c94eaa91bc4d5cac32",
       "score_distributions": {
         "decoys": {
           "count": 0,
@@ -1265,7 +1265,7 @@
           "min": 0.6000848245936606
         }
       },
-      "wall_seconds": 26.679420416010544,
+      "wall_seconds": 23.85212570799922,
       "warnings": [
         "8 of 100 validated query spectra were dropped by processing (configured peak filters, metadata processing or the strict 5 ppm physical-integrity gate) and were not searched; they are counted in spectra_rejected together with 0 input-validation rejection(s).",
         "No decoy hits survived scoring; q-values are uncalibrated (legacy 1/N rank diagnostic). FDR claims are not supported for this file. Decoys were generated and scored (636364 decoy pairs); the best decoy score was 0.9968, below the configured gates \u2014 no decoy-based false-positive estimate is possible at this configuration."
@@ -1469,13 +1469,13 @@
           "value": null
         }
       },
-      "peak_process_rss_bytes": 1044365312,
+      "peak_process_rss_bytes": 1094156288,
       "precision": {
         "denominator": 92,
         "numerator": 27,
         "value": 0.29347826086956524
       },
-      "result_sha256": "92200f8ecfe0b2cfbb382d99afa99b00d3579f55980a10c3f236435baaf8aee3",
+      "result_sha256": "ec9668c8989373b841b70d863f6e295507a8b74297178c173b89fa4fa22ffa2b",
       "score_distributions": {
         "decoys": {
           "count": 1,
@@ -1540,7 +1540,7 @@
           "min": 0.6000379292990742
         }
       },
-      "wall_seconds": 31.940265625016764,
+      "wall_seconds": 28.280260125000495,
       "warnings": [
         "8 of 100 validated query spectra were dropped by processing (configured peak filters, metadata processing or the strict 5 ppm physical-integrity gate) and were not searched; they are counted in spectra_rejected together with 0 input-validation rejection(s)."
       ]
@@ -1715,13 +1715,13 @@
           "value": null
         }
       },
-      "peak_process_rss_bytes": 1044365312,
+      "peak_process_rss_bytes": 1094156288,
       "precision": {
         "denominator": 53,
         "numerator": 49,
         "value": 0.9245283018867925
       },
-      "result_sha256": "a96ecccb897dfdcf8cdb72ab5f3301ea3a00a4aa840771e8675712aa83b1acfd",
+      "result_sha256": "5db189e68508a5aad7580ad0667e2e2cddd84f4131d5c9c1cd8f8dca9f922ba2",
       "score_distributions": {
         "decoys": {
           "count": 0,
@@ -1786,7 +1786,7 @@
           "min": 0.6009110288441921
         }
       },
-      "wall_seconds": 41.50552408292424,
+      "wall_seconds": 41.93467620899901,
       "warnings": [
         "8 of 100 validated query spectra were dropped by processing (configured peak filters, metadata processing or the strict 5 ppm physical-integrity gate) and were not searched; they are counted in spectra_rejected together with 0 input-validation rejection(s).",
         "No decoy hits survived scoring; q-values are uncalibrated (legacy 1/N rank diagnostic). FDR claims are not supported for this file. Decoys were generated and scored (636364 decoy pairs); the best decoy score was 0.9206, below the configured gates \u2014 no decoy-based false-positive estimate is possible at this configuration."
@@ -1962,13 +1962,13 @@
           "value": null
         }
       },
-      "peak_process_rss_bytes": 1044365312,
+      "peak_process_rss_bytes": 1094156288,
       "precision": {
         "denominator": 51,
         "numerator": 48,
         "value": 0.9411764705882353
       },
-      "result_sha256": "6d57759196211d4ff93fbe9e13719b5559414fc4c1ba4fb5778c7dea446f04a3",
+      "result_sha256": "133a4111f04d67dd54518754debd757cb8a71c8a7cd27d8c22d8f13727d3b7fb",
       "score_distributions": {
         "decoys": {
           "count": 0,
@@ -2033,7 +2033,7 @@
           "min": 0.6018085207511976
         }
       },
-      "wall_seconds": 41.645589666906744,
+      "wall_seconds": 41.18308995800908,
       "warnings": [
         "8 of 100 validated query spectra were dropped by processing (configured peak filters, metadata processing or the strict 5 ppm physical-integrity gate) and were not searched; they are counted in spectra_rejected together with 0 input-validation rejection(s).",
         "No decoy hits survived scoring; q-values are uncalibrated (legacy 1/N rank diagnostic). FDR claims are not supported for this file. Decoys were generated and scored (636364 decoy pairs); the best decoy score was 0.6129, below the configured gates \u2014 no decoy-based false-positive estimate is possible at this configuration."
@@ -13620,6 +13620,6 @@
       }
     }
   },
-  "run_directory": "/Users/ericjanusson/.cache/massflow-validation/runs/ae-v1-scoring-hybrid-final-7a0fc7f",
+  "run_directory": "/Users/ericjanusson/.cache/massflow-validation/runs/ae-v1-scoring-hybrid-0b20f33",
   "schema_version": 1
 }
