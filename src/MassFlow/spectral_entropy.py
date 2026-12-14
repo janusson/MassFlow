@@ -226,10 +226,12 @@ def weighted_intensities(intensity: Any) -> tuple[np.ndarray, float, float]:
         raise SpectralEntropyUndefined(
             "spectral entropy is undefined without a positive intensity"
         )
-    p = _normalised_probabilities(i)
-    s = _entropy_from_probabilities(p)
+    # Keep the historical normalization/rounding for ordinary finite scales:
+    # spectral_entropy normalizes ``i`` and is itself overflow/zero safe.
+    s = spectral_entropy(i)
     w = entropy_weight(s)
-    q = np.power(p, w)
+    p = _normalised_probabilities(i)
+    q = np.where(p > 0, p**w, 0.0)
     return q / math.fsum(q), s, w
 
 
@@ -276,11 +278,13 @@ def prepare_spectrum(
     order = np.argsort(m, kind="stable")
     m, i, original_indices = m[order], i[order], original_indices[order]
     p = _normalised_probabilities(i)
-    s0 = _entropy_from_probabilities(p)
+    # Preserve the pre-existing normalization/rounding of the public entropy
+    # path for ordinary finite scales; it is also zero/overflow safe.
+    s0 = spectral_entropy(p)
     w = entropy_weight(s0) if weighted else 1.0
-    q = np.power(p, w) if weighted else p
+    q = np.where(p > 0, p**w, 0.0) if weighted else p
     q = q / math.fsum(q)
-    s_used = _entropy_from_probabilities(q)
+    s_used = spectral_entropy(q)
     f2 = np.zeros_like(q)
     positive = q > 0
     f2[positive] = q[positive] * np.log2(q[positive])
