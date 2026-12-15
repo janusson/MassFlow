@@ -11,6 +11,9 @@ from pydantic import ValidationError
 from MassFlow.config import (
     InputConfig,
     MassFlowConfig,
+    ProcessingConfig,
+    SimilarityConfig,
+    SolventConfig,
 )
 
 
@@ -225,3 +228,91 @@ def test_resolution_ppm_zero_and_positive_accepted():
     )
     assert zero.similarity.resolution_ppm == 0.0
     assert positive.similarity.resolution_ppm == 10.0
+
+
+@pytest.mark.parametrize("field_name", ["min_intensity", "noise_threshold"])
+@pytest.mark.parametrize("bad_value", [float("nan"), float("inf"), float("-inf")])
+def test_nonfinite_processing_intensity_thresholds_rejected(field_name, bad_value):
+    """Non-finite thresholds would silently drop or mishandle every peak."""
+    with pytest.raises(ValidationError, match=f"{field_name} must be finite"):
+        MassFlowConfig(
+            input=InputConfig(input_path=Path("test.mgf")),
+            processing={field_name: bad_value},
+        )
+
+
+@pytest.mark.parametrize(
+    ("field_name", "bad_value"),
+    [
+        ("mz_min", float("inf")),
+        ("mz_max", float("nan")),
+        ("mz_max", float("inf")),
+        ("mz_max", float("-inf")),
+        ("precursor_mz", float("nan")),
+        ("precursor_mz", float("inf")),
+        ("retention_time", float("nan")),
+        ("retention_time", float("-inf")),
+        ("decoy_mz_shift_da", float("inf")),
+    ],
+)
+def test_nonfinite_processing_bounds_rejected(field_name, bad_value):
+    """Non-finite m/z, time, and decoy bounds must fail validation."""
+    with pytest.raises(ValidationError, match=f"{field_name} must be finite"):
+        MassFlowConfig(
+            input=InputConfig(input_path=Path("test.mgf")),
+            processing={field_name: bad_value},
+        )
+
+
+@pytest.mark.parametrize("bad_value", [float("nan"), float("inf"), float("-inf")])
+def test_nonfinite_solvent_mz_rejected(bad_value):
+    """A non-finite solvent m/z is not a physical mass."""
+    with pytest.raises(ValidationError, match="Solvent m/z must be finite"):
+        SolventConfig(name="water", mz=bad_value)
+
+
+@pytest.mark.parametrize("bad_value", [float("nan"), float("inf"), float("-inf")])
+def test_nonfinite_legacy_tolerance_rejected(bad_value):
+    """Legacy tolerance maps onto ms2_tolerance, so it must be finite too."""
+    with pytest.raises(ValidationError, match="tolerance must be finite"):
+        SimilarityConfig(tolerance=bad_value)
+
+
+@pytest.mark.parametrize("bad_value", [float("nan"), float("inf")])
+def test_nonfinite_consensus_weight_rejected(bad_value):
+    """Non-finite consensus weights would poison the weighted score."""
+    with pytest.raises(ValueError, match="finite positive weight"):
+        SimilarityConfig(consensus_weights={"cosine": bad_value})
+
+
+@pytest.mark.parametrize("field_name", ["hnsw_bin_width", "hnsw_mz_min", "hnsw_mz_max"])
+def test_nonfinite_hnsw_bounds_rejected(field_name):
+    """Infinite HNSW binning bounds cannot define a usable index range."""
+    with pytest.raises(ValueError, match=f"{field_name} must be finite"):
+        SimilarityConfig(**{field_name: float("inf")})
+
+
+def test_finite_processing_and_similarity_bounds_accepted():
+    """Retain zero and positive finite configuration values."""
+    processing = ProcessingConfig(
+        min_intensity=0.0,
+        noise_threshold=0.0,
+        mz_min=0.0,
+        mz_max=2000.0,
+        precursor_mz=195.087652,
+        retention_time=12.5,
+        decoy_mz_shift_da=1.0,
+    )
+    similarity = SimilarityConfig(
+        ms1_tolerance=0.02,
+        ms2_tolerance=0.02,
+        consensus_weights={"cosine": 0.5, "modified_cosine": 0.5},
+        hnsw_bin_width=1.0,
+        hnsw_mz_min=0.0,
+        hnsw_mz_max=2000.0,
+    )
+    solvent = SolventConfig(name="water", mz=18.010565)
+
+    assert processing.mz_max == 2000.0
+    assert similarity.ms2_tolerance == 0.02
+    assert solvent.mz == 18.010565
