@@ -243,8 +243,9 @@ def _validate_spectra_iterator(
     1. Precursor MZ must exist, be numeric, finite, and positive.
     2. Peak arrays must not be empty.
     3. M/Z and intensity arrays must have matching lengths.
-    4. All intensity values must be positive.
-    5. M/Z values must be strictly increasing (no exact duplicate fragments).
+    4. All M/Z values must be finite and positive.
+    5. All intensity values must be finite and positive.
+    6. M/Z values must be strictly increasing (no exact duplicate fragments).
 
     Parameters
     ----------
@@ -330,6 +331,18 @@ def _validate_spectra_iterator(
                     f"Mismatched array lengths (mz={len(spectrum.peaks.mz)}, "
                     f"int={len(spectrum.peaks.intensities)})"
                 )
+            elif not np.all(np.isfinite(spectrum.peaks.mz)):
+                is_valid = False
+                rejection_reason = "Contains non-finite m/z values"
+            elif not np.all(np.isfinite(spectrum.peaks.intensities)):
+                is_valid = False
+                rejection_reason = "Contains non-finite intensity values"
+            elif np.any(spectrum.peaks.mz <= 0):
+                is_valid = False
+                rejection_reason = "Contains non-positive m/z values"
+            elif not np.all(spectrum.peaks.intensities > 0):
+                is_valid = False
+                rejection_reason = "Contains non-positive intensity values"
             elif not np.all(np.diff(spectrum.peaks.mz) >= 0):
                 is_valid = False
                 rejection_reason = "M/Z values are not monotonically increasing"
@@ -339,9 +352,6 @@ def _validate_spectra_iterator(
                 # ambiguous input rather than invent an intensity-merge policy.
                 is_valid = False
                 rejection_reason = "Duplicate fragment m/z values"
-            elif not np.all(spectrum.peaks.intensities > 0):
-                is_valid = False
-                rejection_reason = "Contains non-positive intensity values"
 
         if is_valid:
             yield spectrum
