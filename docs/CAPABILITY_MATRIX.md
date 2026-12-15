@@ -74,9 +74,12 @@ Status legend: **✅ Stable** (implemented and tested within the supported candi
 
 ### 2.1a 1.0 convergence candidate additions (branch, not yet published)
 
-These rows are implemented and tested on `release/1.0-scientific-convergence`, a
-successor to PR #163. They are not part of a published release and remain subject
-to independent review, benchmark acceptance and owner approval.
+These rows are implemented and tested on the consolidated
+`release/1.0-convergence` candidate (draft PR #163, verified code head `65a06a7`
+at preparation). They are not part of a published release and remain subject to
+the frozen 1.0 gates in
+[`docs/release/1.0-preparation.md`](release/1.0-preparation.md): independent
+review, accepted benchmark results/limitations and explicit owner approval.
 
 | Capability | Where | Test evidence |
 | --- | --- | --- |
