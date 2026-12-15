@@ -9,13 +9,17 @@
 > qualification record and the post-merge review reconciliation; they describe
 > their own SHAs and are not evidence for the present candidate. The
 > engineering-convergence record is [§11](#11-engineering-convergence-candidate-2026-12-08).
-> The current sequential successor candidate — entropy similarity, explicit
+> The sequential scientific-convergence record — entropy similarity, explicit
 > search domains, verified peak assignments, query acquisition metadata,
 > reference-software cross-check and extended frozen-benchmark analysis — is
 > `release/1.0-scientific-convergence` at code head `0b20f33`, recorded in
-> [§12](#12-scientific-convergence-successor-to-pr-163-2026-12-12). Neither
-> section changes the production default or confidence semantics; no merge,
-> tag or publication has been performed.
+> [§12](#12-scientific-convergence-successor-to-pr-163-2026-12-12). The
+> consolidated `0.1.0a1` candidate is PR #163 (`release/1.0-convergence`) at
+> code head `65a06a7`, with combined gates, frozen-benchmark reproduction and
+> installed wheel/sdist verification recorded in
+> [§13](#13-consolidated-1-0-convergence-candidate-2026-12-14). No section
+> changes the production default or confidence semantics; no merge, tag or
+> publication has been performed.
 
 ---
 
@@ -860,3 +864,59 @@ assignment payload, and `db build` / `db inspect` succeeded.
 Both artifacts and the clean-tree build were produced after the full gate run
 on `0b20f33`; the docs-only commits after `0b20f33` do not modify source,
 tests, configuration, lockfile or package metadata.
+
+## 13. Consolidated 1.0-convergence candidate (2026-12-14)
+
+**Alpha target:** `massflow-msms` `0.1.0a1` exploratory alpha.
+**Candidate:** draft PR #163, branch `release/1.0-convergence`, code head
+`65a06a78d9b62930ac5a9c06e551f6a86baf18f1`.
+This combines the engineering-convergence work, the scientific-convergence
+successor, `audit-fixes` (`64cce4f`..`8a3e73b`) and PR #164 (`dd335d1`).
+It is not a 1.0 release authorization; the exploratory-alpha scope and claim
+boundaries in §1 and §5 still apply.
+
+### 13.1 Verification on 65a06a7
+
+- Hosted CI: 13/13 check runs completed successfully on `65a06a7` (Linux and
+  macOS tests, lockfile/lint, smoke, installed-wheel contract, CodeQL).
+- Full suite: `2064 passed, 8 skipped, 35 deselected`; coverage 85.34%.
+- Core: `503 passed`; scientific: `532 passed`.
+- Ruff check/format, mypy (198 source files), `uv lock --check` and
+  `mkdocs build --strict` are clean.
+- Frozen MassBank diagnostic benchmark rerun on `65a06a7` with the committed
+  manifest and parameters: zero per-query differences from the frozen baseline
+  in all four arms (present/mixed cosine and modified cosine). The diagnostic
+  counts and uncalibrated confidence states are unchanged and remain descriptive
+  cohort evidence, not identification validation or calibrated FDR control.
+- Wheel and sdist built from `65a06a7` and installed separately into fresh
+  Python 3.13.18 environments outside the checkout using lock-exported runtime
+  requirements. Both passed `uv pip check`, imported from isolated
+  site-packages, and passed CLI `--help`, `init`, `annotate` (CSV, report and
+  run provenance), `db build`, `db inspect` and `db merge` smoke checks.
+  Artifact SHA-256:
+  - wheel `a206567592cdbaf1d9ff3cb4bd18c61bc560041751a175d3b6695ab3abc2f611`
+  - sdist `226fa20fca495e707b0c9ab7551ac43e2ce34c1532cef3324348f165c9bf5de4`
+
+Evidence files:
+- `docs/validation/release-0.1.0a1/logs/65a06a7/gates.txt`
+- `docs/validation/release-0.1.0a1/benchmark/comparison-65a06a7.json`
+
+The local artifact smoke used dependency ranges exported from the committed
+lock (matchms 0.33.1, numpy 2.2.6, pyteomics 4.7.5, rdkit 2026.3.1). Windows and
+optional extras remain unqualified.
+
+### 13.2 Remaining owner/publication actions
+
+1. Review and merge authorization for PR #163; no merge, tag, publication or
+   deployment has been performed. Source PRs #137, #154, #156, #157, #158 and
+   #164 remain open to close or redirect after review.
+2. Hosted CI on the exact merged SHA.
+3. Run `release.yml` in `qualify` mode on the exact merged SHA with
+   `version=0.1.0a1` and a durable `evidence_url`.
+4. Complete the owner publication prerequisites in §5 and §7 (PyPI pending
+   publisher for `massflow-msms`, protected `release` environment with a
+   reviewer/approval model, annotated `v0.1.0a1` tag, explicit approval, then
+   `publish` mode with confirmation `PUBLISH 0.1.0a1`).
+
+The uncommitted primary-worktree changes on `audit-fixes` (not in PR #163)
+were preserved untouched; they are not part of this candidate.
