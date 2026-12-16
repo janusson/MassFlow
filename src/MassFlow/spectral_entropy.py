@@ -385,12 +385,19 @@ def match_peaks_one_to_one(
     b = np.asarray(mz_b, dtype=np.float64)
     if a.ndim != 1 or b.ndim != 1:
         raise ValueError("m/z arrays must be one-dimensional")
+    # Plain Python floats avoid per-peak NumPy scalar indexing in the hot
+    # exhaustive-search loop; values and float64 comparisons are unchanged.
+    a_values = a.tolist()
+    b_values = b.tolist()
+    n_b = len(b_values)
     pairs: list[tuple[int, int]] = []
     j = 0
-    for i, value in enumerate(a):
-        while j < b.size and b[j] < value - tolerance_da:
+    for i, value in enumerate(a_values):
+        lower = value - tolerance_da
+        upper = value + tolerance_da
+        while j < n_b and b_values[j] < lower:
             j += 1
-        if j < b.size and b[j] <= value + tolerance_da:
+        if j < n_b and b_values[j] <= upper:
             pairs.append((i, j))
             j += 1
     return tuple(pairs)
@@ -401,6 +408,27 @@ def _explained_intensity(intensity: np.ndarray, used: set[int]) -> float | None:
     if not total > 0:
         return None
     return math.fsum(float(intensity[i]) for i in used) / total
+
+
+def _mixture_entropy(mixture: np.ndarray) -> float:
+    """Entropy of a mixture already built from validated prepared spectra.
+
+    Performs the same normalization and summation as :func:`spectral_entropy`
+    without repeating the finite/non-negative input validation for every
+    candidate pair in the exhaustive search path.
+    """
+    total = math.fsum(mixture)
+    if not (math.isfinite(total) and total > 0):
+        raise SpectralEntropyUndefined(
+            "spectral entropy is undefined without a positive total intensity"
+        )
+    probabilities = mixture / total
+    positive = probabilities[probabilities > 0]
+    if positive.size == 0:
+        raise SpectralEntropyUndefined(
+            "spectral entropy is undefined without a positive intensity"
+        )
+    return float(-math.fsum(positive * np.log(positive)))
 
 
 def entropy_similarity_prepared(
@@ -422,25 +450,43 @@ def entropy_similarity_prepared(
     if not (math.isfinite(tolerance_da) and tolerance_da > 0):
         raise ValueError("tolerance_da must be finite and positive")
     pairs = match_peaks_one_to_one(reference.mz, query.mz, tolerance_da)
-    matched_reference = {i for i, _ in pairs}
-    matched_query = {j for _, j in pairs}
-    mixture = (
-        [
-            (reference.weighted_intensity[i] + query.weighted_intensity[j]) / 2.0
-            for i, j in pairs
-        ]
-        + [
-            reference.weighted_intensity[i] / 2.0
-            for i in range(reference.mz.size)
-            if i not in matched_reference
-        ]
-        + [
-            query.weighted_intensity[j] / 2.0
-            for j in range(query.mz.size)
-            if j not in matched_query
-        ]
-    )
-    entropy_mixture = spectral_entropy(np.asarray(mixture, dtype=np.float64))
+    if pairs:
+        matched_reference_indices = np.fromiter(
+            (i for i, _ in pairs), dtype=np.intp, count=len(pairs)
+        )
+        matched_query_indices = np.fromiter(
+            (j for _, j in pairs), dtype=np.intp, count=len(pairs)
+        )
+        matched_reference_mask = np.zeros(reference.mz.size, dtype=bool)
+        matched_reference_mask[matched_reference_indices] = True
+        matched_query_mask = np.zeros(query.mz.size, dtype=bool)
+        matched_query_mask[matched_query_indices] = True
+        matched_reference = set(matched_reference_indices.tolist())
+        matched_query = set(matched_query_indices.tolist())
+        # Same element order and arithmetic as the former Python-list
+        # construction, without per-peak interpreter loops in the exhaustive
+        # search path. ``math.fsum`` in spectral_entropy is order-insensitive.
+        mixture = np.concatenate(
+            (
+                (
+                    reference.weighted_intensity[matched_reference_indices]
+                    + query.weighted_intensity[matched_query_indices]
+                )
+                / 2.0,
+                reference.weighted_intensity[~matched_reference_mask] / 2.0,
+                query.weighted_intensity[~matched_query_mask] / 2.0,
+            )
+        )
+    else:
+        matched_reference = set()
+        matched_query = set()
+        mixture = np.concatenate(
+            (
+                reference.weighted_intensity / 2.0,
+                query.weighted_intensity / 2.0,
+            )
+        )
+    entropy_mixture = _mixture_entropy(mixture)
     equation_2 = (
         1.0
         - (2.0 * entropy_mixture - reference.used_entropy - query.used_entropy) / LN4

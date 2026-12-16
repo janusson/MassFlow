@@ -37,6 +37,12 @@ Unreleased section and current documentation take precedence.
 
 ### Changed
 
+- **Spectral-entropy exhaustive scoring** builds the 1:1 mixture with
+  vectorized NumPy indexing and computes the mixture entropy directly for
+  already-validated prepared spectra, instead of per-peak Python loops for
+  every candidate pair. Scores, matched-peak counts, mixtures, and
+  assignments are unchanged (confirmed against the frozen MassBank
+  identity/hybrid diagnostic outcomes).
 - **Default similarity algorithm is now `modified_cosine`** (owner decision,
   2026-12-16). `SimilarityConfig`, the `massflow init` template and the
   configuration wizard all default to it. Omitting `search_domain` keeps the

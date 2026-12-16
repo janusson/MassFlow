@@ -16,7 +16,9 @@ from MassFlow.spectral_entropy import (
     centroid_peaks,
     clean_peaks,
     entropy_similarity,
+    entropy_similarity_prepared,
     entropy_weight,
+    prepare_spectrum,
     spectral_entropy,
     weighted_intensities,
 )
@@ -91,6 +93,35 @@ def test_equation_2_matches_the_reference_f_form(weighted):
                 pb = q / q.sum()
         assert r["weight_a"] < 1 and r["weight_b"] < 1
     assert math.isclose(r["similarity"], _f_form(pa, pb, r["pairs"]), rel_tol=1e-12)
+
+
+def test_prepared_scoring_without_assignments_matches_hand_mixture():
+    # SYNTHETIC peaks. Unweighted prepared probabilities:
+    # A = {100: 0.25, 200: 0.50, 250: 0.25}, B = {100: 0.50, 150: 0.50}.
+    # Only 100 matches, so the 1:1 mixture is
+    # [(0.25 + 0.50)/2, 0.50/2, 0.25/2, 0.50/2] = [0.375, 0.25, 0.125, 0.25].
+    reference = prepare_spectrum([100.0, 200.0, 250.0], [1.0, 2.0, 1.0], weighted=False)
+    query = prepare_spectrum([100.0, 150.0], [1.0, 1.0], weighted=False)
+    mixture = [0.375, 0.25, 0.125, 0.25]
+    assert math.isclose(sum(mixture), 1.0)
+    entropy_mixture = -sum(value * math.log(value) for value in mixture)
+    entropy_a = -(0.25 * math.log(0.25) + 0.5 * math.log(0.5) + 0.25 * math.log(0.25))
+    entropy_b = math.log(2.0)
+    expected = 1.0 - (2.0 * entropy_mixture - entropy_a - entropy_b) / math.log(4.0)
+
+    fast = entropy_similarity_prepared(
+        reference, query, tolerance_da=0.02, with_assignments=False
+    )
+    full = entropy_similarity_prepared(
+        reference, query, tolerance_da=0.02, with_assignments=True
+    )
+    assert fast["matched_peaks"] == full["matched_peaks"] == 1
+    assert math.isclose(fast["similarity"], expected, rel_tol=1e-12)
+    assert math.isclose(fast["similarity"], full["similarity"], rel_tol=1e-12)
+    assert math.isclose(fast["entropy_mixture"], entropy_mixture, rel_tol=1e-12)
+    assert fast["assignments"] == () and len(full["assignments"]) == 1
+    assert fast["unmatched_reference_indices"] == (1, 2)
+    assert fast["unmatched_query_indices"] == (1,)
 
 
 def test_dense_peaks_are_matched_one_to_one_without_refusal_or_merging():
