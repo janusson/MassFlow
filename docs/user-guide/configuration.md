@@ -67,16 +67,16 @@ Defines the scoring algorithm and the strict chemical constraints required for a
 
 ```yaml
 similarity:
-  algorithm: "cosine"
-  search_domain: "identity"   # optional; per-algorithm compatibility default
+  algorithm: "modified_cosine"   # the default
+  search_domain: "hybrid"   # optional; per-algorithm compatibility default
   ms1_tolerance: 0.02
   ms2_tolerance: 0.02
   min_score: 0.6
   min_matched_peaks: 3
   fdr_threshold: 0.05
 ```
-*   `algorithm`: The core engine. Stable choices are `"cosine"`, `"modified_cosine"` and `"spectral_entropy"`; `"spec2vec"` and `"ms2deepscore"` require the `ml` extra; `"consensus"` and `"cascade"` combine multiple engines (see the [Similarity API](../api/similarity.md)).
-*   `search_domain`: Candidate eligibility, separate from scoring. `"identity"` admits only references inside the MS1 precursor window; `"hybrid"` makes every reference a candidate (modified cosine may align a precursor shift). Omit to preserve the historical effective behaviour: `identity` for cosine and spectral entropy, `hybrid` for modified cosine. Explicit values require a classical algorithm. See [Classical Similarity](similarity.md#candidate-search-domain).
+*   `algorithm`: The core engine. Default `"modified_cosine"`. Stable choices are `"cosine"`, `"modified_cosine"` and `"spectral_entropy"`; `"spec2vec"` and `"ms2deepscore"` require the `ml` extra; `"consensus"` and `"cascade"` combine multiple engines (see the [Similarity API](../api/similarity.md)).
+*   `search_domain`: Candidate eligibility, separate from scoring. `"identity"` admits only references inside the MS1 precursor window; `"hybrid"` makes every reference a candidate (modified cosine may align a precursor shift). Omit to preserve the historical effective behaviour: `identity` for cosine and spectral entropy, `hybrid` for modified cosine. Explicit values require a classical algorithm. The default modified cosine therefore searches `hybrid` unless you set `"identity"`. See [Classical Similarity](similarity.md#candidate-search-domain).
 *   `ms1_tolerance`: Precursor mass tolerance in `Da` for `identity` candidate eligibility.
 *   `resolution_ppm`: Optional precursor mass tolerance in ppm for `identity` candidate eligibility; overrides `ms1_tolerance`. When both precursor masses are positive and finite, a pair is eligible if `abs(query_mz - reference_mz) / reference_mz * 1e6 <= resolution_ppm` in float64. The window is inclusive. Missing precursor metadata follows the existing bypass rules. Not applied in the `hybrid` domain.
 *   `ms2_tolerance`: Fragment mass tolerance in `Da`. Must be positive for `spectral_entropy`.

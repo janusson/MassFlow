@@ -225,7 +225,8 @@ def test_defaults_unchanged() -> None:
     assert config.processing.min_peaks == 5
     assert config.processing.filter_by_mz is False
     assert config.processing.filter_min_peaks is False
-    assert config.similarity.algorithm == "cosine"
+    assert config.similarity.algorithm == "modified_cosine"
+    assert config.similarity.effective_search_domain == "hybrid"
     assert config.similarity.fdr_threshold == 0.01
     assert config.export.format == "csv"
     assert config.input.storage_backend == "sqlite"
@@ -555,7 +556,8 @@ def test_analog_search_flag_is_reported_as_inert(
     assert len(messages) == 1, messages
     assert "analog_search" in messages[0]
     assert "modified_cosine" in messages[0]
-    assert config.algorithm == "cosine"  # the flag changes nothing
+    # The flag changes nothing: the algorithm is the model default.
+    assert config.algorithm == SimilarityConfig().algorithm
 
 
 def test_analog_search_disabled_is_quiet(
