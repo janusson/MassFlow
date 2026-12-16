@@ -12,12 +12,11 @@
 
 ## 1. Authoritative product scope (the contract)
 
-**The proposed restricted MassFlow 1.0 scope is local MS/MS candidate retrieval and review**
-for small-molecule spectral libraries. It ingests open-format spectra, applies
-transparent `matchms` processing, ranks local-library candidates with classical
-similarity scores, and exports source-linked tabular evidence. Numerical
-target/decoy estimates are explicitly uncalibrated; this software does not
-establish chemical identity or controlled FDR.
+**MassFlow is a local, chemically informed, information-theoretic MS/MS spectral library-search engine, with reproducible and inspectable analytical data.**
+
+MassFlow is specifically for small-molecule tandem mass spectrometry. The owner-approved 1.0 direction (2026-12-08) is modified cosine as intended default subject to qualification (the owner confirmed modified cosine as the default on 2026-12-16, with hybrid as its default search domain), cosine as baseline, and weighted/unweighted spectral entropy similarity, with explicit identity/hybrid search semantics and inspectable analytical results. See [AGENTS.md on GitHub](https://github.com/janusson/MassFlow/blob/main/AGENTS.md#0-owner-approved-product-vision-and-completion-boundary-2026-12-08) for the completion boundary. This direction supersedes older future-feature plans; the capability tables describe the current alpha unless explicitly qualified otherwise. The 1.0 convergence candidate additions are listed separately in §2.1a and are not published-release claims until review and approval.
+
+The current alpha ingests open-format spectra, applies transparent processing, ranks local-library candidates with classical similarity scores, and exports source-linked tabular data. Numerical target/decoy estimates are explicitly uncalibrated; this software does not establish chemical identity or controlled FDR.
 
 The proposed supported candidate-release surface (subject to the evidence gates below):
 
@@ -27,10 +26,10 @@ The proposed supported candidate-release surface (subject to the evidence gates 
 | Configuration | YAML → `MassFlowConfig` (`project`, `input`, `processing`, `similarity`, `export`) |
 | Ingestion | `mzML`, `mzXML`, `MGF`, `MSP`, MassFlow SQLite (`.db`/`.sqlite`); vendor raw formats rejected with `UnsupportedVendorFormatError` |
 | Processing | `matchms`-based metadata cleaning, RT extraction, intensity/m/z filters, top-N reduction, normalization |
-| Similarity | `cosine`, `modified_cosine` (always available) |
+| Similarity | `cosine`, `modified_cosine` (always available); 1.0 candidate adds weighted/unweighted `spectral_entropy` and explicit `search_domain: identity|hybrid` |
 | Confidence | Pooled per-query target/decoy numerical diagnostics with explicit estimated_uncalibrated/unavailable/invalid states; no calibrated-FDR claim (see the [confidence contract](user-guide/confidence-semantics.md)) |
 | Storage | SQLite libraries (`massflow db build/inspect/merge`) with persisted build lineage; Zarr/hybrid and migration utilities are experimental |
-| Exports | Per-input CSV tables (stable) and experimental mzTab-shaped tables, with YAML provenance and source-record metadata. The `mztab` format is not mzTab-M standards-conformant; its stable conformance claim is withdrawn |
+| Exports | Per-input CSV tables (stable) and experimental mzTab-shaped tables, with YAML provenance and source-record metadata. The `mztab` format is not mzTab-M standards-conformant; its stable conformance claim is withdrawn. The 1.0 candidate adds query and reference acquisition metadata (`query_metadata`/`reference_metadata`), bounded verified `peak_assignments` and `search_semantics` provenance |
 | Metadata checks | Recognized declared adduct/charge pairs must agree in signed charge; fixed 5 ppm precursor checks require structural and precursor context. These checks do not confirm identity or establish universal instrument/adduct validity |
 | Python API | `MassFlow.config`, `io`, `processing`, `similarity`, `database`, `storage`, `zarr_store`, `workflow`, `models`, `cheminformatics`, `protocols`, `ml_client` |
 
@@ -72,6 +71,22 @@ Status legend: **✅ Stable** (implemented and tested within the supported candi
 | SQLite library build / inspect / merge (incl. lineage: `db inspect` reports build history, processing parameters & target-decoy configuration; annotation sidecars link to the exact build row) | `database.py`, `cli.py`, `library.py`, `workflow.py` | `test_database.py`, `test_cli_db.py`, `test_db_lineage.py` |
 | CSV, experimental mzTab-shaped, YAML report, MSP/MGF export | `io.py`, `workflow.py` | `test_io.py`, `test_workflow.py`, `test_cli.py` |
 | 5 ppm precursor validation + isotopic envelopes (model layer and annotate-path gate) | `models.py`, `cheminformatics.py`, `processing.py` (`physical_integrity_reason`, `process_spectra[_batch]` gate), `library.py` (`prepare_library` strict raw-library abort), `workflow.py` | `test_precursor_physics.py`, `test_scientific_boundaries.py`, `test_cheminformatics.py`, `test_isotopic_distribution.py`, `test_adduct_validation.py`, `test_adduct_registry.py`, `test_physics_gate.py` |
+
+### 2.1a 1.0 convergence candidate additions (branch, not yet published)
+
+These rows are implemented and tested on the consolidated
+`release/1.0-convergence` candidate (draft PR #163, verified code head `65a06a7`
+at preparation). They are not part of a published release and remain subject to
+the frozen 1.0 gates in
+[`docs/release/1.0-preparation.md`](release/1.0-preparation.md): independent
+review, accepted benchmark results/limitations and explicit owner approval.
+
+| Capability | Where | Test evidence |
+| --- | --- | --- |
+| Weighted and unweighted `spectral_entropy` similarity (Li et al. 2021), float64, explicit noise threshold, deterministic maximum-cardinality one-to-one matching, undefined-pair accounting | `spectral_entropy.py`, `similarity.py`, `config.py` | `test_spectral_entropy.py`, `test_entropy_similarity_engine.py`, `test_entropy_workflow.py` |
+| Explicit `search_domain` (`identity`/`hybrid`) with legacy compatibility policy; exhaustive scoring of the declared domain; experimental Numba prefilter skipped when a domain is stated | `config.py`, `similarity.py` | `test_entropy_similarity_engine.py`, `test_ms1_prefilter.py` |
+| Bounded, verified `peak_assignments` for retained results; explicit unavailable/not-generated states; score and matched-peak reproduction | `peak_assignment.py`, `similarity.py`, `spectral_entropy.py` | `test_peak_assignment.py`, `test_entropy_similarity_engine.py`, `test_entropy_workflow.py` |
+| Effective search semantics and entropy parameters in run and per-file provenance | `workflow.py`, `config.py` | `test_entropy_workflow.py`, `test_provenance.py` |
 
 ### 2.2 Implemented and tested — experimental (🧪)
 
@@ -137,6 +152,9 @@ change; they are the executable form of §1):
 - `test_io.py`, `test_io_validation_layer.py`, `test_validation_scenarios.py`
 - `test_processing.py`, `test_similarity.py`, `test_mathematical_proof.py`,
   `test_ms1_prefilter.py`, `test_decoy_generation.py`, `test_fdr.py`
+- `test_spectral_entropy.py`, `test_entropy_similarity_engine.py`,
+  `test_entropy_workflow.py`, `test_peak_assignment.py` (1.0 candidate
+  scientific/reporting contract; see §2.1a)
 - `test_database.py`, `test_precursor_physics.py`, `test_cheminformatics.py`,
   `test_isotopic_distribution.py`, `test_adduct_validation.py`,
   `test_adduct_registry.py`

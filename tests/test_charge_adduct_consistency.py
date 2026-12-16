@@ -339,11 +339,17 @@ def test_legacy_cache_cannot_bypass_charge_validation(
     if not valid_source:
         with pytest.raises(PhysicalIntegrityError, match="charge"):
             library.prepare_library(config, output_directory)
-        # A failed staged rebuild must leave the existing cache untouched;
-        # its legacy fingerprint ensures future runs still cannot reuse it.
+        # A failed build must publish nothing and leave the legacy cache
+        # untouched, so nothing can later reuse its pre-fix rows.
         assert (
             json.loads(metadata_path.read_text())["fingerprint"] == legacy_fingerprint
         )
+        generation_root = output_directory / library._MANAGED_LIBRARY_DIRECTORY
+        assert not generation_root.exists() or not [
+            path
+            for path in generation_root.iterdir()
+            if not path.name.startswith(".staging-")
+        ]
         return
 
     spec, count = library.prepare_library(config, output_directory)
@@ -355,9 +361,17 @@ def test_legacy_cache_cannot_bypass_charge_validation(
         ]
     finally:
         store.close()
-    assert json.loads(metadata_path.read_text())["fingerprint"] != legacy_fingerprint
-    first_mtime_ns = metadata_path.stat().st_mtime_ns
+    # The pre-fix cache is not reused; the published generation carries the
+    # current semantics and is stable across reuse.
+    assert json.loads(metadata_path.read_text())["fingerprint"] == legacy_fingerprint
+    manifest_path = spec.path.parent / library._GENERATION_MANIFEST_NAME
+    manifest = json.loads(manifest_path.read_text())
+    assert manifest["processing_fingerprint"] == library.processing_fingerprint(
+        config.processing
+    )
+    assert manifest["processing_fingerprint"] != legacy_fingerprint
+    first_mtime_ns = manifest_path.stat().st_mtime_ns
     reused_spec, reused_count = library.prepare_library(config, output_directory)
     assert reused_spec == spec
     assert reused_count == 1
-    assert metadata_path.stat().st_mtime_ns == first_mtime_ns
+    assert manifest_path.stat().st_mtime_ns == first_mtime_ns

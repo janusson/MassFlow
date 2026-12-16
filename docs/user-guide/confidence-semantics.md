@@ -1,8 +1,8 @@
-# Confidence estimates and evidence states
+# Confidence estimates and diagnostic states
 
 MassFlow's similarity score and its statistical estimate are different quantities.
-A cosine or modified-cosine score measures spectral agreement under a particular
-preprocessing, peak-assignment and tolerance policy. It is not an identification
+A cosine, modified-cosine, or spectral-entropy score measures spectral agreement
+under a particular preprocessing, peak-assignment and tolerance policy. It is not an identification
 probability. A numerical q estimate does not establish experimentally demonstrated
 FDR control or confirmed chemical identity.
 

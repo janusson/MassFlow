@@ -285,18 +285,22 @@ def test_typed_rejection_events_are_bounded_and_preserve_details(
     assert events[0].detail == "Missing precursor_mz"
 
     for precursor_mz, expected_reason, expected_detail_prefix in (
-        (float("nan"), DiagnosticReason.PRECURSOR_NONFINITE, "Non-finite precursor_mz"),
-        (float("inf"), DiagnosticReason.PRECURSOR_NONFINITE, "Non-finite precursor_mz"),
+        (float("nan"), DiagnosticReason.PRECURSOR_NAN, "Non-finite precursor_mz"),
         (
-            float("-inf"),
-            DiagnosticReason.PRECURSOR_NONFINITE,
+            float("inf"),
+            DiagnosticReason.PRECURSOR_POSITIVE_INFINITY,
             "Non-finite precursor_mz",
         ),
-        (0.0, DiagnosticReason.PRECURSOR_NONPOSITIVE, "Non-positive precursor_mz"),
-        (-1.0, DiagnosticReason.PRECURSOR_NONPOSITIVE, "Non-positive precursor_mz"),
+        (
+            float("-inf"),
+            DiagnosticReason.PRECURSOR_NEGATIVE_INFINITY,
+            "Non-finite precursor_mz",
+        ),
+        (0.0, DiagnosticReason.PRECURSOR_NON_POSITIVE, "Non-positive precursor_mz"),
+        (-1.0, DiagnosticReason.PRECURSOR_NON_POSITIVE, "Non-positive precursor_mz"),
         (
             "not-a-number",
-            DiagnosticReason.PRECURSOR_NONNUMERIC,
+            DiagnosticReason.PRECURSOR_NON_NUMERIC,
             "Non-numeric precursor_mz",
         ),
     ):

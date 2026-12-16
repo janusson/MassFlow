@@ -86,7 +86,12 @@ Numba-accelerated peak/neutral-loss prefilter used by `SimilarityEngine` to skip
   - `decoy_mz_shift_da: float`
   - `validate_precursor_mz(v: float) -> float`
 - **`class SimilarityConfig`**
-  - `algorithm: Literal['cosine', 'modified_cosine', 'spec2vec', 'ms2deepscore', 'consensus', 'cascade']`
+  - `algorithm: Literal['cosine', 'modified_cosine', 'spectral_entropy', 'spec2vec', 'ms2deepscore', 'consensus', 'cascade']`
+  - `search_domain: Optional[Literal['identity', 'hybrid']]`
+  - `effective_search_domain: Literal['identity', 'hybrid']` (resolved property)
+  - `spectral_entropy_weighted: bool`
+  - `spectral_entropy_noise_threshold: float`
+  - `peak_assignment_top_n: int`
   - `consensus_weights: Optional[dict[str, float]]`
   - `allow_consensus_fallback: bool`
   - `cascade_tier1: Literal['cosine', 'modified_cosine']`

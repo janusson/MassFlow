@@ -21,7 +21,7 @@ from MassFlow.diagnostics import DiagnosticReason
 from MassFlow.models import MolecularStructure, SpectrumMetadata
 from MassFlow.similarity import SimilarityEngine
 
-Algorithm = Literal["cosine", "modified_cosine"]
+Algorithm = Literal["cosine", "modified_cosine", "spectral_entropy"]
 ReferenceMode = Literal["list", "iterator", "cached"]
 
 
@@ -112,7 +112,7 @@ def _run_search(
 
 @pytest.mark.core
 @pytest.mark.scientific
-@pytest.mark.parametrize("algorithm", ["cosine", "modified_cosine"])
+@pytest.mark.parametrize("algorithm", ["cosine", "modified_cosine", "spectral_entropy"])
 @pytest.mark.parametrize("reference_mode", ["list", "iterator", "cached"])
 def test_opposite_ionmode_without_adduct_rejected(
     algorithm: Algorithm, reference_mode: ReferenceMode
@@ -148,7 +148,7 @@ def test_opposite_ionmode_without_adduct_rejected(
 
 @pytest.mark.core
 @pytest.mark.scientific
-@pytest.mark.parametrize("algorithm", ["cosine", "modified_cosine"])
+@pytest.mark.parametrize("algorithm", ["cosine", "modified_cosine", "spectral_entropy"])
 def test_adduct_vs_opposite_ionmode_without_adduct_rejected(
     algorithm: Algorithm,
 ) -> None:
@@ -178,7 +178,7 @@ def test_adduct_vs_opposite_ionmode_without_adduct_rejected(
 
 @pytest.mark.core
 @pytest.mark.scientific
-@pytest.mark.parametrize("algorithm", ["cosine", "modified_cosine"])
+@pytest.mark.parametrize("algorithm", ["cosine", "modified_cosine", "spectral_entropy"])
 def test_opposite_signed_charge_without_adduct_or_ionmode_rejected(
     algorithm: Algorithm,
 ) -> None:

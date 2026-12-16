@@ -1,0 +1,110 @@
+# Qualification evidence on 65a06a78d9b62930ac5a9c06e551f6a86baf18f1
+
+Date: 2026-12-14
+Candidate: release/1.0-convergence (draft PR #163)
+Environment: macOS arm64, Python 3.13.18, uv 0.13.12
+Scope: massflow-msms 0.1.0a1 exploratory alpha (core install, no optional extras)
+
+## Hosted CI on 65a06a7
+
+GitHub API check-runs on 2026-12-14: 13/13 completed success.
+Jobs observed: test (ubuntu-latest, 3.13), test (macos-latest, 3.13),
+lockfile-and-lint, smoke, installed-wheel-contract, CodeQL (python and actions).
+
+## Local static gates
+
+- uv run ruff check . -> All checks passed!
+- uv run ruff format --check . -> 189 files already formatted
+- uv run mypy . -> Success: no issues found in 198 source files
+- uv lock --check -> in sync
+- uv run mkdocs build --strict -> built successfully
+
+## Local test gates
+
+uv run pytest --cov=src/MassFlow --cov-report=xml --cov-fail-under=80 -q
+-> 2064 passed, 8 skipped, 35 deselected; coverage 85.34% (163.46s)
+
+uv run pytest -m core -q
+-> 503 passed, 1604 deselected (13.14s)
+
+uv run pytest -m scientific -q
+-> 532 passed, 1575 deselected (12.68s)
+
+## Frozen MassBank diagnostic benchmark on 65a06a7
+
+Command:
+uv run python -m scripts.validation_benchmark.runner run \
+  --cache "$HOME/.cache/massflow-validation" \
+  --output "$HOME/.cache/massflow-validation/runs/ae-v1-independent-65a06a7" \
+  --manifest benchmarks/massbank-v1/manifest.json \
+  --manifest-sha256 66e27364488feb3e4dc74a452d964d0240d2763e1d1dd40c94ff33c400410b49 \
+  --parameters benchmarks/massbank-v1/parameters.json \
+  --parameters-sha256 096a6ea137ec010d28c5b657a7225bf57c274cc15fa0e3125166b0b5dd446738
+
+Comparison:
+uv run python docs/validation/release-0.1.0a1/benchmark/compare_frozen.py \
+  "$HOME/.cache/massflow-validation/runs/ae-v1-independent-65a06a7" \
+  benchmarks/massbank-v1/measured-2026-10-22 \
+  "$HOME/.cache/massflow-validation/runs/ae-v1-independent-65a06a7/comparison-frozen.json"
+
+Per-query differences against the committed frozen baseline: 0 in all four arms.
+Full comparison is archived in
+docs/validation/release-0.1.0a1/benchmark/comparison-65a06a7.json.
+
+| Arm | Exact top-1 | Exact top-5 | Candidate calls | Absent-truth calls |
+| --- | --- | --- | --- | --- |
+| Present cosine | 52/99 | 53/99 | 55 | — |
+| Present modified cosine | 27/99 | 46/99 | 92 | — |
+| Mixed cosine | 26/49 | 27/49 | 29 | 2/50 |
+| Mixed modified cosine | 16/49 | 21/49 | 91 | 46/50 |
+
+Accounting unchanged: 100 attempted, 8 minimum-peak processing drops, 1
+predeclared leakage exclusion, 92 scored. Confidence remains uncalibrated:
+cosine `unavailable`, modified cosine `estimated_uncalibrated`. This is
+descriptive cohort evidence, not identification validation or calibrated FDR.
+
+## Installed artifacts from 65a06a7
+
+Built outside the checkout with:
+uv build --out-dir <tmp>/massflow-65a06a7/dist
+
+SHA-256:
+a206567592cdbaf1d9ff3cb4bd18c61bc560041751a175d3b6695ab3abc2f611  massflow_msms-0.1.0a1-py3-none-any.whl
+226fa20fca495e707b0c9ab7551ac43e2ce34c1532cef3324348f165c9bf5de4  massflow_msms-0.1.0a1.tar.gz
+
+Each artifact was installed separately into a fresh Python 3.13.18 virtual
+environment outside the checkout using lock-exported runtime requirements:
+uv export --frozen --no-dev --no-emit-project --format requirements.txt
+then uv pip install --no-deps <artifact>.
+uv pip check reported all 60 installed packages compatible for both.
+
+Wheel smoke (passed):
+- MassFlow and generated streaming protobuf modules imported from isolated
+  site-packages; distribution version 0.1.0a1.
+- massflow --help and massflow init succeeded; removed massflow tutorial
+  command exited nonzero.
+- massflow annotate with cosine wrote query_results.csv,
+  query_results.report.yaml and run_provenance.json, with query_source_id in
+  the CSV and the expected degraded decoy_null_empty/fdr_uncalibrated report.
+- massflow db build, db inspect and db merge succeeded (colliding record ids
+  were disambiguated on merge).
+
+Sdist smoke (passed):
+- Same import/version/help/init/tutorial/annotate-CSV-report-provenance checks
+  and db build/inspect/merge succeeded from the isolated site-packages install.
+
+Wheel contents: 52 files including METADATA, LICENSE and generated streaming
+protobuf modules.
+
+## Remaining qualification/publication gates
+
+1. Owner review and merge authorization for PR #163; source PRs #137, #154,
+   #156, #157, #158 and #164 remain open to close or redirect.
+2. Hosted CI on the exact merged SHA.
+3. release.yml qualify run on the exact merged SHA with version=0.1.0a1 and a
+   durable evidence_url.
+4. Owner PyPI pending publisher, protected release environment/reviewer model,
+   approval record, annotated v0.1.0a1 tag, and publish dispatch.
+
+This evidence addition is docs-only after code head 65a06a7 and does not modify
+source, tests, configuration, lockfile or package metadata.

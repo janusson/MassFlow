@@ -33,7 +33,10 @@ def test_default_config():
     assert config.processing.instrument is None
 
     # Check Similarity defaults
-    assert config.similarity.algorithm == "cosine"
+    assert config.similarity.algorithm == "modified_cosine"
+    # Omitted search_domain keeps the modified-cosine compatibility policy.
+    assert config.similarity.search_domain is None
+    assert config.similarity.effective_search_domain == "hybrid"
 
     # Check Workflow config exists (reserved for future pipeline stages)
     assert config.workflow is not None
@@ -182,3 +185,46 @@ def test_scientifically_impossible_values():
             input=InputConfig(input_path=Path("test.mgf")),
             similarity={"algorithm": "cosine", "min_score": 1.5},
         )
+
+
+@pytest.mark.parametrize("field_name", ["ms1_tolerance", "ms2_tolerance"])
+@pytest.mark.parametrize("bad_value", [float("nan"), float("inf"), float("-inf")])
+def test_nonfinite_mass_tolerances_rejected(field_name, bad_value):
+    """Non-finite tolerances would otherwise silently empty candidate lists."""
+    with pytest.raises(ValidationError, match=f"{field_name} must be finite"):
+        MassFlowConfig(
+            input=InputConfig(input_path=Path("test.mgf")),
+            similarity={"algorithm": "cosine", field_name: bad_value},
+        )
+
+
+@pytest.mark.parametrize(
+    ("bad_value", "message"),
+    [
+        (float("nan"), "resolution_ppm must be finite"),
+        (float("inf"), "resolution_ppm must be finite"),
+        (float("-inf"), "resolution_ppm must be finite"),
+        (-5.0, "resolution_ppm cannot be negative"),
+    ],
+)
+def test_invalid_resolution_ppm_rejected(bad_value, message):
+    """Invalid ppm windows must fail validation instead of dropping all pairs."""
+    with pytest.raises(ValidationError, match=message):
+        MassFlowConfig(
+            input=InputConfig(input_path=Path("test.mgf")),
+            similarity={"algorithm": "cosine", "resolution_ppm": bad_value},
+        )
+
+
+def test_resolution_ppm_zero_and_positive_accepted():
+    """Retain the supported exact (0 ppm) and positive ppm window semantics."""
+    zero = MassFlowConfig(
+        input=InputConfig(input_path=Path("test.mgf")),
+        similarity={"algorithm": "cosine", "resolution_ppm": 0.0},
+    )
+    positive = MassFlowConfig(
+        input=InputConfig(input_path=Path("test.mgf")),
+        similarity={"algorithm": "cosine", "resolution_ppm": 10.0},
+    )
+    assert zero.similarity.resolution_ppm == 0.0
+    assert positive.similarity.resolution_ppm == 10.0

@@ -2,6 +2,12 @@
 
 Purpose: give future Copilot sessions repository-specific guidance (build/test/lint commands, high-level architecture, and important conventions).
 
+## Owner-approved scope (2026-12-08)
+
+MassFlow is a local, chemically informed, information-theoretic MS/MS spectral library-search engine, with reproducible and inspectable analytical data.
+
+Read [AGENTS.md](../AGENTS.md) §0 first. MassFlow is specifically for small-molecule tandem mass spectrometry, not general-purpose metabolomics or an autonomous identification system. Use data, measurements, spectra, scores, results and provenance; do not describe mass spectrometry data as evidence for a conclusion. Follow the frozen 1.0 scope, sequential implementation, independent final review and stop condition. No scope expansion or post-release roadmap without owner approval. Distinguish planned entropy scoring from shipped alpha behavior.
+
 ---
 
 Build, test, and lint (authoritative commands)
@@ -53,7 +59,7 @@ Key repository conventions (important, not generic)
 - Variable names are explicit: precursor_mz, retention_time_seconds, spectrum_peaks. Avoid abbreviations except domain-standard mz/rt in comments.
 - Database interaction rule: all raw SQL and schema changes live in src/MassFlow/database.py. Document schema/migration notes at the top of that file.
 - Tests: add tests alongside any behavior change. Run the specific test file locally before pushing.
-- Export filenames follow documented patterns: <input_stem>_results.<ext>. Only CSV and mzTab-M are shipped (`export.format: csv|mztab`); FBMN/`consensus_spectra.mgf` is NOT implemented — do not claim it.
+- Export filenames follow documented patterns: <input_stem>_results.<ext>. CSV is the supported export; `mztab` is experimental and non-conformant; FBMN/`consensus_spectra.mgf` is NOT implemented — do not claim it.
 
 ---
 

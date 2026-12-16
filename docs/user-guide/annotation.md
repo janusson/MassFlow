@@ -58,6 +58,28 @@ the run starts and prints a `fix:` hint line for every pre-flight failure
 
 ---
 
+### Memory envelope (0.1.0a1)
+
+Reference libraries are streamed in chunks of 10,000 spectra, together with the
+same number of generated decoys. **Each query file is scored whole**, so peak
+memory grows with the number of MS2 spectra in one query file, not with library
+size. Measured peak resident memory for `cosine` with default gates (synthetic
+spectra, 20,000 references; see
+`docs/validation/release-0.1.0a1/benchmark/memory-envelope-results.jsonl`):
+
+| MS2 spectra in the query file | Peak memory |
+| --- | --- |
+| 1,000 | ≈ 0.9 GiB |
+| 5,000 | ≈ 2.8 GiB |
+| 10,000 | ≈ 5.1 GiB |
+
+That is roughly 0.5 MiB per query spectrum. A file with 20,000 MS2 spectra needs
+about 10 GiB. On smaller machines, split large query files (for example with
+ProteoWizard msconvert's `index` or `scanNumber` filters) and annotate the parts. Setting
+`min_score: 0` and `min_matched_peaks: 0` adds about 4 %. `modified_cosine`
+scores every reference-query pair: 1,000 queries against 20,000 references took
+about 14 minutes on 4 cores.
+
 ## Interactive Live Reloading (`watch`)
 
 If you are actively optimizing your data processing thresholds (e.g., tweaking `noise_threshold` or `min_score`), repeatedly running the full `annotate` pipeline can be tedious. MassFlow provides an interactive, live-reloading terminal UI:

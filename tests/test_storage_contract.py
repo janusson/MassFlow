@@ -18,6 +18,7 @@ SQLite, Zarr, or hybrid.  These tests assert the unified
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -424,10 +425,18 @@ def test_run_provenance_records_effective_backend(tmp_path: Path) -> None:
     assert len(provenance_files) == 1
     provenance = json.loads(provenance_files[0].read_text())
     assert provenance["backend"] == "zarr"
-    # The source library is recorded; the effective Zarr store was built in
-    # the output directory.
+    # The source library is recorded, and the run names the exact prepared
+    # generation (an immutable directory) that its workers opened.
     assert provenance["reference_library_path"].endswith("library.msp")
-    assert (tmp_path / "out" / "library_library.zarr").is_dir()
+    prepared = provenance["prepared_library"]
+    assert prepared["storage_backend"] == "zarr"
+    assert prepared["spectrum_count"] == 4
+    assert prepared["managed_generation"] == Path(prepared["path"]).parent.name
+    assert prepared["source_sha256"] == hashlib.sha256(library.read_bytes()).hexdigest()
+    prepared_path = Path(prepared["path"])
+    assert prepared_path.is_dir()
+    assert prepared_path.parent.parent == tmp_path / "out" / "libraries"
+    assert (prepared_path.parent / "generation.json").is_file()
 
 
 # ---------------------------------------------------------------------------

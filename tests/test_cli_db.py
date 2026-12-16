@@ -74,25 +74,53 @@ def test_db_inspect_error(mock_db):
     assert result.exit_code == 1
 
 
-@patch("MassFlow.storage.create_spectral_store")
-def test_run_db_merge(mock_create_store, tmp_path):
-    """run_db_merge should merge from two input databases and exit 0."""
-    mock_in_db = MagicMock()
-    mock_out_db = MagicMock()
+def _write_real_store(path, precursor_mzs, category="reference"):
+    """Create a real SQLite store so merge publication touches the disk."""
+    import numpy as np
+    from matchms import Spectrum
 
-    # Make the SQLite fast-path fall through to the iterator path.
-    mock_out_db.merge_from_sqlite.side_effect = NotImplementedError("fallback")
-    mock_out_db.add_spectra.return_value = 1
-    mock_in_db.get_spectra.return_value = iter([MagicMock()])
+    from MassFlow.database import SpectralDatabase
 
-    # First call creates the output store; subsequent calls open input stores.
-    mock_create_store.side_effect = [mock_out_db, mock_in_db, mock_in_db]
+    store = SpectralDatabase(path)
+    try:
+        store.add_spectra(
+            iter(
+                [
+                    Spectrum(
+                        mz=np.array([precursor_mz], dtype=np.float64),
+                        intensities=np.array([100.0], dtype=np.float64),
+                        metadata={
+                            "precursor_mz": precursor_mz,
+                            "compound_name": f"Compound_{precursor_mz}",
+                        },
+                    )
+                    for precursor_mz in precursor_mzs
+                ]
+            ),
+            category=category,
+        )
+    finally:
+        store.close()
+    return path
 
-    # The merge pre-flight validates --inputs on the real filesystem.
-    input_one = tmp_path / "in1.db"
-    input_two = tmp_path / "in2.db"
-    input_one.touch()
-    input_two.touch()
+
+def test_run_db_merge(tmp_path, monkeypatch):
+    """run_db_merge should merge from two input databases and exit 0.
+
+    Inputs and output are real SQLite stores: the command only succeeds if it
+    actually publishes the merged database. The SQLite fast path is disabled
+    so the iterator-based fallback is the path under test.
+    """
+    from MassFlow.database import SpectralDatabase
+
+    input_one = _write_real_store(tmp_path / "in1.db", [100.0])
+    input_two = _write_real_store(tmp_path / "in2.db", [200.0])
+    output = tmp_path / "out.db"
+
+    def unavailable_fast_path(self, source_db_path, category="merged"):
+        raise NotImplementedError("force the iterator fallback")
+
+    monkeypatch.setattr(SpectralDatabase, "merge_from_sqlite", unavailable_fast_path)
 
     runner = CliRunner()
     result = runner.invoke(
@@ -105,28 +133,22 @@ def test_run_db_merge(mock_create_store, tmp_path):
             "--inputs",
             str(input_two),
             "--output",
-            str(tmp_path / "out.db"),
+            str(output),
         ],
     )
 
     assert result.exit_code == 0, f"CLI failed: {result.output}"
-    assert mock_out_db.add_spectra.call_count == 2
-    mock_in_db.close.assert_called()
-    mock_out_db.close.assert_called_once()
+    merged = SpectralDatabase(output)
+    try:
+        assert merged.get_total_spectra_count() == 2
+    finally:
+        merged.close()
 
 
-@patch("MassFlow.database.SpectralDatabase")
-@patch("MassFlow.cli.logger")
-def test_run_db_merge_empty(mock_logger, mock_db_class, tmp_path):
-    mock_in_db = MagicMock()
-    mock_out_db = MagicMock()
-
-    mock_db_class.side_effect = [mock_out_db, mock_in_db]
-
-    mock_out_db.add_spectra.return_value = 0
-
-    input_one = tmp_path / "in1.db"
-    input_one.touch()
+def test_run_db_merge_empty(tmp_path):
+    """A merge that adds no spectra fails and publishes no destination."""
+    input_one = _write_real_store(tmp_path / "in1.db", [])
+    output = tmp_path / "out.db"
 
     runner = CliRunner()
     result = runner.invoke(
@@ -137,11 +159,12 @@ def test_run_db_merge_empty(mock_logger, mock_db_class, tmp_path):
             "--inputs",
             str(input_one),
             "--output",
-            str(tmp_path / "out.db"),
+            str(output),
         ],
     )
 
     assert result.exit_code == 1
+    assert not output.exists()
 
 
 @patch("MassFlow.config.MassFlowConfig.from_yaml")

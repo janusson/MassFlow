@@ -28,14 +28,28 @@ processing: # basic cleaning only
   decoy_mz_shift_da: 1.0
 
 similarity:
+  # "cosine", "modified_cosine", or "spectral_entropy".
   algorithm: "cosine"
+  # Candidate eligibility, separate from the scoring algorithm. Omit to keep
+  # the historical behaviour (identity for cosine/entropy, hybrid for modified
+  # cosine). "identity" gates on ms1_tolerance/resolution_ppm; "hybrid"
+  # searches every reference and modified cosine may align a precursor shift.
+  # search_domain: "identity"
   ms1_tolerance: 0.02
   ms2_tolerance: 0.02
   min_score: 0.7
   fdr_threshold: 0.05
-  # Numba peak/neutral-loss prefilter for modified_cosine candidate
-  # generation (identical results, faster on large libraries):
-  enable_numba_prefilter: true
+  # Entropy similarity (algorithm: "spectral_entropy") parameters. The noise
+  # threshold is a fraction of the base peak; 0.01 is the reference default.
+  # spectral_entropy_weighted: true
+  # spectral_entropy_noise_threshold: 0.01
+  # Verified peak assignments are generated for at most this many retained
+  # results per query and streamed library chunk. 0 disables them.
+  peak_assignment_top_n: 5
+  # Experimental Numba peak/neutral-loss prefilter for modified_cosine.
+  # Disabled by default; explicit search_domain values always score
+  # exhaustively and skip this approximation.
+  enable_numba_prefilter: false
   # HNSW approximate candidate retrieval inside the cascade engine.
   # Requires the [hnsw] extra. Tune M/ef_construction/ef_search for
   # recall because spectral similarity is non-metric.

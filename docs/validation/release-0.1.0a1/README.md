@@ -100,3 +100,14 @@ Re-run the comparison:
 ```bash
 python3 -I docs/validation/release-0.1.0a1/benchmark/compare_frozen.py "$HOME/.cache/massflow-validation/runs/<run>" benchmarks/massbank-v1/measured-2026-10-22 /tmp/comparison.json
 ```
+
+## Consolidated `0.1.0a1` candidate evidence (`65a06a7`, 2026-12-14)
+
+| Path | What it is |
+| --- | --- |
+| `QUALIFICATION-0.1.0a1.md` | Qualification manifest for the consolidated PR #163 candidate: gate results, source/lock/config/data hashes, artifact hashes, migration notes and rollback procedure. |
+| `logs/65a06a7/gates.txt` | Static, full-suite, core, scientific, frozen-benchmark and installed wheel/sdist verification on `65a06a7`. |
+| `benchmark/comparison-65a06a7.json` | Per-query comparison against the committed frozen baseline: zero differences on all four arms. |
+
+The candidate remains an exploratory candidate-retrieval alpha; no merge, tag or
+publication has been performed.

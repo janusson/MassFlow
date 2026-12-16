@@ -1,9 +1,16 @@
 # MassFlow
 
-> **What this is.** A local-first MS/MS candidate-retrieval engine. Ingest `mzML`/`mzXML`/`MGF`,
-> search local MSP/SQLite libraries with classical spectral similarity, report
-> uncalibrated target-decoy diagnostics, export CSV with a provenance sidecar
-> per output file.
+**MassFlow is a local, chemically informed, information-theoretic MS/MS spectral library-search engine, with reproducible and inspectable analytical data.**
+
+Built for tandem mass spectrometry (MS/MS), specifically small-molecule spectral library searching by mass spectrometrists and analytical chemists.
+
+> **Current release candidate (branch, not yet published).** Ingest open-format
+> spectra, search local MSP/SQLite libraries with classical spectral similarity,
+> and export ranked candidates and analytical data in CSV with provenance. The
+> 1.0 convergence candidate adds weighted/unweighted spectral entropy
+> similarity, explicit identity/hybrid candidate domains, and bounded verified
+> peak assignments. These remain subject to benchmark acceptance, independent
+> review and owner release approval.
 >
 > **Status.** The v0.1 product surface is defined in
 > [`docs/CAPABILITY_MATRIX.md`](docs/CAPABILITY_MATRIX.md), which governs where docs
@@ -19,7 +26,10 @@
 [![Python 3.13](https://img.shields.io/badge/python-3.13-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-**MassFlow is exploratory MS/MS candidate-retrieval software for searching small-molecule spectra against local reference libraries.**
+The 1.0 convergence candidate supports classical cosine, modified cosine and
+weighted/unweighted spectral entropy similarity, with candidate eligibility
+declared separately as an identity (precursor-gated) or hybrid (all-reference)
+search domain.
 
 It produces spectral similarity scores, ranked candidate annotations, and
 query-level numerical target/decoy diagnostics with provenance. These outputs are
@@ -46,14 +56,14 @@ uv sync --locked
 ### 2. Configure Your Project
 Create a configuration, then set input/library/output paths and review its parameters:
 ```shell
-uv run massflow init --output massflow_config.yaml
+uv run massflow init --output my_config.yaml
 ```
 The configuration wizard and TUI are optional experimental conveniences.
 
 ### 3. Run Annotation
 Start the analysis using the reviewed configuration file:
 ```shell
-uv run massflow annotate --config massflow_config.yaml
+uv run massflow annotate --config my_config.yaml
 ```
 *Your results are saved as CSV files in your output directory, accompanied by a provenance report for every file. The `mztab` export is an experimental, non-conformant mzTab-shaped table; it is not the supported release export.*
 
@@ -155,9 +165,11 @@ uv sync --extra chem   # MassFlow direct chemistry APIs (RDKit is already transi
 
 Only the core install is release-qualified. Optional extras (`ml`, `hnsw`, `watch`, `tui`, `chem`) are experimental/optional and are not exercised by the 0.1.0a1 release qualification. `uv sync --all-extras` is a developer convenience, not a support claim.
 
-## Proposed 1.0 scope
+## MassFlow 1.0 — frozen scope
 
-See the [release-scope decision and go/no-go gates](docs/release/1.0-readiness.md). The current package is the exploratory pre-release 0.1.0a1; no official 1.0 release is approved by this document.
+The default is modified cosine (owner decision, 2026-12-16), with cosine as a precursor-gated baseline and weighted/unweighted spectral entropy as opt-in advanced similarity methods. The default modified cosine searches the hybrid (all-reference) domain, so it can return precursor-shifted analogues, including for compounds absent from the library; set `search_domain: "identity"` or `algorithm: "cosine"` for precursor-gated searches. The release focuses on reliable local spectral searching, transparent match data, reproducibility and inspectable results. MassFlow does not establish molecular identity or calibrated FDR. Experimental features are not release prerequisites.
+
+The [owner-approved vision and completion boundary](AGENTS.md#0-owner-approved-product-vision-and-completion-boundary-2026-12-08) governs future work. The [capability matrix](docs/CAPABILITY_MATRIX.md) describes current support. The current package is exploratory pre-release `0.1.0a1`; 1.0 is not yet qualified or approved.
 
 ## License
 MIT. See [LICENSE](LICENSE).

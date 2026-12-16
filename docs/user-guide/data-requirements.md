@@ -22,19 +22,21 @@ To successfully pass the `SpectrumMetadata` and `MolecularStructure` validation 
 
 The reader quarantines spectra containing exact duplicate fragment *m/z* rows
 and reports `Duplicate fragment m/z values`. Repeating a row adds no distinct ion
-evidence, but could otherwise satisfy the row-based `min_matched_peaks` gate.
+data, but could otherwise satisfy the row-based `min_matched_peaks` gate.
 MassFlow does not merge these rows or infer a centroiding tolerance; resolve the
 source representation before importing it. Distinct masses remain separate even
 when they are closer than the scoring tolerance.
 
 Managed caches built from raw libraries are rebuilt under this validation policy,
-and both `massflow annotate` and `massflow db build` log the number and reason of
-quarantined reference spectra and record them under `raw_ingestion_rejections` in
-the `library_builds` provenance row, so a library smaller than its source file is
-visible rather than silent.
+and both `massflow annotate` and `massflow db build` log the number and
+grouped reason of quarantined reference spectra. SQLite-backed stores persist
+these category counts under `raw_ingestion_rejections` in the
+`library_builds` provenance row. Pure Zarr does not persist SQLite lineage
+rows; use the quarantine log for that backend. Raw query-file sidecars also
+link to a complete JSONL rejection ledger when any source records are rejected.
 Explicitly supplied native stores and spectra passed directly to the scoring API
 remain caller-managed; rebuild or check them for duplicate fragment rows before
-interpreting matched-peak counts as distinct ion evidence. This check does not
+interpreting matched-peak counts as distinct fragment-ion matches. This check does not
 establish fragment identity, identification specificity, or calibrated FDR.
 
 ### mzML identity and polarity
@@ -46,10 +48,15 @@ so a negative-scan query cannot be paired with a positive-mode reference. A
 spectrum with no scan-polarity term and no signed charge remains
 polarity-unknown and is not polarity-filtered. The reader keeps the declared
 charge state; metadata cleaning (matchms `correct_charge`, part of
-`clean_metadata`) then re-signs it to match `ionmode`. Conflicting source terms
-are resolved, not flagged. If both `positive scan` and `negative scan` are present,
-no `ionmode` is recorded and polarity falls back to the charge. If the scan term
-and a signed charge disagree, the scan term wins. Native IDs label queries only.
+`clean_metadata`) then re-signs it to match `ionmode`. Polarity is read where the
+mzML 1.1 mapping puts it, on the spectrum (directly or through a referenceable
+parameter group, as ProteoWizard writes it). It is also read on the nested `scan`
+element, where pre-1.0 and some non-conformant writers put it. Contradictory
+declarations are **never resolved by picking one**. A spectrum that declares both
+`positive scan` and `negative scan` (at either level), or a positive scan with a
+negative signed charge, is quarantined with the reason
+`Conflicting polarity metadata: …`. An unsigned `charge state=1` in a negative scan
+is the converter norm and is accepted. Native IDs label queries only.
 In a library they repeat across acquisitions, so the library record ID stays a
 generated content/ordinal ID and the native ID is kept as the original ID. For
 formats without a record identifier, the fallback label
@@ -94,7 +101,7 @@ When a valid **`smiles`** is present, MassFlow automatically calculates a theore
 ### 3. General Metadata
 | Field | Description | Type / Format |
 | :--- | :--- | :--- |
-| `retention_time` | Chromatographic retention time. | Float (seconds). Known source units are converted; missing or ambiguous values stay missing. Original time evidence is retained in `retention_time_source`. |
+| `retention_time` | Chromatographic retention time. | Float (seconds). Known source units are converted; missing or ambiguous values stay missing. Original retention-time metadata is retained in `retention_time_source`. |
 | `exact_mass` | Provided monoisotopic mass. | Float. Will be auto-calculated if SMILES is present. |
 | `formula` | Chemical formula. | String (e.g., `C8H10N4O2`). Will be auto-calculated if SMILES is present. |
 

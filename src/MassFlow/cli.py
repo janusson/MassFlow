@@ -14,6 +14,9 @@ dispatch for the major operational surfaces in the package:
 from __future__ import annotations
 
 import logging
+import os
+import sqlite3
+import tempfile
 from pathlib import Path
 from typing import Any, List, Literal, Optional
 
@@ -23,11 +26,12 @@ from rich.table import Table
 from rich.text import Text
 
 from MassFlow import __version__
+from MassFlow.diagnostics import RejectionEvent, raw_rejection_category
 from MassFlow.log_config import setup_structured_logging
 from MassFlow.tui.diagnostics import suggest_fix
 
 app = typer.Typer(
-    help="MassFlow: config-first MS/MS reference-library candidate retrieval and annotation-evidence toolkit.",
+    help="MassFlow: local, chemically informed MS/MS spectral library searching with reproducible, inspectable results and provenance.",
     no_args_is_help=True,
     add_completion=False,
 )
@@ -106,6 +110,118 @@ def _preflight_db_merge_inputs(input_paths: List[Path]) -> None:
             )
 
 
+def _sqlite_sidecar_paths(database_path: Path) -> list[Path]:
+    """Return the journal sidecar paths SQLite may leave beside a database."""
+    return [
+        database_path.with_name(database_path.name + suffix)
+        for suffix in ("-wal", "-shm", "-journal")
+    ]
+
+
+def _discard_sqlite_merge_stage(stage_path: Path) -> None:
+    """Remove a staging database and any journal sidecars it produced."""
+    for path in [stage_path, *_sqlite_sidecar_paths(stage_path)]:
+        path.unlink(missing_ok=True)
+
+
+def _create_sqlite_merge_stage(destination: Path) -> Path:
+    """Create the staging database a SQLite ``db merge`` builds into.
+
+    The staging file lives in the destination's directory so that publishing
+    it is a single atomic rename on one filesystem. When the destination
+    already exists, it is snapshotted with SQLite's online backup API instead
+    of being copied as bytes: a byte copy of a WAL database omits committed
+    pages that still live in the ``-wal`` sidecar, whereas the backup API
+    reads a consistent snapshot through a connection and includes them. The
+    destination itself is opened read-only and is never modified.
+    """
+    destination = Path(destination)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    file_descriptor, stage_name = tempfile.mkstemp(
+        suffix=".db",
+        prefix="massflow_merge_",
+        dir=destination.parent,
+    )
+    os.close(file_descriptor)
+    stage_path = Path(stage_name)
+
+    if destination.is_dir():
+        _discard_sqlite_merge_stage(stage_path)
+        raise IsADirectoryError(f"Merge output is a directory: {destination}")
+
+    if not destination.exists():
+        # Drop the empty file mkstemp created; the store creates the database.
+        stage_path.unlink()
+        return stage_path
+
+    try:
+        source_connection = sqlite3.connect(
+            destination.resolve().as_uri() + "?mode=ro", uri=True
+        )
+        try:
+            stage_connection = sqlite3.connect(stage_path)
+            try:
+                source_connection.backup(stage_connection)
+            finally:
+                stage_connection.close()
+        finally:
+            source_connection.close()
+    except BaseException:
+        _discard_sqlite_merge_stage(stage_path)
+        raise
+
+    return stage_path
+
+
+def _publish_sqlite_merge_stage(stage_path: Path, destination: Path) -> None:
+    """Publish a fully built staging database as *destination*.
+
+    Publication is a required postcondition of a successful merge, so a
+    staging database that is missing or is not a usable SQLite store raises
+    instead of leaving the destination silently unwritten.
+
+    Notes
+    -----
+    The staged file is made self-contained before it replaces the
+    destination: a WAL-mode database keeps committed pages in its ``-wal``
+    sidecar until checkpointed, so renaming it without the sidecar would
+    publish an incomplete file. Journal sidecars of the *replaced* database
+    are removed only after the rename, because SQLite would otherwise replay
+    those stale frames over the new file; removing them first would corrupt
+    the existing destination if the rename then failed.
+    """
+    stage_path = Path(stage_path)
+    destination = Path(destination)
+
+    if not stage_path.is_file():
+        raise FileNotFoundError(
+            "Staging database is missing; refusing to report a successful "
+            f"merge without publishing {destination}: {stage_path}"
+        )
+
+    connection = sqlite3.connect(stage_path)
+    try:
+        journal_mode = connection.execute("PRAGMA journal_mode=DELETE").fetchone()
+        if journal_mode is None or str(journal_mode[0]).lower() != "delete":
+            raise RuntimeError(
+                "Could not checkpoint the staging database to a self-contained "
+                f"file (journal mode {journal_mode!r}): {stage_path}"
+            )
+        has_spectra_table = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'spectra'"
+        ).fetchone()
+        if has_spectra_table is None:
+            raise RuntimeError(
+                f"Staging database is not a usable MassFlow store: {stage_path}"
+            )
+    finally:
+        connection.close()
+
+    os.replace(stage_path, destination)
+    for sidecar in _sqlite_sidecar_paths(destination):
+        sidecar.unlink(missing_ok=True)
+
+
 def setup_logging() -> None:
     """Configure process-wide logging for CLI execution."""
     setup_structured_logging(level=logging.INFO)
@@ -124,7 +240,8 @@ def main_callback(
     ),
 ):
     """
-    MassFlow: config-first MS/MS reference-library candidate retrieval and annotation-evidence toolkit.
+    MassFlow: local, chemically informed MS/MS spectral library searching with
+    reproducible, inspectable results and provenance.
     """
     setup_logging()
 
@@ -199,7 +316,11 @@ processing:
   normalize_intensity: true
 
 similarity:
-  algorithm: "cosine"
+  # Default since 1.0: modified cosine. Omitting search_domain gives the
+  # modified-cosine "hybrid" domain (every reference is a candidate, so
+  # precursor-shifted analogues can be returned). Set search_domain:
+  # "identity" to keep only references inside the precursor window.
+  algorithm: "modified_cosine"
   ms1_tolerance: 0.02
   ms2_tolerance: 0.02
   min_score: 0.7
@@ -435,13 +556,14 @@ def run_db_build(
         logger.info(f"Streaming and processing spectra from {input}")
         ingestion_rejections: dict[str, int] = {}
 
-        def _collect_ingestion_rejection(reason: str) -> None:
-            ingestion_rejections[reason] = ingestion_rejections.get(reason, 0) + 1
+        def _collect_ingestion_rejection(event: RejectionEvent) -> None:
+            category = raw_rejection_category(event)
+            ingestion_rejections[category] = ingestion_rejections.get(category, 0) + 1
 
         raw_spectra = io.load_spectra(
             Path(input),
             assign_record_ids=True,
-            rejection_reporter=_collect_ingestion_rejection,
+            diagnostic_reporter=_collect_ingestion_rejection,
         )
         cleaned_spectra = processing.process_spectra(raw_spectra, cfg.processing)
 
@@ -653,11 +775,15 @@ def _print_store_provenance(store: Any) -> None:
         tdc_table.add_column("Value", style="magenta")
         for key in (
             "algorithm",
+            "search_domain",
             "fdr_threshold",
             "ms1_tolerance",
             "ms2_tolerance",
             "min_score",
             "min_matched_peaks",
+            "spectral_entropy_weighted",
+            "spectral_entropy_noise_threshold",
+            "peak_assignment_top_n",
             "enable_routing",
         ):
             if key in similarity_config:
@@ -759,6 +885,8 @@ def run_db_merge(
     ),
 ):
     """Merge multiple local spectral databases into a single new database."""
+    out_store = None
+    stage_path: Optional[Path] = None
     try:
         from MassFlow.database import SpectralDatabase
         from MassFlow.storage import create_spectral_store
@@ -768,28 +896,17 @@ def run_db_merge(
         # silently opened/created as an empty SQLite file).
         _preflight_db_merge_inputs([Path(p) for p in inputs])
 
-        import os
-        import shutil
-        import tempfile
-
         out_path = Path(output)
-        stage_path = out_path
-        is_sqlite_atomicity = backend == "sqlite"
-
-        if is_sqlite_atomicity:
-            out_path.parent.mkdir(parents=True, exist_ok=True)
-            fd, tmp_stage_path = tempfile.mkstemp(
-                suffix=".db", prefix="massflow_merge_", dir=out_path.parent
-            )
-            os.close(fd)
-            stage_path = Path(tmp_stage_path)
-            if out_path.exists():
-                shutil.copy2(out_path, stage_path)
-            else:
-                stage_path.unlink(missing_ok=True)
+        merge_path = out_path
+        if backend == "sqlite":
+            # Build into a staging database beside the destination; it is
+            # published with one atomic rename only after every input has
+            # merged and the lineage row is recorded.
+            stage_path = _create_sqlite_merge_stage(out_path)
+            merge_path = stage_path
 
         logger.info(f"Initializing merged {backend} database at {output}")
-        out_store = create_spectral_store(stage_path, backend=backend)
+        out_store = create_spectral_store(merge_path, backend=backend)
 
         total_added = 0
         merge_sources: list[dict[str, Any]] = []
@@ -881,6 +998,7 @@ def run_db_merge(
 
         if total_added == 0:
             out_store.close()
+            out_store = None
             raise ValueError("No valid spectra were merged from the input databases.")
 
         # Record the merge in the output store's provenance history: the
@@ -897,8 +1015,10 @@ def run_db_merge(
             details={"merged_sources": merge_sources},
         )
         out_store.close()
-        if is_sqlite_atomicity and stage_path.exists():
-            os.replace(stage_path, out_path)
+        out_store = None
+        if stage_path is not None:
+            _publish_sqlite_merge_stage(stage_path, out_path)
+            stage_path = None
 
         logger.info("Recorded merge build #%s in %s.", build_id, output)
 
@@ -907,18 +1027,13 @@ def run_db_merge(
             f"into {output}.[/bold green]"
         )
     except Exception as e:
-        if "out_store" in locals():
+        if out_store is not None:
             try:
                 out_store.close()
             except Exception:
                 pass
-        if (
-            "is_sqlite_atomicity" in locals()
-            and is_sqlite_atomicity
-            and "stage_path" in locals()
-            and stage_path.exists()
-        ):
-            stage_path.unlink()
+        if stage_path is not None:
+            _discard_sqlite_merge_stage(stage_path)
         logger.error(f"Database merge failed: {e}", exc_info=True)
         _print_run_failure("Database merge failed", e)
         raise typer.Exit(1)

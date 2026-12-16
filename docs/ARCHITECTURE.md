@@ -8,8 +8,9 @@
 
 ## Overview
 
-MassFlow is a local, CLI-first toolkit for tandem mass spectrometry (MS/MS)
-annotation workflows.
+MassFlow is a local, chemically informed, information-theoretic MS/MS spectral library-search engine, with reproducible and inspectable analytical data.
+
+The published alpha is a local, CLI-first small-molecule tandem mass spectrometry library-search implementation. The 1.0 convergence candidate adds weighted/unweighted spectral entropy similarity, explicit identity/hybrid candidate domains, and verified peak assignments; these are not published-release claims until benchmark acceptance, independent review and owner approval.
 
 The core execution path is:
 
@@ -31,8 +32,12 @@ The proposed restricted 1.0 candidate scope centers on:
 - SQLite-backed library workflows through `massflow db`
 - open-format ingestion for `mzML`, `mzXML`, `MGF`, and `MSP`
 - transparent `matchms` processing
-- `cosine` and `modified_cosine` candidate ranking
-- CSV (stable) and experimental mzTab-shaped output with source-record metadata
+- `cosine`, `modified_cosine`, and weighted/unweighted `spectral_entropy`
+  candidate ranking on the convergence branch (entropy subject to qualification)
+- explicit `identity`/`hybrid` candidate domains, with legacy effective
+  behaviour preserved when the setting is omitted
+- CSV (stable) and experimental mzTab-shaped output with source-record metadata,
+  bounded verified peak assignments and search-semantics provenance
 
 Numerical confidence diagnostics are not calibrated FDR or confirmed identities.
 Tutorial, conversion, ML, networking, streaming and other experimental utilities
@@ -137,6 +142,8 @@ graph LR
   - Core engines:
     - `cosine`
     - `modified_cosine`
+    - `spectral_entropy` (1.0 convergence candidate; weighted or unweighted,
+      explicit `identity`/`hybrid` candidate domain)
   - Experimental engines:
     - `spec2vec`
     - `ms2deepscore`
@@ -374,7 +381,9 @@ These are the features the docs should treat as the main supported path:
 - open-format ingestion for `mzML`, `mzXML`, `MGF`, and `MSP`
 - explicit SQLite reference-library workflows
 - `matchms`-based metadata and peak processing
-- `cosine` and `modified_cosine`
+- `cosine` and `modified_cosine`; the 1.0 convergence candidate adds
+  weighted/unweighted `spectral_entropy`, explicit identity/hybrid candidate
+  domains, and bounded verified peak assignments
 - legacy query-level numerical confidence filtering (uncalibrated)
 - per-file CSV (stable) and experimental mzTab-shaped result export
 - `massflow db build`, `inspect`, and `merge`
@@ -500,7 +509,6 @@ similarity:
   algorithm: "cosine"
   ms1_tolerance: 0.02
   ms2_tolerance: 0.02
-  tolerance_unit: "Da"
   min_score: 0.6
   min_matched_peaks: 3
   fdr_threshold: 0.05
