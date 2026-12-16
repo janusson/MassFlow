@@ -43,7 +43,7 @@ Zarr/hybrid stores, and streaming) remain outside the qualified release.
 
 ## 🚀 Quick Start
 
-Get from installation to your first results in three simple steps.
+Run the [synthetic library search](docs/getting-started/quickstart.md#worked-example-a-synthetic-msms-library-search) for an executable example with MGF and MSP inputs, ranked CSV results, and a provenance sidecar. The [professional portfolio](https://ericjanusson.ca/projects/#massflow) describes the analytical use case. For your own data, follow the steps below.
 
 ### 1. Installation
 For the source checkout, install the committed dependencies with Python 3.13:
