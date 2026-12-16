@@ -146,6 +146,126 @@ def test_validation_quarantines_nonfinite_precursor_and_reports_reason(
     assert rejected == [f"Non-finite precursor_mz: {precursor_mz}"]
 
 
+@pytest.mark.parametrize(
+    ("mz_values", "intensities", "expected_reason"),
+    [
+        pytest.param(
+            [float("nan")], [1.0], "Contains non-finite m/z values", id="single-nan-mz"
+        ),
+        pytest.param(
+            [100.0, float("inf")],
+            [1.0, 2.0],
+            "Contains non-finite m/z values",
+            id="multi-inf-mz",
+        ),
+        pytest.param(
+            [0.0], [1.0], "Contains non-positive m/z values", id="single-zero-mz"
+        ),
+        pytest.param(
+            [-5.0, 100.0],
+            [1.0, 2.0],
+            "Contains non-positive m/z values",
+            id="multi-negative-mz",
+        ),
+        pytest.param(
+            [100.0],
+            [float("inf")],
+            "Contains non-finite intensity values",
+            id="single-inf-intensity",
+        ),
+        pytest.param(
+            [100.0, 200.0],
+            [float("inf"), 1.0],
+            "Contains non-finite intensity values",
+            id="multi-inf-intensity",
+        ),
+        pytest.param(
+            [100.0],
+            [float("nan")],
+            "Contains non-finite intensity values",
+            id="single-nan-intensity",
+        ),
+    ],
+)
+def test_validation_quarantines_malformed_peak_arrays(
+    tmp_path: Path,
+    mz_values: list[float],
+    intensities: list[float],
+    expected_reason: str,
+) -> None:
+    """Synthetic malformed peaks must be rejected for single- and multi-peak spectra."""
+    source = tmp_path / "synthetic_malformed_peaks.mgf"
+    source.touch()
+    spectrum = Spectrum(
+        mz=np.asarray(mz_values, dtype=np.float64),
+        intensities=np.asarray(intensities, dtype=np.float64),
+        metadata={"id": "malformed-peaks", "precursor_mz": 200.0},
+    )
+    rejected: list[str] = []
+
+    accepted = list(_validate_spectra_iterator([spectrum], source, rejected.append))
+
+    assert accepted == []
+    assert rejected == [expected_reason]
+
+
+def test_load_spectra_quarantines_malformed_synthetic_peak_arrays(
+    tmp_path: Path,
+) -> None:
+    """Malformed peak values parsed from an open format must not reach search."""
+    source = tmp_path / "synthetic_malformed_peaks.mgf"
+    source.write_text(
+        """
+BEGIN IONS
+PEPMASS=200.0
+SCANS=1
+TITLE=Synthetic negative m/z
+-5.0 10.0
+100.0 20.0
+END IONS
+
+BEGIN IONS
+PEPMASS=200.0
+SCANS=2
+TITLE=Synthetic zero m/z
+0.0 10.0
+END IONS
+
+BEGIN IONS
+PEPMASS=200.0
+SCANS=3
+TITLE=Synthetic infinite m/z
+inf 10.0
+END IONS
+
+BEGIN IONS
+PEPMASS=200.0
+SCANS=4
+TITLE=Synthetic infinite intensity
+100.0 inf
+END IONS
+
+BEGIN IONS
+PEPMASS=200.0
+SCANS=5
+TITLE=Synthetic valid spectrum
+100.0 10.0
+END IONS
+"""
+    )
+    rejected: list[str] = []
+
+    accepted = list(load_spectra(source, rejection_reporter=rejected.append))
+
+    assert [spectrum.get("scans") for spectrum in accepted] == ["5"]
+    assert rejected == [
+        "Contains non-positive m/z values",
+        "Contains non-positive m/z values",
+        "Contains non-finite m/z values",
+        "Contains non-finite intensity values",
+    ]
+
+
 def test_load_spectra_file_not_found():
     """Test that a non-existent file raises FileNotFoundError."""
     with pytest.raises(FileNotFoundError):

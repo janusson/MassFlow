@@ -254,7 +254,9 @@ class SolventConfig(MassFlowBaseModel):
     @field_validator("mz")
     @classmethod
     def validate_mz(cls, v: float | None) -> float | None:
-        """Ensure solvent m/z is not negative."""
+        """Ensure solvent m/z is finite and not negative."""
+        if v is not None and not math.isfinite(v):
+            raise ValueError(f"Solvent m/z must be finite. Received: {v}")
         if v is not None and v < 0:
             raise ValueError(f"Solvent m/z cannot be negative. Received: {v}")
         return v
@@ -346,10 +348,20 @@ class ProcessingConfig(MassFlowBaseModel):
         ValueError
             If ``mz_max`` is less than or equal to ``mz_min``.
         """
+        if not math.isfinite(v):
+            raise ValueError(f"mz_max must be finite. Received: {v}")
         if "mz_min" in info.data and v <= info.data["mz_min"]:
             raise ValueError(
                 f"mz_max ({v}) must be greater than mz_min ({info.data['mz_min']})"
             )
+        return v
+
+    @field_validator("mz_min")
+    @classmethod
+    def validate_mz_min_finite(cls, v: float) -> float:
+        """Ensure the minimum fragment m/z bound is a finite mass."""
+        if not math.isfinite(v):
+            raise ValueError(f"mz_min must be finite. Received: {v}")
         return v
 
     noise_threshold: float = Field(
@@ -395,9 +407,19 @@ class ProcessingConfig(MassFlowBaseModel):
     @field_validator("min_intensity", "noise_threshold")
     @classmethod
     def validate_non_negative_intensities(cls, v: float, info: ValidationInfo) -> float:
-        """Ensure intensity thresholds are non-negative."""
+        """Ensure intensity thresholds are finite and non-negative."""
+        if not math.isfinite(v):
+            raise ValueError(f"{info.field_name} must be finite. Received: {v}")
         if v < 0:
             raise ValueError(f"{info.field_name} cannot be negative. Received: {v}")
+        return v
+
+    @field_validator("decoy_mz_shift_da")
+    @classmethod
+    def validate_decoy_mz_shift_finite(cls, v: float) -> float:
+        """Ensure the decoy m/z displacement is a finite positive distance."""
+        if not math.isfinite(v):
+            raise ValueError(f"decoy_mz_shift_da must be finite. Received: {v}")
         return v
 
     @field_validator("min_peaks")
@@ -453,8 +475,18 @@ class ProcessingConfig(MassFlowBaseModel):
         ValueError
             If ``precursor_mz`` is negative.
         """
+        if not math.isfinite(v):
+            raise ValueError(f"precursor_mz must be finite. Received: {v}")
         if v < 0:
             raise ValueError(f"precursor_mz must be non-negative. Received: {v}")
+        return v
+
+    @field_validator("retention_time")
+    @classmethod
+    def validate_retention_time_finite(cls, v: float) -> float:
+        """Ensure the legacy retention-time context value is finite."""
+        if not math.isfinite(v):
+            raise ValueError(f"retention_time must be finite. Received: {v}")
         return v
 
 
@@ -558,6 +590,10 @@ class SimilarityConfig(MassFlowBaseModel):
                     "Both 'tolerance' (legacy) and 'ms2_tolerance' were set "
                     "with different values; remove the deprecated "
                     "'tolerance' key and use 'ms2_tolerance' only."
+                )
+            if not math.isfinite(self.tolerance):
+                raise ValueError(
+                    f"tolerance must be finite. Received: {self.tolerance}"
                 )
             if self.tolerance < 0:
                 raise ValueError(
@@ -932,6 +968,10 @@ class SimilarityConfig(MassFlowBaseModel):
         pruning is unstable below this); the binning range must have positive
         width.
         """
+        for field_name in ("hnsw_bin_width", "hnsw_mz_min", "hnsw_mz_max"):
+            value = getattr(self, field_name)
+            if not math.isfinite(value):
+                raise ValueError(f"{field_name} must be finite. Received: {value}")
         if self.hnsw_ef_construction < self.hnsw_m:
             raise ValueError(
                 "hnsw_ef_construction must be >= hnsw_m for stable HNSW graph "
@@ -974,6 +1014,11 @@ class SimilarityConfig(MassFlowBaseModel):
                 raise ValueError(
                     f"consensus_weights contains unknown engine {name!r}; valid "
                     f"leaf engines: {list(self._LEAF_ENGINES)}."
+                )
+            if not math.isfinite(weight):
+                raise ValueError(
+                    f"consensus_weights[{name!r}] must be a finite positive "
+                    f"weight; received {weight}."
                 )
             if weight <= 0:
                 raise ValueError(
