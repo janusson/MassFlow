@@ -316,7 +316,11 @@ processing:
   normalize_intensity: true
 
 similarity:
-  algorithm: "cosine"
+  # Default since 1.0: modified cosine. Omitting search_domain gives the
+  # modified-cosine "hybrid" domain (every reference is a candidate, so
+  # precursor-shifted analogues can be returned). Set search_domain:
+  # "identity" to keep only references inside the precursor window.
+  algorithm: "modified_cosine"
   ms1_tolerance: 0.02
   ms2_tolerance: 0.02
   min_score: 0.7

@@ -113,7 +113,7 @@ or remote-ML endpoints — an experimental run is never silent.
 
 ### 3.1 Existing gates (verified)
 
-1. **Engine selection**: `algorithm` defaults to `cosine`; every experimental engine requires an explicit config value; ML engines raise `RuntimeError` if dependencies are missing (no silent swap); consensus/cascade degrade to classical **only** with a warning and a `degraded_mode_flags` entry recorded in the report sidecar.
+1. **Engine selection**: `algorithm` defaults to `modified_cosine` (owner decision, 2026-12-16; omitted `search_domain` resolves to `hybrid`); every experimental engine requires an explicit config value; ML engines raise `RuntimeError` if dependencies are missing (no silent swap); consensus/cascade degrade to classical **only** with a warning and a `degraded_mode_flags` entry recorded in the report sidecar.
 2. **Routing**: `enable_routing` defaults `false`.
 3. **HNSW**: `hnsw_enabled` defaults `false`, and config validation rejects `hnsw_enabled` with any engine other than `cascade`.
 4. **Storage**: `storage_backend` defaults `sqlite`; `zarr`/`hybrid` are explicit choices with contract tests.

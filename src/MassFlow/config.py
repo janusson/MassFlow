@@ -464,7 +464,7 @@ class SimilarityConfig(MassFlowBaseModel):
 
     Classical algorithms (always available):
         - ``cosine``: CosineGreedy via matchms
-        - ``modified_cosine``: ModifiedCosine via matchms
+        - ``modified_cosine``: ModifiedCosine via matchms (the default)
         - ``spectral_entropy``: Li et al. (2021) entropy similarity, weighted or
           unweighted (``spectral_entropy_weighted``)
 
@@ -491,9 +491,10 @@ class SimilarityConfig(MassFlowBaseModel):
         "consensus",
         "cascade",
     ] = Field(
-        default="cosine",
+        default="modified_cosine",
         description=(
-            "Similarity algorithm: 'cosine', 'modified_cosine', "
+            "Similarity algorithm (default 'modified_cosine'): 'cosine', "
+            "'modified_cosine', "
             "'spectral_entropy' (always available), 'spec2vec', "
             "'ms2deepscore', 'consensus', or 'cascade' (require "
             "massflow-msms[ml])."

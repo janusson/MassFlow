@@ -33,7 +33,10 @@ def test_default_config():
     assert config.processing.instrument is None
 
     # Check Similarity defaults
-    assert config.similarity.algorithm == "cosine"
+    assert config.similarity.algorithm == "modified_cosine"
+    # Omitted search_domain keeps the modified-cosine compatibility policy.
+    assert config.similarity.search_domain is None
+    assert config.similarity.effective_search_domain == "hybrid"
 
     # Check Workflow config exists (reserved for future pipeline stages)
     assert config.workflow is not None

@@ -1,7 +1,8 @@
 # Classical Similarity Scoring
 
 MassFlow ranks local-library candidates with `cosine`, `modified_cosine`, or
-`spectral_entropy` scoring. Candidate eligibility is declared separately from
+`spectral_entropy` scoring. The default algorithm is `modified_cosine`, which
+with an omitted `search_domain` searches the `hybrid` domain (see below). Candidate eligibility is declared separately from
 the scoring algorithm, and every score is a spectral comparison, not a chemical
 identification or a calibrated error probability.
 
@@ -24,7 +25,14 @@ candidates. It does not change how two spectra are scored.
 When `search_domain` is omitted, the historical effective behaviour is kept:
 `cosine` and `spectral_entropy` use `identity`, `modified_cosine` uses `hybrid`.
 This compatibility policy means an existing configuration does not silently
-change its candidate set. Explicit values are supported only for the classical
+change its candidate set. A configuration that omits `algorithm` gets the
+default, `modified_cosine`, and therefore `hybrid` eligibility: precursor-shifted
+analogues can be returned, including for compounds absent from the library. On
+the frozen MassBank diagnostic cohort this default called an absent truth in
+46/50 removed-truth queries, versus 2/50 for precursor-gated cosine
+(`benchmarks/massbank-v1/SCORING-1.0.md`). For identity-style searches set
+`search_domain: "identity"` (modified cosine then scores exactly as cosine) or
+choose `algorithm: "cosine"`. Explicit values are supported only for the classical
 algorithms. The resolved domain and the precursor/fragment tolerances are
 recorded in the run provenance and each per-file report under
 `search_semantics`.
@@ -54,7 +62,7 @@ similarity:
 **When to use:** comparing spectra expected to represent the same ion, with a
 precursor window appropriate to the acquisition.
 
-### `modified_cosine`
+### `modified_cosine` (default)
 Greedy modified cosine from `matchms`. When the precursor difference exceeds
 `ms2_tolerance`, fragments are matched either unshifted or after applying the
 precursor difference. A precursor difference inside the fragment tolerance

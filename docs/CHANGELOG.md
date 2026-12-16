@@ -35,6 +35,19 @@ Unreleased section and current documentation take precedence.
   available query acquisition metadata (instrument, collision energy, ionmode,
   source locators) is retained with the analytical result.
 
+### Changed
+
+- **Default similarity algorithm is now `modified_cosine`** (owner decision,
+  2026-12-16). `SimilarityConfig`, the `massflow init` template and the
+  configuration wizard all default to it. Omitting `search_domain` keeps the
+  per-algorithm compatibility policy, so the default search is `hybrid`
+  (every reference is a candidate). This trades identification precision for
+  analogue recall: on the frozen MassBank diagnostic cohort, hybrid modified
+  cosine called an absent truth in 46/50 removed-truth queries versus 2/50 for
+  precursor-gated cosine. Configurations that set `algorithm` explicitly are
+  unchanged. To keep precursor-gated behaviour, set `algorithm: "cosine"` or
+  `search_domain: "identity"`. Spectral entropy remains opt-in.
+
 ### Fixed
 
 - `massflow db merge` now builds the merged SQLite database in a staging file
