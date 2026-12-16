@@ -278,6 +278,61 @@ class TestGateUnit:
         assert reason is not None
         assert "malformed structural metadata" in reason
 
+    def test_formula_parsing_error_in_recompute_reports_formula(self, monkeypatch):
+        """When formula mass calculation raises during integrity verification,
+        the reason identifies the formula rather than blaming SMILES/InChI."""
+        s = make_spectrum(
+            "formula_err",
+            CAFFEINE_MH,
+            [(100.0, 1.0)],
+            formula=CAFFEINE_FORMULA,
+            exact_mass=999.0,
+            adduct="[M+H]+",
+            ionmode="positive",
+        )
+
+        def failing_formula_mass(formula: str) -> float:
+            raise ValueError("Simulated formula calculation failure")
+
+        monkeypatch.setattr(
+            "MassFlow.cheminformatics._formula_to_monoisotopic_mass",
+            failing_formula_mass,
+        )
+
+        reason = physical_integrity_reason(s)
+        assert reason is not None
+        assert "chemical formula 'C8H10N4O2' could not be parsed" in reason
+        assert "Simulated formula calculation failure" in reason
+
+    def test_invalid_structure_without_smiles_or_inchi_reports_structural_metadata(
+        self, monkeypatch
+    ):
+        """When an invalid structure lacks SMILES and InChI, the error message
+        does not falsely claim that SMILES/InChI could not be parsed."""
+        from MassFlow.models import MolecularStructure
+
+        s = make_spectrum(
+            "no_smiles_struct",
+            100.0,
+            [(100.0, 1.0)],
+            formula=CAFFEINE_FORMULA,
+            adduct="[M+H]+",
+            ionmode="positive",
+        )
+        mol = MolecularStructure(formula=CAFFEINE_FORMULA)
+        mol.__dict__["is_physically_valid"] = False
+        mol.__dict__["exact_mass"] = None
+
+        monkeypatch.setattr(
+            "MassFlow.models.MolecularStructure",
+            lambda **kwargs: mol,
+        )
+
+        reason = physical_integrity_reason(s)
+        assert reason is not None
+        assert "declared structural metadata could not be validated" in reason
+        assert "SMILES/InChI" not in reason
+
     def test_no_structural_claim_never_reported(self):
         """Spectra without claims produce no reporter events (fast path)."""
         reasons: list[str] = []

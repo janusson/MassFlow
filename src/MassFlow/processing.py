@@ -286,11 +286,19 @@ def physical_integrity_reason(spectrum: Spectrum) -> Optional[str]:
                     f"mass {formula_mass} of {molecule.formula} by "
                     f"{ppm_error:.2f} ppm (>5.0 ppm limit)"
                 )
-            except Exception:
-                pass
+            except Exception as exc:
+                return (
+                    f"spectrum {spec_id}: chemical formula {molecule.formula!r} "
+                    f"could not be parsed ({_short_exception_message(exc)})"
+                )
+        if molecule.smiles or molecule.inchi:
+            return (
+                f"spectrum {spec_id}: declared SMILES/InChI could not be parsed "
+                "as a valid chemical structure"
+            )
         return (
-            f"spectrum {spec_id}: declared SMILES/InChI could not be parsed "
-            "as a valid chemical structure"
+            f"spectrum {spec_id}: declared structural metadata could not be validated "
+            "as a physically valid chemical structure"
         )
 
     try:

@@ -161,14 +161,20 @@ if not _HAS_RDKIT:
   - `compound_name`
 - `matchms.Spectrum` objects are **mutable** — flag any operation that silently mutates data in-place.
 
-### 5.2 Precursor Mass Validation (5 ppm Rule)
+### 5.2 Precursor Mass Validation (5 ppm Rule) vs Candidate Search Window
 
-The 5-ppm tolerance is **physically mandated** and **not configurable**:
+The 5-ppm tolerance is **physically mandated** and **not configurable** for **chemical structure integrity verification**:
 
-- Enforced in `SpectrumMetadata.validate_precursor_mass_logic()` (see `models.py:178-225`).
+- Enforced in `SpectrumMetadata.validate_precursor_mass_logic()` (see `models.py:178-225`) and `processing._validate_spectrum_strict_physics()`.
 - Enforced in `MolecularStructure.validate_and_compute_mass()` (see `models.py:81-150`).
+- Validates that declared precursor m/z matches the theoretical adduct m/z derived from the chemical formula within 5 ppm, and that declared exact mass matches the formula mass within 5 ppm.
 - Supported adducts are registered in `cheminformatics.py:compute_adduct_offset()`.
-- Unknown adducts cause `is_physically_valid = False` — this is correct behavior.
+- Unknown adducts or >5 ppm deviations cause `is_physically_valid = False` — this is correct behavior to prevent corrupted physical claims.
+
+**Candidate Retrieval Search Window (`ms1_tolerance`):**
+- Candidate prefiltering (`similarity.py:_ms1_prefilter()`) is distinct from structural integrity validation.
+- Governed by `similarity.ms1_tolerance` (default `0.02 Da`, or user-configurable PPM window via `ms1_tolerance_unit = "ppm"`).
+- Accommodates experimental instrument acquisition tolerances when pairing query spectra with reference library entries, whereas the 5 ppm rule governs internal chemical metadata consistency.
 
 ### 5.3 Isotopic Envelopes
 

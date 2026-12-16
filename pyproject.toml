@@ -100,7 +100,7 @@ ignore_missing_imports = true
 plugins = ["pydantic.mypy"]
 # Exclude root-level scratch scripts and generated MkDocs output
 # Verbatim as-run release-verification probes are evidence, not product code.
-exclude = ["repro_isotope\\.py", "^site/", "^docs/validation/release-0\\.1\\.0a1/probes/"]
+exclude = ["repro_isotope\\.py", "^site/", "^docs/validation/release-0\\.1\\.0a1/probes/", "^notes/"]
 
 [tool.ruff]
 # Generated protobuf/gRPC stubs are not linted.
