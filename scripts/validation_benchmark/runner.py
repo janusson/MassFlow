@@ -716,6 +716,11 @@ def run_frozen_dataset(
         "dataset_counts": bundle["report"]["counts"],
         "dataset_status": bundle["report"]["status"],
     }
+    excluded_query_accessions = {
+        str(records[identifier]["source"]["accession"] or identifier)
+        for identifier in query_ids
+        if records[identifier]["selection"]["disposition"] != "eligible"
+    }
     output.mkdir(parents=True)
     _dump(output / "dataset_validation_report.json", bundle["report"])
     summaries: dict[str, Any] = {}
@@ -748,6 +753,7 @@ def run_frozen_dataset(
                 settings,
                 output / name,
                 absent=absent,
+                excluded_accessions=excluded_query_accessions,
                 processing_settings=parameters["processing"],
                 query_identifiers=query_ids,
                 reference_identifiers=reference_ids,

@@ -881,18 +881,18 @@ def _check_selection(
                     "eligible + excluded + challenge must equal imported",
                 )
             )
-    eligible_queries = {
+    selected_queries = {
         uid
         for uid, record in records.items()
-        if record["selection"]["disposition"] == "eligible"
+        if record["selection"]["disposition"] in {"eligible", "challenge"}
         and "query" in record["selection"]["roles"]
     }
-    if counts and counts.get("queries_selected") != len(eligible_queries):
+    if counts and counts.get("queries_selected") != len(selected_queries):
         errors.append(
             _issue(
                 "inventory_query_count_mismatch",
                 f"Inventory queries_selected is {counts.get('queries_selected')!r}, "
-                f"ledger has {len(eligible_queries)}",
+                f"ledger has {len(selected_queries)}",
             )
         )
     seen: set[str] = set()
@@ -1065,11 +1065,11 @@ def _check_selection(
                 "No frozen library variants are recorded in selection.jsonl",
             )
         )
-    if len(eligible_queries) == 0:
+    if len(selected_queries) == 0:
         errors.append(
-            _issue("empty_query_population", "Frozen dataset has no eligible queries")
+            _issue("empty_query_population", "Frozen dataset has no selected queries")
         )
-    return membership, variants, len(eligible_queries)
+    return membership, variants, len(selected_queries)
 
 
 def _check_leakage(
@@ -1081,7 +1081,7 @@ def _check_leakage(
     query_records = {
         uid: record
         for uid, record in records.items()
-        if record["selection"]["disposition"] == "eligible"
+        if record["selection"]["disposition"] in {"eligible", "challenge"}
         and "query" in record["selection"]["roles"]
     }
     groups: dict[str, list[tuple[str, dict[str, Any]]]] = {
@@ -1293,7 +1293,7 @@ def _check_primary_measurements(
     """Verify the frozen MVB-1 physical/measurement eligibility domain."""
     for uid, record in records.items():
         selection = record["selection"]
-        if selection["disposition"] != "eligible" or not any(
+        if selection["disposition"] not in {"eligible", "challenge"} or not any(
             role in selection["roles"] for role in ("query", "reference")
         ):
             continue
@@ -1351,16 +1351,16 @@ def _check_truth_labels(
     errors: list[dict[str, Any]],
 ) -> int:
     """Verify truth-present independent references and truth-absent removals."""
-    eligible_queries = {
+    selected_queries = {
         uid
         for uid, record in records.items()
-        if record["selection"]["disposition"] == "eligible"
+        if record["selection"]["disposition"] in {"eligible", "challenge"}
         and "query" in record["selection"]["roles"]
     }
     seen: set[str] = set()
     for row in rows:
         uid = row.get("query_uid")
-        if not isinstance(uid, str) or uid not in eligible_queries:
+        if not isinstance(uid, str) or uid not in selected_queries:
             errors.append(
                 _issue(
                     "unresolved_label_query",
@@ -1590,15 +1590,15 @@ def _check_truth_labels(
                             record_uid=uid,
                         )
                     )
-    for uid in sorted(eligible_queries - seen):
+    for uid in sorted(selected_queries - seen):
         errors.append(
             _issue(
                 "missing_label_row",
-                f"Eligible query {uid} has no labels.private.jsonl row",
+                f"Selected query {uid} has no labels.private.jsonl row",
                 record_uid=uid,
             )
         )
-    return len(eligible_queries)
+    return len(selected_queries)
 
 
 def _scalar_value(value: Any) -> Any:
@@ -1948,7 +1948,7 @@ def _check_search_inputs(
     expected_queries = {
         uid
         for uid, record in records.items()
-        if record["selection"]["disposition"] == "eligible"
+        if record["selection"]["disposition"] in {"eligible", "challenge"}
         and "query" in record["selection"]["roles"]
     }
     counts: dict[str, int] = {}
@@ -2251,7 +2251,8 @@ def validate_dataset(
         "queries": sum(
             1
             for record in records.values()
-            if record.get("selection", {}).get("disposition") == "eligible"
+            if record.get("selection", {}).get("disposition")
+            in {"eligible", "challenge"}
             and "query" in record.get("selection", {}).get("roles", [])
         ),
         "reference_records": sum(
