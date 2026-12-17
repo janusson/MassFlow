@@ -72,12 +72,13 @@ Status legend: **✅ Stable** (implemented and tested within the supported candi
 | CSV, experimental mzTab-shaped, YAML report, MSP/MGF export | `io.py`, `workflow.py` | `test_io.py`, `test_workflow.py`, `test_cli.py` |
 | 5 ppm precursor validation + isotopic envelopes (model layer and annotate-path gate) | `models.py`, `cheminformatics.py`, `processing.py` (`physical_integrity_reason`, `process_spectra[_batch]` gate), `library.py` (`prepare_library` strict raw-library abort), `workflow.py` | `test_precursor_physics.py`, `test_scientific_boundaries.py`, `test_cheminformatics.py`, `test_isotopic_distribution.py`, `test_adduct_validation.py`, `test_adduct_registry.py`, `test_physics_gate.py` |
 
-### 2.1a 1.0 convergence candidate additions (branch, not yet published)
+### 2.1a 1.0 convergence candidate additions (merged baseline, not yet published)
 
-These rows are implemented and tested on the consolidated
-`release/1.0-convergence` candidate (draft PR #163, verified code head `65a06a7`
-at preparation). They are not part of a published release and remain subject to
-the frozen 1.0 gates in
+These rows are implemented and tested in the consolidated baseline merged via
+PR #168 to `main` at `cd1bbc81cfedfcd39a4da714faf499f6c8004303` (package still
+`0.1.0a1`; no publication). The historical preparation candidate was
+`release/1.0-convergence` PR #163 at code head `65a06a7`. They are not part of
+a published release and remain subject to the frozen 1.0 gates in
 [`docs/release/1.0-preparation.md`](release/1.0-preparation.md): independent
 review, accepted benchmark results/limitations and explicit owner approval.
 
