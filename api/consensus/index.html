@@ -1,0 +1,3596 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="MassFlow is a local, chemically informed, information-theoretic MS/MS spectral library-search engine, with reproducible and inspectable analytical data.">
+      
+      
+        <meta name="author" content="Eric Janusson">
+      
+      
+      
+        <link rel="prev" href="../cheminformatics/">
+      
+      
+        <link rel="next" href="../server/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+    
+    
+      
+        <title>Consensus - MassFlow</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.ec1eaa64.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/_mkdocstrings.css">
+    
+      <link rel="stylesheet" href="../../stylesheets/ayu-dark.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="teal">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#consensus-scoring" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="MassFlow" class="md-header__button md-logo" aria-label="MassFlow" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            MassFlow
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Consensus
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="teal"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="teal"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/janusson/MassFlow" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    janusson/MassFlow
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../getting-started/installation/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Getting Started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../summary_diagrams/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  User Guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../ARCHITECTURE/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Architecture
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../CAPABILITY_MATRIX/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Product Contract & Capability Matrix
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../COMPLEXITY_AUDIT/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Complexity Audit & Subsystem Classification
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../../api_reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  API Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../release/1.0-readiness/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  1.0 Scope (historical, Oct 2026)
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../release/1.0-preparation/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  1.0 Preparation Checklist
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../release/qualified-computational-contract/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Qualified Computational Contract
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../release/2026-12-17-convergence-readiness/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Convergence Readiness (2026-12-17)
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../validation/owner-review-validation-protocol/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Owner-Review Validation Protocol
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../integration/downstream-interoperability/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Downstream Interoperability
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../post-v0.1-roadmap/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Roadmap
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../CHANGELOG/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="MassFlow" class="md-nav__button md-logo" aria-label="MassFlow" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    MassFlow
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/janusson/MassFlow" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    janusson/MassFlow
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting Started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../getting-started/quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quickstart
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User Guide
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    User Guide
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../summary_diagrams/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Diagrams & Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_3_2" id="__nav_3_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Core Workflow (Stable)
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Core Workflow (Stable)
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/annotation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI Annotation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/configuration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration (YAML)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    SQLite Library Management
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/processing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Processing & Filtering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scientific Validation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/scientific_validation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Golden Test Suite
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/similarity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Classical Similarity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/results/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Result Export & Confidence
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/usage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Usage Reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3_3" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../../validation/program/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data & Math
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_3_3" id="__nav_3_3_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_3_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Data & Math
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/data-requirements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Data Requirements
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/scoring_logic/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scoring Logic
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/confidence-semantics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Confidence Semantics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../validation/experimental-benchmark/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Experimental Benchmark
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../user-guide/benchmarking/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cross-instrument Benchmarking
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../multiprocessing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multiprocessing & Memory Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ARCHITECTURE/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CAPABILITY_MATRIX/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Product Contract & Capability Matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../COMPLEXITY_AUDIT/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Complexity Audit & Subsystem Classification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    API Reference
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../api_reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Terminal Console (TUI)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../config/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Database
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../convert/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Conversion
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../io/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Input/Output
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../processing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Processing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../similarity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Similarity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../storage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Storage (Zarr)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../hnsw/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HNSW Indexing
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../acceleration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Acceleration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../queue/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Streaming Queue
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../workflow/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Workflow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../models/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Models
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cheminformatics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cheminformatics
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Consensus
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Consensus
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#eligibility-and-missing-scores-experimental-engines" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Eligibility and missing scores (experimental engines)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#MassFlow.similarity.ConsensusEngine" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ConsensusEngine
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="ConsensusEngine">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#MassFlow.similarity.ConsensusEngine.degraded_mode_flags" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        degraded_mode_flags
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#MassFlow.similarity.ConsensusEngine.batch_score" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        batch_score
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#MassFlow.similarity.ConsensusEngine.load_model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        load_model
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#MassFlow.similarity.ConsensusEngine.search" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        search
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../server/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../release/1.0-readiness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1.0 Scope (historical, Oct 2026)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../release/1.0-preparation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1.0 Preparation Checklist
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../release/qualified-computational-contract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Qualified Computational Contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../release/2026-12-17-convergence-readiness/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Convergence Readiness (2026-12-17)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../validation/owner-review-validation-protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Owner-Review Validation Protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../integration/downstream-interoperability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Downstream Interoperability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../post-v0.1-roadmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Roadmap
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CHANGELOG/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#eligibility-and-missing-scores-experimental-engines" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Eligibility and missing scores (experimental engines)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#MassFlow.similarity.ConsensusEngine" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ConsensusEngine
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="ConsensusEngine">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#MassFlow.similarity.ConsensusEngine.degraded_mode_flags" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        degraded_mode_flags
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#MassFlow.similarity.ConsensusEngine.batch_score" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        batch_score
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#MassFlow.similarity.ConsensusEngine.load_model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        load_model
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#MassFlow.similarity.ConsensusEngine.search" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        search
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="consensus-scoring">Consensus Scoring<a class="headerlink" href="#consensus-scoring" title="Permanent link">&para;</a></h1>
+<p>Consensus scoring is implemented by the <code>ConsensusEngine</code> class in
+<code>MassFlow.similarity</code>. It computes scores from multiple independent
+sub-engines (cosine, modified_cosine, and — when the <code>[ml]</code> extra is
+installed — spec2vec and ms2deepscore) and produces a weighted consensus
+score, improving annotation confidence by leveraging orthogonal scoring
+approaches.</p>
+<p>Configure it in YAML with <code>similarity.algorithm: "consensus"</code>; per-engine
+weights live under <code>similarity.consensus_weights</code> and the minimum number
+of sub-engines that must agree under <code>similarity.consensus_min_engines</code>.
+If no sub-engine can be built (ML dependencies missing, remote endpoints
+unreachable), scoring falls back to <code>modified_cosine</code> — a failed ML call
+can never crash the run.</p>
+<h2 id="eligibility-and-missing-scores-experimental-engines">Eligibility and missing scores (experimental engines)<a class="headerlink" href="#eligibility-and-missing-scores-experimental-engines" title="Permanent link">&para;</a></h2>
+<p>Consensus and cascade are experimental and outside the qualified 0.1.0a1
+surface. Their eligibility contract keeps three states distinct:</p>
+<table>
+<thead>
+<tr>
+<th>State</th>
+<th>Meaning</th>
+<th>Consensus</th>
+<th>Cascade</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Computed score (including 0.0)</td>
+<td>The sub-engine scored the pair</td>
+<td>Contributes to the weighted mean</td>
+<td>Pair may pass the stage threshold</td>
+</tr>
+<tr>
+<td>Ineligible</td>
+<td>A sub-engine that ran did not evaluate the pair under its own gates (cosine's Da or ppm MS1 window, polarity, adduct, RT)</td>
+<td>Pair is <strong>not</strong> a consensus candidate</td>
+<td>Pair does not survive the stage</td>
+</tr>
+<tr>
+<td>Not evaluated</td>
+<td>The sub-engine failed</td>
+<td>Engine does not participate; <code>consensus_subengine_failed:&lt;engine&gt;</code> flag</td>
+<td>Stage failure falls back to classical scoring</td>
+</tr>
+</tbody>
+</table>
+<p>A pair is a consensus candidate only when <strong>every participating sub-engine</strong>
+evaluated it. The consensus score is the weight-normalized mean of those
+computed scores, and <code>consensus_min_engines</code> still applies. With cosine
+among the sub-engines, consensus therefore inherits cosine's precursor window:
+a precursor-shifted analogue is neither diluted by an invented 0.0 nor
+re-weighted to modified cosine's score alone. Analogue retrieval is the role
+of <code>modified_cosine</code> on its own. Da and ppm windows behave identically.
+Cascade survival is judged per (query, reference) pair on the exact-scoring path,
+so a result does not depend on which other queries share a batch. Two experimental
+paths are not covered by that guarantee: optional HNSW candidate retrieval takes
+the union of candidates over a batch's queries, and the classical fallback after a
+stage failure scores the remaining references without per-pair survival.</p>
+<div class="admonition note">
+<p class="admonition-title">Standalone <code>MassFlow.consensus</code> module removed</p>
+<p>The standalone orchestrator module <code>MassFlow.consensus</code> (with
+<code>generate_consensus</code> / <code>ConsensusResult</code>) is not part of the current
+codebase. Consensus <em>scoring</em> now lives in
+<code>MassFlow.similarity.ConsensusEngine</code>, and the engine-agnostic data
+contracts (<code>ConsensusInput</code>, <code>ConsensusResult</code>, <code>ConsensusConfig</code>)
+live in <code>MassFlow.models</code>. See the <a href="../similarity/">Similarity page</a>
+for the full engine family (consensus, cascade, router).</p>
+</div>
+
+
+<div class="doc doc-object doc-class">
+
+
+
+<h2 id="MassFlow.similarity.ConsensusEngine" class="doc doc-heading">
+            <span class="doc doc-object-name doc-class-name">MassFlow.similarity.ConsensusEngine</span>
+
+
+<a href="#MassFlow.similarity.ConsensusEngine" class="headerlink" title="Permanent link">&para;</a></h2>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">ConsensusEngine</span><span class="p">(</span><span class="n">config</span><span class="p">:</span> <span class="n">SimilarityConfig</span><span class="p">)</span>
+</span></code></pre></div>
+
+    <div class="doc doc-contents first">
+            <p class="doc doc-class-bases">
+              Bases: <code><span title="MassFlow.similarity._MLEngineBase">_MLEngineBase</span></code></p>
+
+
+
+        <p>Consensus scoring engine combining multiple similarity scores.</p>
+<p>Computes scores from multiple underlying engines (e.g., cosine, spec2vec,
+ms2deepscore) and produces a weighted consensus score. This is designed to
+improve annotation confidence by leveraging orthogonal scoring approaches.</p>
+<p>Requires: <code>pip install massflow-msms[ml]</code></p>
+
+
+
+
+
+
+
+
+                  <details class="mkdocstrings-source">
+                    <summary>Source code in <code>src/MassFlow/similarity.py</code></summary>
+                    <div class="language-python highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-3204">3204</a></span>
+<span class="normal"><a href="#__codelineno-0-3205">3205</a></span>
+<span class="normal"><a href="#__codelineno-0-3206">3206</a></span>
+<span class="normal"><a href="#__codelineno-0-3207">3207</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-0-3204"><a id="__codelineno-0-3204" name="__codelineno-0-3204"></a><span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">config</span><span class="p">:</span> <span class="n">SimilarityConfig</span><span class="p">):</span>
+</span><span id="__span-0-3205"><a id="__codelineno-0-3205" name="__codelineno-0-3205"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">config</span> <span class="o">=</span> <span class="n">config</span>
+</span><span id="__span-0-3206"><a id="__codelineno-0-3206" name="__codelineno-0-3206"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">_check_dependencies</span><span class="p">()</span>
+</span><span id="__span-0-3207"><a id="__codelineno-0-3207" name="__codelineno-0-3207"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">_build_model</span><span class="p">()</span>
+</span></code></pre></div></td></tr></table></div>
+                  </details>
+
+
+
+<div class="doc doc-children">
+
+
+
+
+
+
+
+<div class="doc doc-object doc-attribute">
+
+
+
+<h3 id="MassFlow.similarity.ConsensusEngine.degraded_mode_flags" class="doc doc-heading">
+            <span class="doc doc-object-name doc-attribute-name">degraded_mode_flags</span>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-property"><code>property</code></small>
+  </span>
+
+<a href="#MassFlow.similarity.ConsensusEngine.degraded_mode_flags" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">degraded_mode_flags</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>
+</span></code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Degradation flags recorded by the most recent <code>search()</code> call.</p>
+<p>Values: <code>consensus_subengine_failed:&lt;algo&gt;</code> for each sub-engine
+that raised during the last search, and
+<code>consensus_all_subengines_failed</code> when every sub-engine failed and
+the engine fell back to modified_cosine. Degradation flags reported
+by participating sub-engines and any fallback engine (for example
+<code>cosine_undefined_pairs</code>) are propagated unchanged.</p>
+
+    </div>
+
+</div>
+
+
+
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="MassFlow.similarity.ConsensusEngine.batch_score" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">batch_score</span>
+
+
+<a href="#MassFlow.similarity.ConsensusEngine.batch_score" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">batch_score</span><span class="p">(</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n">query_spectra</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Spectrum</span><span class="p">],</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="n">reference_spectra</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Spectrum</span><span class="p">],</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
+</span></code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Score pre-formed query--reference pairs via consensus.</p>
+<p>Delegates to each sub-engine and returns a weighted-consensus
+score per pair.</p>
+
+
+            <details class="mkdocstrings-source">
+              <summary>Source code in <code>src/MassFlow/similarity.py</code></summary>
+              <div class="language-python highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-3755">3755</a></span>
+<span class="normal"><a href="#__codelineno-0-3756">3756</a></span>
+<span class="normal"><a href="#__codelineno-0-3757">3757</a></span>
+<span class="normal"><a href="#__codelineno-0-3758">3758</a></span>
+<span class="normal"><a href="#__codelineno-0-3759">3759</a></span>
+<span class="normal"><a href="#__codelineno-0-3760">3760</a></span>
+<span class="normal"><a href="#__codelineno-0-3761">3761</a></span>
+<span class="normal"><a href="#__codelineno-0-3762">3762</a></span>
+<span class="normal"><a href="#__codelineno-0-3763">3763</a></span>
+<span class="normal"><a href="#__codelineno-0-3764">3764</a></span>
+<span class="normal"><a href="#__codelineno-0-3765">3765</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-0-3755"><a id="__codelineno-0-3755" name="__codelineno-0-3755"></a><span class="k">def</span><span class="w"> </span><span class="nf">batch_score</span><span class="p">(</span>
+</span><span id="__span-0-3756"><a id="__codelineno-0-3756" name="__codelineno-0-3756"></a>    <span class="bp">self</span><span class="p">,</span>
+</span><span id="__span-0-3757"><a id="__codelineno-0-3757" name="__codelineno-0-3757"></a>    <span class="n">query_spectra</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Spectrum</span><span class="p">],</span>
+</span><span id="__span-0-3758"><a id="__codelineno-0-3758" name="__codelineno-0-3758"></a>    <span class="n">reference_spectra</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Spectrum</span><span class="p">],</span>
+</span><span id="__span-0-3759"><a id="__codelineno-0-3759" name="__codelineno-0-3759"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+</span><span id="__span-0-3760"><a id="__codelineno-0-3760" name="__codelineno-0-3760"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Score pre-formed query--reference pairs via consensus.</span>
+</span><span id="__span-0-3761"><a id="__codelineno-0-3761" name="__codelineno-0-3761"></a>
+</span><span id="__span-0-3762"><a id="__codelineno-0-3762" name="__codelineno-0-3762"></a><span class="sd">    Delegates to each sub-engine and returns a weighted-consensus</span>
+</span><span id="__span-0-3763"><a id="__codelineno-0-3763" name="__codelineno-0-3763"></a><span class="sd">    score per pair.</span>
+</span><span id="__span-0-3764"><a id="__codelineno-0-3764" name="__codelineno-0-3764"></a><span class="sd">    &quot;&quot;&quot;</span>
+</span><span id="__span-0-3765"><a id="__codelineno-0-3765" name="__codelineno-0-3765"></a>    <span class="k">return</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="n">batch_score</span><span class="p">(</span><span class="n">query_spectra</span><span class="p">,</span> <span class="n">reference_spectra</span><span class="p">)</span>
+</span></code></pre></div></td></tr></table></div>
+            </details>
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="MassFlow.similarity.ConsensusEngine.load_model" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">load_model</span>
+
+
+<a href="#MassFlow.similarity.ConsensusEngine.load_model" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">load_model</span><span class="p">(</span><span class="n">model_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span>
+</span></code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Load model weights for all sub-engines.</p>
+<p>Calls <code>load_model</code> on each sub-engine in turn.  Failures are
+logged but do not prevent other sub-engines from loading.</p>
+
+
+            <details class="mkdocstrings-source">
+              <summary>Source code in <code>src/MassFlow/similarity.py</code></summary>
+              <div class="language-python highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-3767">3767</a></span>
+<span class="normal"><a href="#__codelineno-0-3768">3768</a></span>
+<span class="normal"><a href="#__codelineno-0-3769">3769</a></span>
+<span class="normal"><a href="#__codelineno-0-3770">3770</a></span>
+<span class="normal"><a href="#__codelineno-0-3771">3771</a></span>
+<span class="normal"><a href="#__codelineno-0-3772">3772</a></span>
+<span class="normal"><a href="#__codelineno-0-3773">3773</a></span>
+<span class="normal"><a href="#__codelineno-0-3774">3774</a></span>
+<span class="normal"><a href="#__codelineno-0-3775">3775</a></span>
+<span class="normal"><a href="#__codelineno-0-3776">3776</a></span>
+<span class="normal"><a href="#__codelineno-0-3777">3777</a></span>
+<span class="normal"><a href="#__codelineno-0-3778">3778</a></span>
+<span class="normal"><a href="#__codelineno-0-3779">3779</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-0-3767"><a id="__codelineno-0-3767" name="__codelineno-0-3767"></a><span class="k">def</span><span class="w"> </span><span class="nf">load_model</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="__span-0-3768"><a id="__codelineno-0-3768" name="__codelineno-0-3768"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Load model weights for all sub-engines.</span>
+</span><span id="__span-0-3769"><a id="__codelineno-0-3769" name="__codelineno-0-3769"></a>
+</span><span id="__span-0-3770"><a id="__codelineno-0-3770" name="__codelineno-0-3770"></a><span class="sd">    Calls ``load_model`` on each sub-engine in turn.  Failures are</span>
+</span><span id="__span-0-3771"><a id="__codelineno-0-3771" name="__codelineno-0-3771"></a><span class="sd">    logged but do not prevent other sub-engines from loading.</span>
+</span><span id="__span-0-3772"><a id="__codelineno-0-3772" name="__codelineno-0-3772"></a><span class="sd">    &quot;&quot;&quot;</span>
+</span><span id="__span-0-3773"><a id="__codelineno-0-3773" name="__codelineno-0-3773"></a>    <span class="k">for</span> <span class="n">algo</span><span class="p">,</span> <span class="n">engine</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sub_engines</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+</span><span id="__span-0-3774"><a id="__codelineno-0-3774" name="__codelineno-0-3774"></a>        <span class="k">try</span><span class="p">:</span>
+</span><span id="__span-0-3775"><a id="__codelineno-0-3775" name="__codelineno-0-3775"></a>            <span class="n">engine</span><span class="o">.</span><span class="n">load_model</span><span class="p">(</span><span class="n">model_path</span><span class="p">)</span>
+</span><span id="__span-0-3776"><a id="__codelineno-0-3776" name="__codelineno-0-3776"></a>        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span id="__span-0-3777"><a id="__codelineno-0-3777" name="__codelineno-0-3777"></a>            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+</span><span id="__span-0-3778"><a id="__codelineno-0-3778" name="__codelineno-0-3778"></a>                <span class="s2">&quot;Failed to load model for sub-engine &#39;</span><span class="si">%s</span><span class="s2">&#39;: </span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">algo</span><span class="p">,</span> <span class="n">exc</span>
+</span><span id="__span-0-3779"><a id="__codelineno-0-3779" name="__codelineno-0-3779"></a>            <span class="p">)</span>
+</span></code></pre></div></td></tr></table></div>
+            </details>
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
+<h3 id="MassFlow.similarity.ConsensusEngine.search" class="doc doc-heading">
+            <span class="doc doc-object-name doc-function-name">search</span>
+
+
+<a href="#MassFlow.similarity.ConsensusEngine.search" class="headerlink" title="Permanent link">&para;</a></h3>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">search</span><span class="p">(</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>    <span class="n">query_spectra</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Spectrum</span><span class="p">],</span>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>    <span class="n">reference_spectra</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Spectrum</span><span class="p">],</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>    <span class="n">min_score</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>    <span class="n">top_n</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>    <span class="n">include_decoys</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    <span class="n">ref_precursor_mzs</span><span class="p">:</span> <span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    <span class="n">ref_is_decoy</span><span class="p">:</span> <span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    <span class="n">decoy_min_relative_intensity</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>    <span class="n">decoy_mz_shift_da</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">SearchResult</span><span class="p">]</span>
+</span></code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Run consensus similarity search across configured sub-engines.</p>
+<p>Each sub-engine scores the query-reference pairs independently.
+Results are aggregated per <code>(query_id, reference_id)</code> and a
+weighted-average consensus score is computed.  A pair is retained
+only when every participating (non-failed) sub-engine evaluated it,
+and at least <code>consensus_min_engines</code> engines participated. A pair a
+sub-engine did not evaluate (e.g. outside cosine's MS1 window) is
+ineligible: it is neither scored 0.0 nor re-weighted away.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Type</th>
+          <th>Description</th>
+          <th>Default</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                <code>query_spectra</code>
+            </td>
+            <td>
+                  <code><span title="typing.List">List</span>[<span title="matchms.Spectrum">Spectrum</span>]</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Experimental spectra to annotate.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>reference_spectra</code>
+            </td>
+            <td>
+                  <code><span title="typing.Iterable">Iterable</span>[<span title="matchms.Spectrum">Spectrum</span>]</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Reference library spectra.</p>
+              </div>
+            </td>
+            <td>
+                <em>required</em>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>min_score</code>
+            </td>
+            <td>
+                  <code><span title="float">float</span> or None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Override for the final consensus-score threshold.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>top_n</code>
+            </td>
+            <td>
+                  <code><span title="int">int</span> or None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Maximum hits per query after consensus aggregation.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>include_decoys</code>
+            </td>
+            <td>
+                  <code><span title="bool">bool</span></code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Whether sub-engines should generate and score decoys.</p>
+              </div>
+            </td>
+            <td>
+                  <code>True</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>ref_precursor_mzs</code>
+            </td>
+            <td>
+                  <code><span title="numpy.ndarray">ndarray</span> or None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Pre-computed reference precursor m/z array (passed through).</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>ref_is_decoy</code>
+            </td>
+            <td>
+                  <code><span title="numpy.ndarray">ndarray</span> or None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Pre-computed reference decoy flags (passed through).</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>decoy_min_relative_intensity</code>
+            </td>
+            <td>
+                  <code><span title="float">float</span> or None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Decoy noise floor passed through to sub-engines that generate
+decoys (see :meth:<code>SimilarityEngine.search</code>).</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+          <tr class="doc-section-item">
+            <td>
+                <code>decoy_mz_shift_da</code>
+            </td>
+            <td>
+                  <code><span title="float">float</span> or None</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Decoy m/z jitter passed through to sub-engines that generate
+decoys.</p>
+              </div>
+            </td>
+            <td>
+                  <code>None</code>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+    <p><span class="doc-section-title">Returns:</span></p>
+    <table>
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Description</th>
+        </tr>
+      </thead>
+      <tbody>
+          <tr class="doc-section-item">
+            <td>
+                  <code><span title="typing.List">List</span>[<span title="MassFlow.similarity.SearchResult">SearchResult</span>]</code>
+            </td>
+            <td>
+              <div class="doc-md-description">
+                <p>Aggregated and weighted consensus results.</p>
+              </div>
+            </td>
+          </tr>
+      </tbody>
+    </table>
+
+
+            <details class="mkdocstrings-source">
+              <summary>Source code in <code>src/MassFlow/similarity.py</code></summary>
+              <div class="language-python highlight"><table class="highlighttable"><tr><td class="linenos"><div class="linenodiv"><pre><span></span><span class="normal"><a href="#__codelineno-0-3520">3520</a></span>
+<span class="normal"><a href="#__codelineno-0-3521">3521</a></span>
+<span class="normal"><a href="#__codelineno-0-3522">3522</a></span>
+<span class="normal"><a href="#__codelineno-0-3523">3523</a></span>
+<span class="normal"><a href="#__codelineno-0-3524">3524</a></span>
+<span class="normal"><a href="#__codelineno-0-3525">3525</a></span>
+<span class="normal"><a href="#__codelineno-0-3526">3526</a></span>
+<span class="normal"><a href="#__codelineno-0-3527">3527</a></span>
+<span class="normal"><a href="#__codelineno-0-3528">3528</a></span>
+<span class="normal"><a href="#__codelineno-0-3529">3529</a></span>
+<span class="normal"><a href="#__codelineno-0-3530">3530</a></span>
+<span class="normal"><a href="#__codelineno-0-3531">3531</a></span>
+<span class="normal"><a href="#__codelineno-0-3532">3532</a></span>
+<span class="normal"><a href="#__codelineno-0-3533">3533</a></span>
+<span class="normal"><a href="#__codelineno-0-3534">3534</a></span>
+<span class="normal"><a href="#__codelineno-0-3535">3535</a></span>
+<span class="normal"><a href="#__codelineno-0-3536">3536</a></span>
+<span class="normal"><a href="#__codelineno-0-3537">3537</a></span>
+<span class="normal"><a href="#__codelineno-0-3538">3538</a></span>
+<span class="normal"><a href="#__codelineno-0-3539">3539</a></span>
+<span class="normal"><a href="#__codelineno-0-3540">3540</a></span>
+<span class="normal"><a href="#__codelineno-0-3541">3541</a></span>
+<span class="normal"><a href="#__codelineno-0-3542">3542</a></span>
+<span class="normal"><a href="#__codelineno-0-3543">3543</a></span>
+<span class="normal"><a href="#__codelineno-0-3544">3544</a></span>
+<span class="normal"><a href="#__codelineno-0-3545">3545</a></span>
+<span class="normal"><a href="#__codelineno-0-3546">3546</a></span>
+<span class="normal"><a href="#__codelineno-0-3547">3547</a></span>
+<span class="normal"><a href="#__codelineno-0-3548">3548</a></span>
+<span class="normal"><a href="#__codelineno-0-3549">3549</a></span>
+<span class="normal"><a href="#__codelineno-0-3550">3550</a></span>
+<span class="normal"><a href="#__codelineno-0-3551">3551</a></span>
+<span class="normal"><a href="#__codelineno-0-3552">3552</a></span>
+<span class="normal"><a href="#__codelineno-0-3553">3553</a></span>
+<span class="normal"><a href="#__codelineno-0-3554">3554</a></span>
+<span class="normal"><a href="#__codelineno-0-3555">3555</a></span>
+<span class="normal"><a href="#__codelineno-0-3556">3556</a></span>
+<span class="normal"><a href="#__codelineno-0-3557">3557</a></span>
+<span class="normal"><a href="#__codelineno-0-3558">3558</a></span>
+<span class="normal"><a href="#__codelineno-0-3559">3559</a></span>
+<span class="normal"><a href="#__codelineno-0-3560">3560</a></span>
+<span class="normal"><a href="#__codelineno-0-3561">3561</a></span>
+<span class="normal"><a href="#__codelineno-0-3562">3562</a></span>
+<span class="normal"><a href="#__codelineno-0-3563">3563</a></span>
+<span class="normal"><a href="#__codelineno-0-3564">3564</a></span>
+<span class="normal"><a href="#__codelineno-0-3565">3565</a></span>
+<span class="normal"><a href="#__codelineno-0-3566">3566</a></span>
+<span class="normal"><a href="#__codelineno-0-3567">3567</a></span>
+<span class="normal"><a href="#__codelineno-0-3568">3568</a></span>
+<span class="normal"><a href="#__codelineno-0-3569">3569</a></span>
+<span class="normal"><a href="#__codelineno-0-3570">3570</a></span>
+<span class="normal"><a href="#__codelineno-0-3571">3571</a></span>
+<span class="normal"><a href="#__codelineno-0-3572">3572</a></span>
+<span class="normal"><a href="#__codelineno-0-3573">3573</a></span>
+<span class="normal"><a href="#__codelineno-0-3574">3574</a></span>
+<span class="normal"><a href="#__codelineno-0-3575">3575</a></span>
+<span class="normal"><a href="#__codelineno-0-3576">3576</a></span>
+<span class="normal"><a href="#__codelineno-0-3577">3577</a></span>
+<span class="normal"><a href="#__codelineno-0-3578">3578</a></span>
+<span class="normal"><a href="#__codelineno-0-3579">3579</a></span>
+<span class="normal"><a href="#__codelineno-0-3580">3580</a></span>
+<span class="normal"><a href="#__codelineno-0-3581">3581</a></span>
+<span class="normal"><a href="#__codelineno-0-3582">3582</a></span>
+<span class="normal"><a href="#__codelineno-0-3583">3583</a></span>
+<span class="normal"><a href="#__codelineno-0-3584">3584</a></span>
+<span class="normal"><a href="#__codelineno-0-3585">3585</a></span>
+<span class="normal"><a href="#__codelineno-0-3586">3586</a></span>
+<span class="normal"><a href="#__codelineno-0-3587">3587</a></span>
+<span class="normal"><a href="#__codelineno-0-3588">3588</a></span>
+<span class="normal"><a href="#__codelineno-0-3589">3589</a></span>
+<span class="normal"><a href="#__codelineno-0-3590">3590</a></span>
+<span class="normal"><a href="#__codelineno-0-3591">3591</a></span>
+<span class="normal"><a href="#__codelineno-0-3592">3592</a></span>
+<span class="normal"><a href="#__codelineno-0-3593">3593</a></span>
+<span class="normal"><a href="#__codelineno-0-3594">3594</a></span>
+<span class="normal"><a href="#__codelineno-0-3595">3595</a></span>
+<span class="normal"><a href="#__codelineno-0-3596">3596</a></span>
+<span class="normal"><a href="#__codelineno-0-3597">3597</a></span>
+<span class="normal"><a href="#__codelineno-0-3598">3598</a></span>
+<span class="normal"><a href="#__codelineno-0-3599">3599</a></span>
+<span class="normal"><a href="#__codelineno-0-3600">3600</a></span>
+<span class="normal"><a href="#__codelineno-0-3601">3601</a></span>
+<span class="normal"><a href="#__codelineno-0-3602">3602</a></span>
+<span class="normal"><a href="#__codelineno-0-3603">3603</a></span>
+<span class="normal"><a href="#__codelineno-0-3604">3604</a></span>
+<span class="normal"><a href="#__codelineno-0-3605">3605</a></span>
+<span class="normal"><a href="#__codelineno-0-3606">3606</a></span>
+<span class="normal"><a href="#__codelineno-0-3607">3607</a></span>
+<span class="normal"><a href="#__codelineno-0-3608">3608</a></span>
+<span class="normal"><a href="#__codelineno-0-3609">3609</a></span>
+<span class="normal"><a href="#__codelineno-0-3610">3610</a></span>
+<span class="normal"><a href="#__codelineno-0-3611">3611</a></span>
+<span class="normal"><a href="#__codelineno-0-3612">3612</a></span>
+<span class="normal"><a href="#__codelineno-0-3613">3613</a></span>
+<span class="normal"><a href="#__codelineno-0-3614">3614</a></span>
+<span class="normal"><a href="#__codelineno-0-3615">3615</a></span>
+<span class="normal"><a href="#__codelineno-0-3616">3616</a></span>
+<span class="normal"><a href="#__codelineno-0-3617">3617</a></span>
+<span class="normal"><a href="#__codelineno-0-3618">3618</a></span>
+<span class="normal"><a href="#__codelineno-0-3619">3619</a></span>
+<span class="normal"><a href="#__codelineno-0-3620">3620</a></span>
+<span class="normal"><a href="#__codelineno-0-3621">3621</a></span>
+<span class="normal"><a href="#__codelineno-0-3622">3622</a></span>
+<span class="normal"><a href="#__codelineno-0-3623">3623</a></span>
+<span class="normal"><a href="#__codelineno-0-3624">3624</a></span>
+<span class="normal"><a href="#__codelineno-0-3625">3625</a></span>
+<span class="normal"><a href="#__codelineno-0-3626">3626</a></span>
+<span class="normal"><a href="#__codelineno-0-3627">3627</a></span>
+<span class="normal"><a href="#__codelineno-0-3628">3628</a></span>
+<span class="normal"><a href="#__codelineno-0-3629">3629</a></span>
+<span class="normal"><a href="#__codelineno-0-3630">3630</a></span>
+<span class="normal"><a href="#__codelineno-0-3631">3631</a></span>
+<span class="normal"><a href="#__codelineno-0-3632">3632</a></span>
+<span class="normal"><a href="#__codelineno-0-3633">3633</a></span>
+<span class="normal"><a href="#__codelineno-0-3634">3634</a></span>
+<span class="normal"><a href="#__codelineno-0-3635">3635</a></span>
+<span class="normal"><a href="#__codelineno-0-3636">3636</a></span>
+<span class="normal"><a href="#__codelineno-0-3637">3637</a></span>
+<span class="normal"><a href="#__codelineno-0-3638">3638</a></span>
+<span class="normal"><a href="#__codelineno-0-3639">3639</a></span>
+<span class="normal"><a href="#__codelineno-0-3640">3640</a></span>
+<span class="normal"><a href="#__codelineno-0-3641">3641</a></span>
+<span class="normal"><a href="#__codelineno-0-3642">3642</a></span>
+<span class="normal"><a href="#__codelineno-0-3643">3643</a></span>
+<span class="normal"><a href="#__codelineno-0-3644">3644</a></span>
+<span class="normal"><a href="#__codelineno-0-3645">3645</a></span>
+<span class="normal"><a href="#__codelineno-0-3646">3646</a></span>
+<span class="normal"><a href="#__codelineno-0-3647">3647</a></span>
+<span class="normal"><a href="#__codelineno-0-3648">3648</a></span>
+<span class="normal"><a href="#__codelineno-0-3649">3649</a></span>
+<span class="normal"><a href="#__codelineno-0-3650">3650</a></span>
+<span class="normal"><a href="#__codelineno-0-3651">3651</a></span>
+<span class="normal"><a href="#__codelineno-0-3652">3652</a></span>
+<span class="normal"><a href="#__codelineno-0-3653">3653</a></span>
+<span class="normal"><a href="#__codelineno-0-3654">3654</a></span>
+<span class="normal"><a href="#__codelineno-0-3655">3655</a></span>
+<span class="normal"><a href="#__codelineno-0-3656">3656</a></span>
+<span class="normal"><a href="#__codelineno-0-3657">3657</a></span>
+<span class="normal"><a href="#__codelineno-0-3658">3658</a></span>
+<span class="normal"><a href="#__codelineno-0-3659">3659</a></span>
+<span class="normal"><a href="#__codelineno-0-3660">3660</a></span>
+<span class="normal"><a href="#__codelineno-0-3661">3661</a></span>
+<span class="normal"><a href="#__codelineno-0-3662">3662</a></span>
+<span class="normal"><a href="#__codelineno-0-3663">3663</a></span>
+<span class="normal"><a href="#__codelineno-0-3664">3664</a></span>
+<span class="normal"><a href="#__codelineno-0-3665">3665</a></span>
+<span class="normal"><a href="#__codelineno-0-3666">3666</a></span>
+<span class="normal"><a href="#__codelineno-0-3667">3667</a></span>
+<span class="normal"><a href="#__codelineno-0-3668">3668</a></span>
+<span class="normal"><a href="#__codelineno-0-3669">3669</a></span>
+<span class="normal"><a href="#__codelineno-0-3670">3670</a></span>
+<span class="normal"><a href="#__codelineno-0-3671">3671</a></span>
+<span class="normal"><a href="#__codelineno-0-3672">3672</a></span>
+<span class="normal"><a href="#__codelineno-0-3673">3673</a></span>
+<span class="normal"><a href="#__codelineno-0-3674">3674</a></span>
+<span class="normal"><a href="#__codelineno-0-3675">3675</a></span>
+<span class="normal"><a href="#__codelineno-0-3676">3676</a></span>
+<span class="normal"><a href="#__codelineno-0-3677">3677</a></span>
+<span class="normal"><a href="#__codelineno-0-3678">3678</a></span>
+<span class="normal"><a href="#__codelineno-0-3679">3679</a></span>
+<span class="normal"><a href="#__codelineno-0-3680">3680</a></span>
+<span class="normal"><a href="#__codelineno-0-3681">3681</a></span>
+<span class="normal"><a href="#__codelineno-0-3682">3682</a></span>
+<span class="normal"><a href="#__codelineno-0-3683">3683</a></span>
+<span class="normal"><a href="#__codelineno-0-3684">3684</a></span>
+<span class="normal"><a href="#__codelineno-0-3685">3685</a></span>
+<span class="normal"><a href="#__codelineno-0-3686">3686</a></span>
+<span class="normal"><a href="#__codelineno-0-3687">3687</a></span>
+<span class="normal"><a href="#__codelineno-0-3688">3688</a></span>
+<span class="normal"><a href="#__codelineno-0-3689">3689</a></span>
+<span class="normal"><a href="#__codelineno-0-3690">3690</a></span>
+<span class="normal"><a href="#__codelineno-0-3691">3691</a></span>
+<span class="normal"><a href="#__codelineno-0-3692">3692</a></span>
+<span class="normal"><a href="#__codelineno-0-3693">3693</a></span>
+<span class="normal"><a href="#__codelineno-0-3694">3694</a></span>
+<span class="normal"><a href="#__codelineno-0-3695">3695</a></span>
+<span class="normal"><a href="#__codelineno-0-3696">3696</a></span>
+<span class="normal"><a href="#__codelineno-0-3697">3697</a></span>
+<span class="normal"><a href="#__codelineno-0-3698">3698</a></span>
+<span class="normal"><a href="#__codelineno-0-3699">3699</a></span>
+<span class="normal"><a href="#__codelineno-0-3700">3700</a></span>
+<span class="normal"><a href="#__codelineno-0-3701">3701</a></span>
+<span class="normal"><a href="#__codelineno-0-3702">3702</a></span>
+<span class="normal"><a href="#__codelineno-0-3703">3703</a></span>
+<span class="normal"><a href="#__codelineno-0-3704">3704</a></span>
+<span class="normal"><a href="#__codelineno-0-3705">3705</a></span>
+<span class="normal"><a href="#__codelineno-0-3706">3706</a></span>
+<span class="normal"><a href="#__codelineno-0-3707">3707</a></span>
+<span class="normal"><a href="#__codelineno-0-3708">3708</a></span>
+<span class="normal"><a href="#__codelineno-0-3709">3709</a></span>
+<span class="normal"><a href="#__codelineno-0-3710">3710</a></span>
+<span class="normal"><a href="#__codelineno-0-3711">3711</a></span>
+<span class="normal"><a href="#__codelineno-0-3712">3712</a></span>
+<span class="normal"><a href="#__codelineno-0-3713">3713</a></span>
+<span class="normal"><a href="#__codelineno-0-3714">3714</a></span>
+<span class="normal"><a href="#__codelineno-0-3715">3715</a></span>
+<span class="normal"><a href="#__codelineno-0-3716">3716</a></span>
+<span class="normal"><a href="#__codelineno-0-3717">3717</a></span>
+<span class="normal"><a href="#__codelineno-0-3718">3718</a></span>
+<span class="normal"><a href="#__codelineno-0-3719">3719</a></span>
+<span class="normal"><a href="#__codelineno-0-3720">3720</a></span>
+<span class="normal"><a href="#__codelineno-0-3721">3721</a></span>
+<span class="normal"><a href="#__codelineno-0-3722">3722</a></span>
+<span class="normal"><a href="#__codelineno-0-3723">3723</a></span>
+<span class="normal"><a href="#__codelineno-0-3724">3724</a></span>
+<span class="normal"><a href="#__codelineno-0-3725">3725</a></span>
+<span class="normal"><a href="#__codelineno-0-3726">3726</a></span>
+<span class="normal"><a href="#__codelineno-0-3727">3727</a></span>
+<span class="normal"><a href="#__codelineno-0-3728">3728</a></span>
+<span class="normal"><a href="#__codelineno-0-3729">3729</a></span>
+<span class="normal"><a href="#__codelineno-0-3730">3730</a></span>
+<span class="normal"><a href="#__codelineno-0-3731">3731</a></span>
+<span class="normal"><a href="#__codelineno-0-3732">3732</a></span>
+<span class="normal"><a href="#__codelineno-0-3733">3733</a></span>
+<span class="normal"><a href="#__codelineno-0-3734">3734</a></span>
+<span class="normal"><a href="#__codelineno-0-3735">3735</a></span>
+<span class="normal"><a href="#__codelineno-0-3736">3736</a></span>
+<span class="normal"><a href="#__codelineno-0-3737">3737</a></span>
+<span class="normal"><a href="#__codelineno-0-3738">3738</a></span>
+<span class="normal"><a href="#__codelineno-0-3739">3739</a></span>
+<span class="normal"><a href="#__codelineno-0-3740">3740</a></span>
+<span class="normal"><a href="#__codelineno-0-3741">3741</a></span>
+<span class="normal"><a href="#__codelineno-0-3742">3742</a></span>
+<span class="normal"><a href="#__codelineno-0-3743">3743</a></span>
+<span class="normal"><a href="#__codelineno-0-3744">3744</a></span>
+<span class="normal"><a href="#__codelineno-0-3745">3745</a></span>
+<span class="normal"><a href="#__codelineno-0-3746">3746</a></span>
+<span class="normal"><a href="#__codelineno-0-3747">3747</a></span>
+<span class="normal"><a href="#__codelineno-0-3748">3748</a></span>
+<span class="normal"><a href="#__codelineno-0-3749">3749</a></span>
+<span class="normal"><a href="#__codelineno-0-3750">3750</a></span>
+<span class="normal"><a href="#__codelineno-0-3751">3751</a></span>
+<span class="normal"><a href="#__codelineno-0-3752">3752</a></span>
+<span class="normal"><a href="#__codelineno-0-3753">3753</a></span></pre></div></td><td class="code"><div><pre><span></span><code><span id="__span-0-3520"><a id="__codelineno-0-3520" name="__codelineno-0-3520"></a><span class="k">def</span><span class="w"> </span><span class="nf">search</span><span class="p">(</span>
+</span><span id="__span-0-3521"><a id="__codelineno-0-3521" name="__codelineno-0-3521"></a>    <span class="bp">self</span><span class="p">,</span>
+</span><span id="__span-0-3522"><a id="__codelineno-0-3522" name="__codelineno-0-3522"></a>    <span class="n">query_spectra</span><span class="p">:</span> <span class="n">List</span><span class="p">[</span><span class="n">Spectrum</span><span class="p">],</span>
+</span><span id="__span-0-3523"><a id="__codelineno-0-3523" name="__codelineno-0-3523"></a>    <span class="n">reference_spectra</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Spectrum</span><span class="p">],</span>
+</span><span id="__span-0-3524"><a id="__codelineno-0-3524" name="__codelineno-0-3524"></a>    <span class="n">min_score</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="__span-0-3525"><a id="__codelineno-0-3525" name="__codelineno-0-3525"></a>    <span class="n">top_n</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="__span-0-3526"><a id="__codelineno-0-3526" name="__codelineno-0-3526"></a>    <span class="n">include_decoys</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+</span><span id="__span-0-3527"><a id="__codelineno-0-3527" name="__codelineno-0-3527"></a>    <span class="n">ref_precursor_mzs</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="__span-0-3528"><a id="__codelineno-0-3528" name="__codelineno-0-3528"></a>    <span class="n">ref_is_decoy</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="__span-0-3529"><a id="__codelineno-0-3529" name="__codelineno-0-3529"></a>    <span class="n">decoy_min_relative_intensity</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="__span-0-3530"><a id="__codelineno-0-3530" name="__codelineno-0-3530"></a>    <span class="n">decoy_mz_shift_da</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+</span><span id="__span-0-3531"><a id="__codelineno-0-3531" name="__codelineno-0-3531"></a><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">List</span><span class="p">[</span><span class="n">SearchResult</span><span class="p">]:</span>
+</span><span id="__span-0-3532"><a id="__codelineno-0-3532" name="__codelineno-0-3532"></a><span class="w">    </span><span class="sd">&quot;&quot;&quot;Run consensus similarity search across configured sub-engines.</span>
+</span><span id="__span-0-3533"><a id="__codelineno-0-3533" name="__codelineno-0-3533"></a>
+</span><span id="__span-0-3534"><a id="__codelineno-0-3534" name="__codelineno-0-3534"></a><span class="sd">    Each sub-engine scores the query-reference pairs independently.</span>
+</span><span id="__span-0-3535"><a id="__codelineno-0-3535" name="__codelineno-0-3535"></a><span class="sd">    Results are aggregated per ``(query_id, reference_id)`` and a</span>
+</span><span id="__span-0-3536"><a id="__codelineno-0-3536" name="__codelineno-0-3536"></a><span class="sd">    weighted-average consensus score is computed.  A pair is retained</span>
+</span><span id="__span-0-3537"><a id="__codelineno-0-3537" name="__codelineno-0-3537"></a><span class="sd">    only when every participating (non-failed) sub-engine evaluated it,</span>
+</span><span id="__span-0-3538"><a id="__codelineno-0-3538" name="__codelineno-0-3538"></a><span class="sd">    and at least ``consensus_min_engines`` engines participated. A pair a</span>
+</span><span id="__span-0-3539"><a id="__codelineno-0-3539" name="__codelineno-0-3539"></a><span class="sd">    sub-engine did not evaluate (e.g. outside cosine&#39;s MS1 window) is</span>
+</span><span id="__span-0-3540"><a id="__codelineno-0-3540" name="__codelineno-0-3540"></a><span class="sd">    ineligible: it is neither scored 0.0 nor re-weighted away.</span>
+</span><span id="__span-0-3541"><a id="__codelineno-0-3541" name="__codelineno-0-3541"></a>
+</span><span id="__span-0-3542"><a id="__codelineno-0-3542" name="__codelineno-0-3542"></a><span class="sd">    Parameters</span>
+</span><span id="__span-0-3543"><a id="__codelineno-0-3543" name="__codelineno-0-3543"></a><span class="sd">    ----------</span>
+</span><span id="__span-0-3544"><a id="__codelineno-0-3544" name="__codelineno-0-3544"></a><span class="sd">    query_spectra : List[matchms.Spectrum]</span>
+</span><span id="__span-0-3545"><a id="__codelineno-0-3545" name="__codelineno-0-3545"></a><span class="sd">        Experimental spectra to annotate.</span>
+</span><span id="__span-0-3546"><a id="__codelineno-0-3546" name="__codelineno-0-3546"></a><span class="sd">    reference_spectra : Iterable[matchms.Spectrum]</span>
+</span><span id="__span-0-3547"><a id="__codelineno-0-3547" name="__codelineno-0-3547"></a><span class="sd">        Reference library spectra.</span>
+</span><span id="__span-0-3548"><a id="__codelineno-0-3548" name="__codelineno-0-3548"></a><span class="sd">    min_score : float or None</span>
+</span><span id="__span-0-3549"><a id="__codelineno-0-3549" name="__codelineno-0-3549"></a><span class="sd">        Override for the final consensus-score threshold.</span>
+</span><span id="__span-0-3550"><a id="__codelineno-0-3550" name="__codelineno-0-3550"></a><span class="sd">    top_n : int or None</span>
+</span><span id="__span-0-3551"><a id="__codelineno-0-3551" name="__codelineno-0-3551"></a><span class="sd">        Maximum hits per query after consensus aggregation.</span>
+</span><span id="__span-0-3552"><a id="__codelineno-0-3552" name="__codelineno-0-3552"></a><span class="sd">    include_decoys : bool</span>
+</span><span id="__span-0-3553"><a id="__codelineno-0-3553" name="__codelineno-0-3553"></a><span class="sd">        Whether sub-engines should generate and score decoys.</span>
+</span><span id="__span-0-3554"><a id="__codelineno-0-3554" name="__codelineno-0-3554"></a><span class="sd">    ref_precursor_mzs : np.ndarray or None</span>
+</span><span id="__span-0-3555"><a id="__codelineno-0-3555" name="__codelineno-0-3555"></a><span class="sd">        Pre-computed reference precursor m/z array (passed through).</span>
+</span><span id="__span-0-3556"><a id="__codelineno-0-3556" name="__codelineno-0-3556"></a><span class="sd">    ref_is_decoy : np.ndarray or None</span>
+</span><span id="__span-0-3557"><a id="__codelineno-0-3557" name="__codelineno-0-3557"></a><span class="sd">        Pre-computed reference decoy flags (passed through).</span>
+</span><span id="__span-0-3558"><a id="__codelineno-0-3558" name="__codelineno-0-3558"></a><span class="sd">    decoy_min_relative_intensity : float or None, optional</span>
+</span><span id="__span-0-3559"><a id="__codelineno-0-3559" name="__codelineno-0-3559"></a><span class="sd">        Decoy noise floor passed through to sub-engines that generate</span>
+</span><span id="__span-0-3560"><a id="__codelineno-0-3560" name="__codelineno-0-3560"></a><span class="sd">        decoys (see :meth:`SimilarityEngine.search`).</span>
+</span><span id="__span-0-3561"><a id="__codelineno-0-3561" name="__codelineno-0-3561"></a><span class="sd">    decoy_mz_shift_da : float or None, optional</span>
+</span><span id="__span-0-3562"><a id="__codelineno-0-3562" name="__codelineno-0-3562"></a><span class="sd">        Decoy m/z jitter passed through to sub-engines that generate</span>
+</span><span id="__span-0-3563"><a id="__codelineno-0-3563" name="__codelineno-0-3563"></a><span class="sd">        decoys.</span>
+</span><span id="__span-0-3564"><a id="__codelineno-0-3564" name="__codelineno-0-3564"></a>
+</span><span id="__span-0-3565"><a id="__codelineno-0-3565" name="__codelineno-0-3565"></a><span class="sd">    Returns</span>
+</span><span id="__span-0-3566"><a id="__codelineno-0-3566" name="__codelineno-0-3566"></a><span class="sd">    -------</span>
+</span><span id="__span-0-3567"><a id="__codelineno-0-3567" name="__codelineno-0-3567"></a><span class="sd">    List[SearchResult]</span>
+</span><span id="__span-0-3568"><a id="__codelineno-0-3568" name="__codelineno-0-3568"></a><span class="sd">        Aggregated and weighted consensus results.</span>
+</span><span id="__span-0-3569"><a id="__codelineno-0-3569" name="__codelineno-0-3569"></a><span class="sd">    &quot;&quot;&quot;</span>
+</span><span id="__span-0-3570"><a id="__codelineno-0-3570" name="__codelineno-0-3570"></a>    <span class="c1"># Reset before the empty-input short-circuit so failed searches never</span>
+</span><span id="__span-0-3571"><a id="__codelineno-0-3571" name="__codelineno-0-3571"></a>    <span class="c1"># leak their degradation state into a later call.</span>
+</span><span id="__span-0-3572"><a id="__codelineno-0-3572" name="__codelineno-0-3572"></a>    <span class="bp">self</span><span class="o">.</span><span class="n">_degraded_flags</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="__span-0-3573"><a id="__codelineno-0-3573" name="__codelineno-0-3573"></a>    <span class="k">if</span> <span class="ow">not</span> <span class="n">query_spectra</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">reference_spectra</span><span class="p">:</span>
+</span><span id="__span-0-3574"><a id="__codelineno-0-3574" name="__codelineno-0-3574"></a>        <span class="k">return</span> <span class="p">[]</span>
+</span><span id="__span-0-3575"><a id="__codelineno-0-3575" name="__codelineno-0-3575"></a>
+</span><span id="__span-0-3576"><a id="__codelineno-0-3576" name="__codelineno-0-3576"></a>    <span class="n">ref_list</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">reference_spectra</span><span class="p">)</span>
+</span><span id="__span-0-3577"><a id="__codelineno-0-3577" name="__codelineno-0-3577"></a>    <span class="n">_require_reference_record_ids</span><span class="p">(</span><span class="n">ref_list</span><span class="p">,</span> <span class="n">include_decoys</span><span class="o">=</span><span class="n">include_decoys</span><span class="p">)</span>
+</span><span id="__span-0-3578"><a id="__codelineno-0-3578" name="__codelineno-0-3578"></a>    <span class="n">cutoff</span> <span class="o">=</span> <span class="n">min_score</span> <span class="k">if</span> <span class="n">min_score</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">min_score</span>
+</span><span id="__span-0-3579"><a id="__codelineno-0-3579" name="__codelineno-0-3579"></a>    <span class="n">min_engines</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">consensus_min_engines</span>
+</span><span id="__span-0-3580"><a id="__codelineno-0-3580" name="__codelineno-0-3580"></a>
+</span><span id="__span-0-3581"><a id="__codelineno-0-3581" name="__codelineno-0-3581"></a>    <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sub_engines</span><span class="p">:</span>
+</span><span id="__span-0-3582"><a id="__codelineno-0-3582" name="__codelineno-0-3582"></a>        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+</span><span id="__span-0-3583"><a id="__codelineno-0-3583" name="__codelineno-0-3583"></a>            <span class="s2">&quot;Consensus has no sub-engines; falling back to modified_cosine.&quot;</span>
+</span><span id="__span-0-3584"><a id="__codelineno-0-3584" name="__codelineno-0-3584"></a>        <span class="p">)</span>
+</span><span id="__span-0-3585"><a id="__codelineno-0-3585" name="__codelineno-0-3585"></a>        <span class="bp">self</span><span class="o">.</span><span class="n">_degraded_flags</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;consensus_all_subengines_failed&quot;</span><span class="p">)</span>
+</span><span id="__span-0-3586"><a id="__codelineno-0-3586" name="__codelineno-0-3586"></a>        <span class="n">fallback</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_fallback_engine</span><span class="p">()</span>
+</span><span id="__span-0-3587"><a id="__codelineno-0-3587" name="__codelineno-0-3587"></a>        <span class="n">fallback_results</span> <span class="o">=</span> <span class="n">fallback</span><span class="o">.</span><span class="n">search</span><span class="p">(</span>
+</span><span id="__span-0-3588"><a id="__codelineno-0-3588" name="__codelineno-0-3588"></a>            <span class="n">query_spectra</span><span class="o">=</span><span class="n">query_spectra</span><span class="p">,</span>
+</span><span id="__span-0-3589"><a id="__codelineno-0-3589" name="__codelineno-0-3589"></a>            <span class="n">reference_spectra</span><span class="o">=</span><span class="n">ref_list</span><span class="p">,</span>
+</span><span id="__span-0-3590"><a id="__codelineno-0-3590" name="__codelineno-0-3590"></a>            <span class="n">min_score</span><span class="o">=</span><span class="n">cutoff</span><span class="p">,</span>
+</span><span id="__span-0-3591"><a id="__codelineno-0-3591" name="__codelineno-0-3591"></a>            <span class="n">top_n</span><span class="o">=</span><span class="n">top_n</span><span class="p">,</span>
+</span><span id="__span-0-3592"><a id="__codelineno-0-3592" name="__codelineno-0-3592"></a>            <span class="n">include_decoys</span><span class="o">=</span><span class="n">include_decoys</span><span class="p">,</span>
+</span><span id="__span-0-3593"><a id="__codelineno-0-3593" name="__codelineno-0-3593"></a>            <span class="n">ref_precursor_mzs</span><span class="o">=</span><span class="n">ref_precursor_mzs</span><span class="p">,</span>
+</span><span id="__span-0-3594"><a id="__codelineno-0-3594" name="__codelineno-0-3594"></a>            <span class="n">ref_is_decoy</span><span class="o">=</span><span class="n">ref_is_decoy</span><span class="p">,</span>
+</span><span id="__span-0-3595"><a id="__codelineno-0-3595" name="__codelineno-0-3595"></a>            <span class="n">decoy_min_relative_intensity</span><span class="o">=</span><span class="n">decoy_min_relative_intensity</span><span class="p">,</span>
+</span><span id="__span-0-3596"><a id="__codelineno-0-3596" name="__codelineno-0-3596"></a>            <span class="n">decoy_mz_shift_da</span><span class="o">=</span><span class="n">decoy_mz_shift_da</span><span class="p">,</span>
+</span><span id="__span-0-3597"><a id="__codelineno-0-3597" name="__codelineno-0-3597"></a>        <span class="p">)</span>
+</span><span id="__span-0-3598"><a id="__codelineno-0-3598" name="__codelineno-0-3598"></a>        <span class="n">_extend_degraded_flags</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_degraded_flags</span><span class="p">,</span> <span class="n">fallback</span><span class="p">)</span>
+</span><span id="__span-0-3599"><a id="__codelineno-0-3599" name="__codelineno-0-3599"></a>        <span class="k">return</span> <span class="n">fallback_results</span>
+</span><span id="__span-0-3600"><a id="__codelineno-0-3600" name="__codelineno-0-3600"></a>
+</span><span id="__span-0-3601"><a id="__codelineno-0-3601" name="__codelineno-0-3601"></a>    <span class="c1"># ------------------------------------------------------------------</span>
+</span><span id="__span-0-3602"><a id="__codelineno-0-3602" name="__codelineno-0-3602"></a>    <span class="c1"># Phase 1: run every available sub-engine and collect raw results</span>
+</span><span id="__span-0-3603"><a id="__codelineno-0-3603" name="__codelineno-0-3603"></a>    <span class="c1"># ------------------------------------------------------------------</span>
+</span><span id="__span-0-3604"><a id="__codelineno-0-3604" name="__codelineno-0-3604"></a>    <span class="c1"># engine_results: list of (algo, weight, list of SearchResult)</span>
+</span><span id="__span-0-3605"><a id="__codelineno-0-3605" name="__codelineno-0-3605"></a>    <span class="n">engine_results</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="n">SearchResult</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="__span-0-3606"><a id="__codelineno-0-3606" name="__codelineno-0-3606"></a>    <span class="n">failed_algos</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="__span-0-3607"><a id="__codelineno-0-3607" name="__codelineno-0-3607"></a>
+</span><span id="__span-0-3608"><a id="__codelineno-0-3608" name="__codelineno-0-3608"></a>    <span class="k">for</span> <span class="n">algo</span><span class="p">,</span> <span class="n">engine</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sub_engines</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+</span><span id="__span-0-3609"><a id="__codelineno-0-3609" name="__codelineno-0-3609"></a>        <span class="n">weight</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sub_weights</span><span class="p">[</span><span class="n">algo</span><span class="p">]</span>
+</span><span id="__span-0-3610"><a id="__codelineno-0-3610" name="__codelineno-0-3610"></a>        <span class="k">try</span><span class="p">:</span>
+</span><span id="__span-0-3611"><a id="__codelineno-0-3611" name="__codelineno-0-3611"></a>            <span class="n">raw</span> <span class="o">=</span> <span class="n">engine</span><span class="o">.</span><span class="n">search</span><span class="p">(</span>
+</span><span id="__span-0-3612"><a id="__codelineno-0-3612" name="__codelineno-0-3612"></a>                <span class="n">query_spectra</span><span class="o">=</span><span class="n">query_spectra</span><span class="p">,</span>
+</span><span id="__span-0-3613"><a id="__codelineno-0-3613" name="__codelineno-0-3613"></a>                <span class="n">reference_spectra</span><span class="o">=</span><span class="n">ref_list</span><span class="p">,</span>
+</span><span id="__span-0-3614"><a id="__codelineno-0-3614" name="__codelineno-0-3614"></a>                <span class="n">min_score</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span>  <span class="c1"># collect all hits; filter later</span>
+</span><span id="__span-0-3615"><a id="__codelineno-0-3615" name="__codelineno-0-3615"></a>                <span class="n">top_n</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+</span><span id="__span-0-3616"><a id="__codelineno-0-3616" name="__codelineno-0-3616"></a>                <span class="n">include_decoys</span><span class="o">=</span><span class="n">include_decoys</span><span class="p">,</span>
+</span><span id="__span-0-3617"><a id="__codelineno-0-3617" name="__codelineno-0-3617"></a>                <span class="n">ref_precursor_mzs</span><span class="o">=</span><span class="n">ref_precursor_mzs</span><span class="p">,</span>
+</span><span id="__span-0-3618"><a id="__codelineno-0-3618" name="__codelineno-0-3618"></a>                <span class="n">ref_is_decoy</span><span class="o">=</span><span class="n">ref_is_decoy</span><span class="p">,</span>
+</span><span id="__span-0-3619"><a id="__codelineno-0-3619" name="__codelineno-0-3619"></a>                <span class="n">decoy_min_relative_intensity</span><span class="o">=</span><span class="n">decoy_min_relative_intensity</span><span class="p">,</span>
+</span><span id="__span-0-3620"><a id="__codelineno-0-3620" name="__codelineno-0-3620"></a>                <span class="n">decoy_mz_shift_da</span><span class="o">=</span><span class="n">decoy_mz_shift_da</span><span class="p">,</span>
+</span><span id="__span-0-3621"><a id="__codelineno-0-3621" name="__codelineno-0-3621"></a>            <span class="p">)</span>
+</span><span id="__span-0-3622"><a id="__codelineno-0-3622" name="__codelineno-0-3622"></a>            <span class="n">_extend_degraded_flags</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_degraded_flags</span><span class="p">,</span> <span class="n">engine</span><span class="p">)</span>
+</span><span id="__span-0-3623"><a id="__codelineno-0-3623" name="__codelineno-0-3623"></a>            <span class="n">engine_results</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">algo</span><span class="p">,</span> <span class="n">weight</span><span class="p">,</span> <span class="n">raw</span><span class="p">))</span>
+</span><span id="__span-0-3624"><a id="__codelineno-0-3624" name="__codelineno-0-3624"></a>            <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">&quot;Sub-engine &#39;</span><span class="si">%s</span><span class="s2">&#39; returned </span><span class="si">%d</span><span class="s2"> raw results.&quot;</span><span class="p">,</span> <span class="n">algo</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">raw</span><span class="p">))</span>
+</span><span id="__span-0-3625"><a id="__codelineno-0-3625" name="__codelineno-0-3625"></a>        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+</span><span id="__span-0-3626"><a id="__codelineno-0-3626" name="__codelineno-0-3626"></a>            <span class="n">failed_algos</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">algo</span><span class="p">)</span>
+</span><span id="__span-0-3627"><a id="__codelineno-0-3627" name="__codelineno-0-3627"></a>            <span class="bp">self</span><span class="o">.</span><span class="n">_degraded_flags</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;consensus_subengine_failed:</span><span class="si">{</span><span class="n">algo</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+</span><span id="__span-0-3628"><a id="__codelineno-0-3628" name="__codelineno-0-3628"></a>            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+</span><span id="__span-0-3629"><a id="__codelineno-0-3629" name="__codelineno-0-3629"></a>                <span class="s2">&quot;Sub-engine &#39;</span><span class="si">%s</span><span class="s2">&#39; failed during search, skipping: </span><span class="si">%s</span><span class="s2">&quot;</span><span class="p">,</span>
+</span><span id="__span-0-3630"><a id="__codelineno-0-3630" name="__codelineno-0-3630"></a>                <span class="n">algo</span><span class="p">,</span>
+</span><span id="__span-0-3631"><a id="__codelineno-0-3631" name="__codelineno-0-3631"></a>                <span class="n">exc</span><span class="p">,</span>
+</span><span id="__span-0-3632"><a id="__codelineno-0-3632" name="__codelineno-0-3632"></a>            <span class="p">)</span>
+</span><span id="__span-0-3633"><a id="__codelineno-0-3633" name="__codelineno-0-3633"></a>
+</span><span id="__span-0-3634"><a id="__codelineno-0-3634" name="__codelineno-0-3634"></a>    <span class="k">if</span> <span class="ow">not</span> <span class="n">engine_results</span><span class="p">:</span>
+</span><span id="__span-0-3635"><a id="__codelineno-0-3635" name="__codelineno-0-3635"></a>        <span class="k">if</span> <span class="n">failed_algos</span><span class="p">:</span>
+</span><span id="__span-0-3636"><a id="__codelineno-0-3636" name="__codelineno-0-3636"></a>            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+</span><span id="__span-0-3637"><a id="__codelineno-0-3637" name="__codelineno-0-3637"></a>                <span class="s2">&quot;All consensus sub-engines failed (</span><span class="si">%s</span><span class="s2">); falling back to &quot;</span>
+</span><span id="__span-0-3638"><a id="__codelineno-0-3638" name="__codelineno-0-3638"></a>                <span class="s2">&quot;modified_cosine scoring.&quot;</span><span class="p">,</span>
+</span><span id="__span-0-3639"><a id="__codelineno-0-3639" name="__codelineno-0-3639"></a>                <span class="s2">&quot;, &quot;</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">failed_algos</span><span class="p">),</span>
+</span><span id="__span-0-3640"><a id="__codelineno-0-3640" name="__codelineno-0-3640"></a>            <span class="p">)</span>
+</span><span id="__span-0-3641"><a id="__codelineno-0-3641" name="__codelineno-0-3641"></a>            <span class="bp">self</span><span class="o">.</span><span class="n">_degraded_flags</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">&quot;consensus_all_subengines_failed&quot;</span><span class="p">)</span>
+</span><span id="__span-0-3642"><a id="__codelineno-0-3642" name="__codelineno-0-3642"></a>            <span class="n">fallback</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_fallback_engine</span><span class="p">()</span>
+</span><span id="__span-0-3643"><a id="__codelineno-0-3643" name="__codelineno-0-3643"></a>            <span class="n">fallback_results</span> <span class="o">=</span> <span class="n">fallback</span><span class="o">.</span><span class="n">search</span><span class="p">(</span>
+</span><span id="__span-0-3644"><a id="__codelineno-0-3644" name="__codelineno-0-3644"></a>                <span class="n">query_spectra</span><span class="o">=</span><span class="n">query_spectra</span><span class="p">,</span>
+</span><span id="__span-0-3645"><a id="__codelineno-0-3645" name="__codelineno-0-3645"></a>                <span class="n">reference_spectra</span><span class="o">=</span><span class="n">ref_list</span><span class="p">,</span>
+</span><span id="__span-0-3646"><a id="__codelineno-0-3646" name="__codelineno-0-3646"></a>                <span class="n">min_score</span><span class="o">=</span><span class="n">cutoff</span><span class="p">,</span>
+</span><span id="__span-0-3647"><a id="__codelineno-0-3647" name="__codelineno-0-3647"></a>                <span class="n">top_n</span><span class="o">=</span><span class="n">top_n</span><span class="p">,</span>
+</span><span id="__span-0-3648"><a id="__codelineno-0-3648" name="__codelineno-0-3648"></a>                <span class="n">include_decoys</span><span class="o">=</span><span class="n">include_decoys</span><span class="p">,</span>
+</span><span id="__span-0-3649"><a id="__codelineno-0-3649" name="__codelineno-0-3649"></a>                <span class="n">ref_precursor_mzs</span><span class="o">=</span><span class="n">ref_precursor_mzs</span><span class="p">,</span>
+</span><span id="__span-0-3650"><a id="__codelineno-0-3650" name="__codelineno-0-3650"></a>                <span class="n">ref_is_decoy</span><span class="o">=</span><span class="n">ref_is_decoy</span><span class="p">,</span>
+</span><span id="__span-0-3651"><a id="__codelineno-0-3651" name="__codelineno-0-3651"></a>                <span class="n">decoy_min_relative_intensity</span><span class="o">=</span><span class="n">decoy_min_relative_intensity</span><span class="p">,</span>
+</span><span id="__span-0-3652"><a id="__codelineno-0-3652" name="__codelineno-0-3652"></a>                <span class="n">decoy_mz_shift_da</span><span class="o">=</span><span class="n">decoy_mz_shift_da</span><span class="p">,</span>
+</span><span id="__span-0-3653"><a id="__codelineno-0-3653" name="__codelineno-0-3653"></a>            <span class="p">)</span>
+</span><span id="__span-0-3654"><a id="__codelineno-0-3654" name="__codelineno-0-3654"></a>            <span class="n">_extend_degraded_flags</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_degraded_flags</span><span class="p">,</span> <span class="n">fallback</span><span class="p">)</span>
+</span><span id="__span-0-3655"><a id="__codelineno-0-3655" name="__codelineno-0-3655"></a>            <span class="k">return</span> <span class="n">fallback_results</span>
+</span><span id="__span-0-3656"><a id="__codelineno-0-3656" name="__codelineno-0-3656"></a>        <span class="k">return</span> <span class="p">[]</span>
+</span><span id="__span-0-3657"><a id="__codelineno-0-3657" name="__codelineno-0-3657"></a>
+</span><span id="__span-0-3658"><a id="__codelineno-0-3658" name="__codelineno-0-3658"></a>    <span class="c1"># ------------------------------------------------------------------</span>
+</span><span id="__span-0-3659"><a id="__codelineno-0-3659" name="__codelineno-0-3659"></a>    <span class="c1"># Phase 2: aggregate by (query_id, reference_id)</span>
+</span><span id="__span-0-3660"><a id="__codelineno-0-3660" name="__codelineno-0-3660"></a>    <span class="c1"># ------------------------------------------------------------------</span>
+</span><span id="__span-0-3661"><a id="__codelineno-0-3661" name="__codelineno-0-3661"></a>    <span class="c1"># bucket[key] = {&quot;scores&quot;: {algo: score}, &quot;template&quot;: SearchResult}</span>
+</span><span id="__span-0-3662"><a id="__codelineno-0-3662" name="__codelineno-0-3662"></a>    <span class="n">buckets</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">],</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+</span><span id="__span-0-3663"><a id="__codelineno-0-3663" name="__codelineno-0-3663"></a>
+</span><span id="__span-0-3664"><a id="__codelineno-0-3664" name="__codelineno-0-3664"></a>    <span class="k">for</span> <span class="n">algo</span><span class="p">,</span> <span class="n">_weight</span><span class="p">,</span> <span class="n">results</span> <span class="ow">in</span> <span class="n">engine_results</span><span class="p">:</span>
+</span><span id="__span-0-3665"><a id="__codelineno-0-3665" name="__codelineno-0-3665"></a>        <span class="k">for</span> <span class="n">res</span> <span class="ow">in</span> <span class="n">results</span><span class="p">:</span>
+</span><span id="__span-0-3666"><a id="__codelineno-0-3666" name="__codelineno-0-3666"></a>            <span class="n">key</span> <span class="o">=</span> <span class="p">(</span><span class="n">res</span><span class="p">[</span><span class="s2">&quot;query_id&quot;</span><span class="p">],</span> <span class="n">res</span><span class="p">[</span><span class="s2">&quot;reference_id&quot;</span><span class="p">])</span>
+</span><span id="__span-0-3667"><a id="__codelineno-0-3667" name="__codelineno-0-3667"></a>            <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">buckets</span><span class="p">:</span>
+</span><span id="__span-0-3668"><a id="__codelineno-0-3668" name="__codelineno-0-3668"></a>                <span class="n">buckets</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span><span class="s2">&quot;scores&quot;</span><span class="p">:</span> <span class="p">{},</span> <span class="s2">&quot;template&quot;</span><span class="p">:</span> <span class="n">res</span><span class="p">}</span>
+</span><span id="__span-0-3669"><a id="__codelineno-0-3669" name="__codelineno-0-3669"></a>            <span class="c1"># Reference IDs have already been validated as acquisition keys.</span>
+</span><span id="__span-0-3670"><a id="__codelineno-0-3670" name="__codelineno-0-3670"></a>            <span class="n">buckets</span><span class="p">[</span><span class="n">key</span><span class="p">][</span><span class="s2">&quot;scores&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">algo</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">res</span><span class="p">[</span><span class="s2">&quot;score&quot;</span><span class="p">])</span>
+</span><span id="__span-0-3671"><a id="__codelineno-0-3671" name="__codelineno-0-3671"></a>
+</span><span id="__span-0-3672"><a id="__codelineno-0-3672" name="__codelineno-0-3672"></a>    <span class="c1"># ------------------------------------------------------------------</span>
+</span><span id="__span-0-3673"><a id="__codelineno-0-3673" name="__codelineno-0-3673"></a>    <span class="c1"># Phase 3: compute weighted consensus scores</span>
+</span><span id="__span-0-3674"><a id="__codelineno-0-3674" name="__codelineno-0-3674"></a>    <span class="c1"># ------------------------------------------------------------------</span>
+</span><span id="__span-0-3675"><a id="__codelineno-0-3675" name="__codelineno-0-3675"></a>    <span class="n">aggregated</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">SearchResult</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="__span-0-3676"><a id="__codelineno-0-3676" name="__codelineno-0-3676"></a>
+</span><span id="__span-0-3677"><a id="__codelineno-0-3677" name="__codelineno-0-3677"></a>    <span class="c1"># Eligibility policy: a pair is a consensus candidate only when every</span>
+</span><span id="__span-0-3678"><a id="__codelineno-0-3678" name="__codelineno-0-3678"></a>    <span class="c1"># participating sub-engine evaluated it (a computed 0.0 counts). A</span>
+</span><span id="__span-0-3679"><a id="__codelineno-0-3679" name="__codelineno-0-3679"></a>    <span class="c1"># sub-engine that ran but did not return the pair excluded it under</span>
+</span><span id="__span-0-3680"><a id="__codelineno-0-3680" name="__codelineno-0-3680"></a>    <span class="c1"># its own gates (e.g. cosine&#39;s MS1 window, polarity, RT); that is not a</span>
+</span><span id="__span-0-3681"><a id="__codelineno-0-3681" name="__codelineno-0-3681"></a>    <span class="c1"># 0.0 similarity and must not be re-weighted away either. A sub-engine</span>
+</span><span id="__span-0-3682"><a id="__codelineno-0-3682" name="__codelineno-0-3682"></a>    <span class="c1"># that failed does not participate (see consensus_subengine_failed).</span>
+</span><span id="__span-0-3683"><a id="__codelineno-0-3683" name="__codelineno-0-3683"></a>    <span class="n">participating</span> <span class="o">=</span> <span class="p">{</span><span class="n">algo</span> <span class="k">for</span> <span class="n">algo</span><span class="p">,</span> <span class="n">_weight</span><span class="p">,</span> <span class="n">_results</span> <span class="ow">in</span> <span class="n">engine_results</span><span class="p">}</span>
+</span><span id="__span-0-3684"><a id="__codelineno-0-3684" name="__codelineno-0-3684"></a>    <span class="k">for</span> <span class="p">(</span><span class="n">_qid</span><span class="p">,</span> <span class="n">_rid</span><span class="p">),</span> <span class="n">bucket</span> <span class="ow">in</span> <span class="n">buckets</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+</span><span id="__span-0-3685"><a id="__codelineno-0-3685" name="__codelineno-0-3685"></a>        <span class="n">scores_by_algo</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">]]</span> <span class="o">=</span> <span class="n">bucket</span><span class="p">[</span><span class="s2">&quot;scores&quot;</span><span class="p">]</span>
+</span><span id="__span-0-3686"><a id="__codelineno-0-3686" name="__codelineno-0-3686"></a>
+</span><span id="__span-0-3687"><a id="__codelineno-0-3687" name="__codelineno-0-3687"></a>        <span class="k">if</span> <span class="nb">set</span><span class="p">(</span><span class="n">scores_by_algo</span><span class="p">)</span> <span class="o">!=</span> <span class="n">participating</span><span class="p">:</span>
+</span><span id="__span-0-3688"><a id="__codelineno-0-3688" name="__codelineno-0-3688"></a>            <span class="k">continue</span>
+</span><span id="__span-0-3689"><a id="__codelineno-0-3689" name="__codelineno-0-3689"></a>        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">scores_by_algo</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">min_engines</span><span class="p">:</span>
+</span><span id="__span-0-3690"><a id="__codelineno-0-3690" name="__codelineno-0-3690"></a>            <span class="k">continue</span>
+</span><span id="__span-0-3691"><a id="__codelineno-0-3691" name="__codelineno-0-3691"></a>
+</span><span id="__span-0-3692"><a id="__codelineno-0-3692" name="__codelineno-0-3692"></a>        <span class="n">total_weight</span> <span class="o">=</span> <span class="mf">0.0</span>
+</span><span id="__span-0-3693"><a id="__codelineno-0-3693" name="__codelineno-0-3693"></a>        <span class="n">weighted_sum</span> <span class="o">=</span> <span class="mf">0.0</span>
+</span><span id="__span-0-3694"><a id="__codelineno-0-3694" name="__codelineno-0-3694"></a>        <span class="k">for</span> <span class="n">algo</span><span class="p">,</span> <span class="n">scores</span> <span class="ow">in</span> <span class="n">scores_by_algo</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+</span><span id="__span-0-3695"><a id="__codelineno-0-3695" name="__codelineno-0-3695"></a>            <span class="n">w</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sub_weights</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">algo</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+</span><span id="__span-0-3696"><a id="__codelineno-0-3696" name="__codelineno-0-3696"></a>            <span class="n">total_weight</span> <span class="o">+=</span> <span class="n">w</span>
+</span><span id="__span-0-3697"><a id="__codelineno-0-3697" name="__codelineno-0-3697"></a>            <span class="n">weighted_sum</span> <span class="o">+=</span> <span class="nb">max</span><span class="p">(</span><span class="n">scores</span><span class="p">)</span> <span class="o">*</span> <span class="n">w</span>
+</span><span id="__span-0-3698"><a id="__codelineno-0-3698" name="__codelineno-0-3698"></a>
+</span><span id="__span-0-3699"><a id="__codelineno-0-3699" name="__codelineno-0-3699"></a>        <span class="k">if</span> <span class="n">total_weight</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+</span><span id="__span-0-3700"><a id="__codelineno-0-3700" name="__codelineno-0-3700"></a>            <span class="k">continue</span>
+</span><span id="__span-0-3701"><a id="__codelineno-0-3701" name="__codelineno-0-3701"></a>
+</span><span id="__span-0-3702"><a id="__codelineno-0-3702" name="__codelineno-0-3702"></a>        <span class="n">consensus_score</span> <span class="o">=</span> <span class="n">weighted_sum</span> <span class="o">/</span> <span class="n">total_weight</span>
+</span><span id="__span-0-3703"><a id="__codelineno-0-3703" name="__codelineno-0-3703"></a>
+</span><span id="__span-0-3704"><a id="__codelineno-0-3704" name="__codelineno-0-3704"></a>        <span class="k">if</span> <span class="n">consensus_score</span> <span class="o">&lt;</span> <span class="n">cutoff</span><span class="p">:</span>
+</span><span id="__span-0-3705"><a id="__codelineno-0-3705" name="__codelineno-0-3705"></a>            <span class="k">continue</span>
+</span><span id="__span-0-3706"><a id="__codelineno-0-3706" name="__codelineno-0-3706"></a>
+</span><span id="__span-0-3707"><a id="__codelineno-0-3707" name="__codelineno-0-3707"></a>        <span class="n">template</span> <span class="o">=</span> <span class="n">bucket</span><span class="p">[</span><span class="s2">&quot;template&quot;</span><span class="p">]</span>
+</span><span id="__span-0-3708"><a id="__codelineno-0-3708" name="__codelineno-0-3708"></a>        <span class="n">best_individual</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">scores</span><span class="p">)</span> <span class="k">for</span> <span class="n">scores</span> <span class="ow">in</span> <span class="n">scores_by_algo</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+</span><span id="__span-0-3709"><a id="__codelineno-0-3709" name="__codelineno-0-3709"></a>
+</span><span id="__span-0-3710"><a id="__codelineno-0-3710" name="__codelineno-0-3710"></a>        <span class="n">aggregated</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+</span><span id="__span-0-3711"><a id="__codelineno-0-3711" name="__codelineno-0-3711"></a>            <span class="n">SearchResult</span><span class="p">(</span>
+</span><span id="__span-0-3712"><a id="__codelineno-0-3712" name="__codelineno-0-3712"></a>                <span class="n">query_id</span><span class="o">=</span><span class="n">template</span><span class="p">[</span><span class="s2">&quot;query_id&quot;</span><span class="p">],</span>
+</span><span id="__span-0-3713"><a id="__codelineno-0-3713" name="__codelineno-0-3713"></a>                <span class="n">query_precursor_mz</span><span class="o">=</span><span class="n">template</span><span class="p">[</span><span class="s2">&quot;query_precursor_mz&quot;</span><span class="p">],</span>
+</span><span id="__span-0-3714"><a id="__codelineno-0-3714" name="__codelineno-0-3714"></a>                <span class="n">reference_id</span><span class="o">=</span><span class="n">template</span><span class="p">[</span><span class="s2">&quot;reference_id&quot;</span><span class="p">],</span>
+</span><span id="__span-0-3715"><a id="__codelineno-0-3715" name="__codelineno-0-3715"></a>                <span class="n">reference_name</span><span class="o">=</span><span class="n">template</span><span class="p">[</span><span class="s2">&quot;reference_name&quot;</span><span class="p">],</span>
+</span><span id="__span-0-3716"><a id="__codelineno-0-3716" name="__codelineno-0-3716"></a>                <span class="n">reference_precursor_mz</span><span class="o">=</span><span class="n">template</span><span class="p">[</span><span class="s2">&quot;reference_precursor_mz&quot;</span><span class="p">],</span>
+</span><span id="__span-0-3717"><a id="__codelineno-0-3717" name="__codelineno-0-3717"></a>                <span class="n">score</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">consensus_score</span><span class="p">),</span>
+</span><span id="__span-0-3718"><a id="__codelineno-0-3718" name="__codelineno-0-3718"></a>                <span class="n">matched_peaks</span><span class="o">=</span><span class="n">template</span><span class="p">[</span><span class="s2">&quot;matched_peaks&quot;</span><span class="p">],</span>
+</span><span id="__span-0-3719"><a id="__codelineno-0-3719" name="__codelineno-0-3719"></a>                <span class="n">smiles</span><span class="o">=</span><span class="n">template</span><span class="p">[</span><span class="s2">&quot;smiles&quot;</span><span class="p">],</span>
+</span><span id="__span-0-3720"><a id="__codelineno-0-3720" name="__codelineno-0-3720"></a>                <span class="n">inchikey</span><span class="o">=</span><span class="n">template</span><span class="p">[</span><span class="s2">&quot;inchikey&quot;</span><span class="p">],</span>
+</span><span id="__span-0-3721"><a id="__codelineno-0-3721" name="__codelineno-0-3721"></a>                <span class="n">is_decoy</span><span class="o">=</span><span class="n">template</span><span class="p">[</span><span class="s2">&quot;is_decoy&quot;</span><span class="p">],</span>
+</span><span id="__span-0-3722"><a id="__codelineno-0-3722" name="__codelineno-0-3722"></a>                <span class="n">q_value</span><span class="o">=</span><span class="n">template</span><span class="p">[</span><span class="s2">&quot;q_value&quot;</span><span class="p">],</span>
+</span><span id="__span-0-3723"><a id="__codelineno-0-3723" name="__codelineno-0-3723"></a>                <span class="n">p_value</span><span class="o">=</span><span class="n">template</span><span class="p">[</span><span class="s2">&quot;p_value&quot;</span><span class="p">],</span>
+</span><span id="__span-0-3724"><a id="__codelineno-0-3724" name="__codelineno-0-3724"></a>                <span class="n">annotation_tier</span><span class="o">=</span><span class="n">template</span><span class="p">[</span><span class="s2">&quot;annotation_tier&quot;</span><span class="p">],</span>
+</span><span id="__span-0-3725"><a id="__codelineno-0-3725" name="__codelineno-0-3725"></a>                <span class="n">structural_similarity</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">best_individual</span><span class="p">),</span>
+</span><span id="__span-0-3726"><a id="__codelineno-0-3726" name="__codelineno-0-3726"></a>                <span class="n">mass_error_ppm</span><span class="o">=</span><span class="n">template</span><span class="p">[</span><span class="s2">&quot;mass_error_ppm&quot;</span><span class="p">],</span>
+</span><span id="__span-0-3727"><a id="__codelineno-0-3727" name="__codelineno-0-3727"></a>                <span class="n">score_breakdown</span><span class="o">=</span><span class="p">{</span>
+</span><span id="__span-0-3728"><a id="__codelineno-0-3728" name="__codelineno-0-3728"></a>                    <span class="n">algo</span><span class="p">:</span> <span class="nb">max</span><span class="p">(</span><span class="n">scores</span><span class="p">)</span> <span class="k">for</span> <span class="n">algo</span><span class="p">,</span> <span class="n">scores</span> <span class="ow">in</span> <span class="n">scores_by_algo</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+</span><span id="__span-0-3729"><a id="__codelineno-0-3729" name="__codelineno-0-3729"></a>                <span class="p">},</span>
+</span><span id="__span-0-3730"><a id="__codelineno-0-3730" name="__codelineno-0-3730"></a>                <span class="n">reference_metadata</span><span class="o">=</span><span class="n">template</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;reference_metadata&quot;</span><span class="p">),</span>
+</span><span id="__span-0-3731"><a id="__codelineno-0-3731" name="__codelineno-0-3731"></a>            <span class="p">)</span>
+</span><span id="__span-0-3732"><a id="__codelineno-0-3732" name="__codelineno-0-3732"></a>        <span class="p">)</span>
+</span><span id="__span-0-3733"><a id="__codelineno-0-3733" name="__codelineno-0-3733"></a>
+</span><span id="__span-0-3734"><a id="__codelineno-0-3734" name="__codelineno-0-3734"></a>    <span class="c1"># ------------------------------------------------------------------</span>
+</span><span id="__span-0-3735"><a id="__codelineno-0-3735" name="__codelineno-0-3735"></a>    <span class="c1"># Phase 4: apply top_n per query (sort by consensus score desc,</span>
+</span><span id="__span-0-3736"><a id="__codelineno-0-3736" name="__codelineno-0-3736"></a>    <span class="c1">#           then by best individual score desc as tie-break)</span>
+</span><span id="__span-0-3737"><a id="__codelineno-0-3737" name="__codelineno-0-3737"></a>    <span class="c1"># ------------------------------------------------------------------</span>
+</span><span id="__span-0-3738"><a id="__codelineno-0-3738" name="__codelineno-0-3738"></a>    <span class="k">if</span> <span class="n">top_n</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="__span-0-3739"><a id="__codelineno-0-3739" name="__codelineno-0-3739"></a>        <span class="n">by_query</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="n">SearchResult</span><span class="p">]]</span> <span class="o">=</span> <span class="n">defaultdict</span><span class="p">(</span><span class="nb">list</span><span class="p">)</span>
+</span><span id="__span-0-3740"><a id="__codelineno-0-3740" name="__codelineno-0-3740"></a>        <span class="k">for</span> <span class="n">res</span> <span class="ow">in</span> <span class="n">aggregated</span><span class="p">:</span>
+</span><span id="__span-0-3741"><a id="__codelineno-0-3741" name="__codelineno-0-3741"></a>            <span class="n">by_query</span><span class="p">[</span><span class="n">res</span><span class="p">[</span><span class="s2">&quot;query_id&quot;</span><span class="p">]]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">res</span><span class="p">)</span>
+</span><span id="__span-0-3742"><a id="__codelineno-0-3742" name="__codelineno-0-3742"></a>
+</span><span id="__span-0-3743"><a id="__codelineno-0-3743" name="__codelineno-0-3743"></a>        <span class="n">aggregated</span> <span class="o">=</span> <span class="p">[]</span>
+</span><span id="__span-0-3744"><a id="__codelineno-0-3744" name="__codelineno-0-3744"></a>        <span class="k">for</span> <span class="n">_qid</span><span class="p">,</span> <span class="n">hits</span> <span class="ow">in</span> <span class="n">by_query</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+</span><span id="__span-0-3745"><a id="__codelineno-0-3745" name="__codelineno-0-3745"></a>            <span class="n">hits</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span>
+</span><span id="__span-0-3746"><a id="__codelineno-0-3746" name="__codelineno-0-3746"></a>                <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">r</span><span class="p">:</span> <span class="p">(</span>
+</span><span id="__span-0-3747"><a id="__codelineno-0-3747" name="__codelineno-0-3747"></a>                    <span class="o">-</span><span class="n">r</span><span class="p">[</span><span class="s2">&quot;score&quot;</span><span class="p">],</span>
+</span><span id="__span-0-3748"><a id="__codelineno-0-3748" name="__codelineno-0-3748"></a>                    <span class="o">-</span><span class="p">(</span><span class="n">r</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;structural_similarity&quot;</span><span class="p">)</span> <span class="ow">or</span> <span class="mi">0</span><span class="p">),</span>
+</span><span id="__span-0-3749"><a id="__codelineno-0-3749" name="__codelineno-0-3749"></a>                <span class="p">)</span>
+</span><span id="__span-0-3750"><a id="__codelineno-0-3750" name="__codelineno-0-3750"></a>            <span class="p">)</span>
+</span><span id="__span-0-3751"><a id="__codelineno-0-3751" name="__codelineno-0-3751"></a>            <span class="n">aggregated</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">hits</span><span class="p">[:</span><span class="n">top_n</span><span class="p">])</span>
+</span><span id="__span-0-3752"><a id="__codelineno-0-3752" name="__codelineno-0-3752"></a>
+</span><span id="__span-0-3753"><a id="__codelineno-0-3753" name="__codelineno-0-3753"></a>    <span class="k">return</span> <span class="n">aggregated</span>
+</span></code></pre></div></td></tr></table></div>
+            </details>
+    </div>
+
+</div>
+
+
+
+  </div>
+
+    </div>
+
+</div>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.top", "navigation.indexes", "search.suggest", "search.highlight", "search.share", "content.code.copy", "content.code.annotate", "content.tabs.link"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>
+      
+        <script src="../../javascripts/mathjax.js"></script>
+      
+        <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>
