@@ -14,7 +14,7 @@
 
 **MassFlow is a local, chemically informed, information-theoretic MS/MS spectral library-search engine, with reproducible and inspectable analytical data.**
 
-MassFlow is specifically for small-molecule tandem mass spectrometry. The owner-approved 1.0 direction (2026-12-08) is modified cosine as intended default subject to qualification, cosine as baseline, and weighted/unweighted spectral entropy similarity, with explicit identity/hybrid search semantics and inspectable analytical results. See [AGENTS.md on GitHub](https://github.com/janusson/MassFlow/blob/main/AGENTS.md#0-owner-approved-product-vision-and-completion-boundary-2026-12-08) for the completion boundary. This direction supersedes older future-feature plans; the capability tables describe the current alpha unless explicitly qualified otherwise.
+MassFlow is specifically for small-molecule tandem mass spectrometry. The owner-approved 1.0 direction (2026-12-08) is modified cosine as intended default subject to qualification (the owner confirmed modified cosine as the default on 2026-12-16, with hybrid as its default search domain), cosine as baseline, and weighted/unweighted spectral entropy similarity, with explicit identity/hybrid search semantics and inspectable analytical results. See [AGENTS.md on GitHub](https://github.com/janusson/MassFlow/blob/main/AGENTS.md#0-owner-approved-product-vision-and-completion-boundary-2026-12-08) for the completion boundary. This direction supersedes older future-feature plans; the capability tables describe the current alpha unless explicitly qualified otherwise. The 1.0 convergence candidate additions are listed separately in §2.1a and are not published-release claims until review and approval.
 
 The current alpha ingests open-format spectra, applies transparent processing, ranks local-library candidates with classical similarity scores, and exports source-linked tabular data. Numerical target/decoy estimates are explicitly uncalibrated; this software does not establish chemical identity or controlled FDR.
 
@@ -26,10 +26,10 @@ The proposed supported candidate-release surface (subject to the evidence gates 
 | Configuration | YAML → `MassFlowConfig` (`project`, `input`, `processing`, `similarity`, `export`) |
 | Ingestion | `mzML`, `mzXML`, `MGF`, `MSP`, MassFlow SQLite (`.db`/`.sqlite`); vendor raw formats rejected with `UnsupportedVendorFormatError` |
 | Processing | `matchms`-based metadata cleaning, RT extraction, intensity/m/z filters, top-N reduction, normalization |
-| Similarity | `cosine`, `modified_cosine` (always available) |
+| Similarity | `cosine`, `modified_cosine` (always available); 1.0 candidate adds weighted/unweighted `spectral_entropy` and explicit `search_domain: identity|hybrid` |
 | Confidence | Pooled per-query target/decoy numerical diagnostics with explicit estimated_uncalibrated/unavailable/invalid states; no calibrated-FDR claim (see the [confidence contract](user-guide/confidence-semantics.md)) |
 | Storage | SQLite libraries (`massflow db build/inspect/merge`) with persisted build lineage; Zarr/hybrid and migration utilities are experimental |
-| Exports | Per-input CSV tables (stable) and experimental mzTab-shaped tables, with YAML provenance and source-record metadata. The `mztab` format is not mzTab-M standards-conformant; its stable conformance claim is withdrawn |
+| Exports | Per-input CSV tables (stable) and experimental mzTab-shaped tables, with YAML provenance and source-record metadata. The `mztab` format is not mzTab-M standards-conformant; its stable conformance claim is withdrawn. The 1.0 candidate adds query and reference acquisition metadata (`query_metadata`/`reference_metadata`), bounded verified `peak_assignments` and `search_semantics` provenance |
 | Metadata checks | Recognized declared adduct/charge pairs must agree in signed charge; fixed 5 ppm precursor checks require structural and precursor context. These checks do not confirm identity or establish universal instrument/adduct validity |
 | Python API | `MassFlow.config`, `io`, `processing`, `similarity`, `database`, `storage`, `zarr_store`, `workflow`, `models`, `cheminformatics`, `protocols`, `ml_client` |
 
@@ -39,8 +39,9 @@ The proposed supported candidate-release surface (subject to the evidence gates 
 - TIIP indexing, O(1) peptide retrieval, BIN/BEST consensus spectra (see §6).
 - The synthetic tutorial generator is a source-checkout-only repository script; the unsupported `massflow tutorial` CLI command has been removed and is not part of the installed wheel/sdist support promise.
 - SIRIUS / MS-GF+ / MaRaCluster / FragPipe interoperability (see §6).
-- FBMN export, GraphML molecular networking, `massflow visualize` — documented
-  in places but **not implemented** (§4.4). Treat as aspirational until shipped.
+- FBMN export, GraphML molecular networking, `massflow visualize` — **not
+  implemented**. `docs/index.md` now marks them "not shipped" / "Planned" and
+  `docs/user-guide/results.md` / `annotation.md` carry explicit warnings (§4.4).
 - ML engines (`spec2vec`, `ms2deepscore`), meta-engines (`consensus`, `cascade`),
   routing, streaming, TUI, HNSW, and `watch` — all **experimental**, not part of
   the support promise (§4.2).
@@ -70,6 +71,22 @@ Status legend: **✅ Stable** (implemented and tested within the supported candi
 | SQLite library build / inspect / merge (incl. lineage: `db inspect` reports build history, processing parameters & target-decoy configuration; annotation sidecars link to the exact build row) | `database.py`, `cli.py`, `library.py`, `workflow.py` | `test_database.py`, `test_cli_db.py`, `test_db_lineage.py` |
 | CSV, experimental mzTab-shaped, YAML report, MSP/MGF export | `io.py`, `workflow.py` | `test_io.py`, `test_workflow.py`, `test_cli.py` |
 | 5 ppm precursor validation + isotopic envelopes (model layer and annotate-path gate) | `models.py`, `cheminformatics.py`, `processing.py` (`physical_integrity_reason`, `process_spectra[_batch]` gate), `library.py` (`prepare_library` strict raw-library abort), `workflow.py` | `test_precursor_physics.py`, `test_scientific_boundaries.py`, `test_cheminformatics.py`, `test_isotopic_distribution.py`, `test_adduct_validation.py`, `test_adduct_registry.py`, `test_physics_gate.py` |
+
+### 2.1a 1.0 convergence candidate additions (branch, not yet published)
+
+These rows are implemented and tested on the consolidated
+`release/1.0-convergence` candidate (draft PR #163, verified code head `65a06a7`
+at preparation). They are not part of a published release and remain subject to
+the frozen 1.0 gates in
+[`docs/release/1.0-preparation.md`](release/1.0-preparation.md): independent
+review, accepted benchmark results/limitations and explicit owner approval.
+
+| Capability | Where | Test evidence |
+| --- | --- | --- |
+| Weighted and unweighted `spectral_entropy` similarity (Li et al. 2021), float64, explicit noise threshold, deterministic maximum-cardinality one-to-one matching, undefined-pair accounting | `spectral_entropy.py`, `similarity.py`, `config.py` | `test_spectral_entropy.py`, `test_entropy_similarity_engine.py`, `test_entropy_workflow.py` |
+| Explicit `search_domain` (`identity`/`hybrid`) with legacy compatibility policy; exhaustive scoring of the declared domain; experimental Numba prefilter skipped when a domain is stated | `config.py`, `similarity.py` | `test_entropy_similarity_engine.py`, `test_ms1_prefilter.py` |
+| Bounded, verified `peak_assignments` for retained results; explicit unavailable/not-generated states; score and matched-peak reproduction | `peak_assignment.py`, `similarity.py`, `spectral_entropy.py` | `test_peak_assignment.py`, `test_entropy_similarity_engine.py`, `test_entropy_workflow.py` |
+| Effective search semantics and entropy parameters in run and per-file provenance | `workflow.py`, `config.py` | `test_entropy_workflow.py`, `test_provenance.py` |
 
 ### 2.2 Implemented and tested — experimental (🧪)
 
@@ -103,11 +120,16 @@ Status legend: **✅ Stable** (implemented and tested within the supported candi
 
 ### 2.4 Documented but missing (📕)
 
-| Capability | Claimed in | Reality |
+> **Status 2026-12:** the documentation side of every row below has been
+> corrected. What remains is the implementation gap: these capabilities are
+> still absent from `src/`, and the pages that used to claim them now say so
+> explicitly. Re-check the "Claimed in" column before trusting it.
+
+| Capability | Originally claimed in | Reality |
 | --- | --- | --- |
-| FBMN export (`consensus_spectra.mgf` + CSV pair) | `AGENTS.md` §5.4 (stable output), `docs/index.md` (Stable), `docs/user-guide/results.md`, `.github/copilot-instructions.md` | **No code anywhere in `src/`** (grep for `FBMN`/`consensus_spectra` returns zero matches in source). Export surface is CSV plus an experimental, non-conformant mzTab-shaped table only |
-| GraphML molecular networking + `massflow visualize` + `viz` extra | `docs/user-guide/annotation.md` (§Network Visualization), `docs/index.md` (Experimental), `AGENTS.md` §6.1 | **No `visualize` command in `cli.py`, no graphml code in `src/`, no `viz` extra in `pyproject.toml`** |
-| LSP language server | `docs/index.md` (Experimental: "Language Server (LSP)") | Removed; `docs/api/server.md` documents the removal. The stale row in `docs/index.md` is the only live reference |
+| FBMN export (`consensus_spectra.mgf` + CSV pair) | `AGENTS.md` §5.4, `docs/index.md`, `docs/user-guide/results.md`, `.github/copilot-instructions.md` | **No code anywhere in `src/`**. Docs now warn "not shipped" (`docs/index.md:35`, `docs/user-guide/results.md:5,27`) and `AGENTS.md` §5.4 says not implemented. Export surface is CSV plus an experimental, non-conformant mzTab-shaped table only |
+| GraphML molecular networking + `massflow visualize` + `viz` extra | `docs/user-guide/annotation.md` (§Network Visualization), `docs/index.md`, `AGENTS.md` §6.1 | **No `visualize` command in `cli.py`, no graphml code in `src/`, no `viz` extra in `pyproject.toml`**. `docs/index.md:42` now says "Planned"; `docs/user-guide/annotation.md:130` carries a "Not implemented" warning |
+| LSP language server | `docs/index.md` | Removed; `docs/api/server.md` documents the removal and `docs/index.md:43` now says "Removed". No live claim remains |
 | `core`-marked stable test suite as the CI gate | `AGENTS.md` §2.5/§6.1 | Core selection is implemented across stable paths; full coverage and scientific groups remain separate gates |
 
 ### 2.5 Planned only (📋)
@@ -130,6 +152,9 @@ change; they are the executable form of §1):
 - `test_io.py`, `test_io_validation_layer.py`, `test_validation_scenarios.py`
 - `test_processing.py`, `test_similarity.py`, `test_mathematical_proof.py`,
   `test_ms1_prefilter.py`, `test_decoy_generation.py`, `test_fdr.py`
+- `test_spectral_entropy.py`, `test_entropy_similarity_engine.py`,
+  `test_entropy_workflow.py`, `test_peak_assignment.py` (1.0 candidate
+  scientific/reporting contract; see §2.1a)
 - `test_database.py`, `test_precursor_physics.py`, `test_cheminformatics.py`,
   `test_isotopic_distribution.py`, `test_adduct_validation.py`,
   `test_adduct_registry.py`
@@ -155,11 +180,11 @@ referenced files are updated.
 
 | # | Conflict | Sources | Verified reality | Resolution |
 | --- | --- | --- | --- | --- |
-| C-1 | **Version identity**: docs reference a "v0.2-era Orchestrator API" and a "v1.0 engine lockdown"; package is 0.1.0 | `docs/ARCHITECTURE.md` §Data models; `docs/api/consensus.md`; `docs/api/server.md` vs `pyproject.toml` (`version = "0.1.0"`), `src/MassFlow/__init__.py` (`"0.1.0"`), `docs/CHANGELOG.md` (`[0.1.0] - 2026-05-10`) | v0.2-era modules (`MassFlow.consensus`, `MassFlow.server`) were removed at some point, but **no v1.0 (or 0.2.0) release exists** | **✓ resolved** — ghost-version references rewritten in `docs/ARCHITECTURE.md`, `docs/api/consensus.md`, `docs/api/server.md`, `docs/index.md`, and `docs/user-guide/validation.md`; the removed modules are now described without version qualifiers against the shipped v0.1 baseline. Forward-looking "v0.2 schema bump" mentions in `docs/COMPLEXITY_AUDIT.md` remain as deferred plans (R-1) |
+| C-1 | **Version identity**: docs reference a "v0.2-era Orchestrator API" and a "v1.0 engine lockdown"; package is 0.1.0a1 | `docs/ARCHITECTURE.md` §Data models; `docs/api/consensus.md`; `docs/api/server.md` vs `pyproject.toml` (`version = "0.1.0a1"`), `src/MassFlow/__init__.py` (`"0.1.0a1"`), `docs/CHANGELOG.md` (`[0.1.0a1] - 2026-11-17`) | v0.2-era modules (`MassFlow.consensus`, `MassFlow.server`) were removed at some point, but **no v1.0 (or 0.2.0) release exists** | **✓ resolved** — ghost-version references rewritten in `docs/ARCHITECTURE.md`, `docs/api/consensus.md`, `docs/api/server.md`, `docs/index.md`, and `docs/user-guide/validation.md`; the removed modules are now described without version qualifiers against the shipped v0.1 baseline. Forward-looking "v0.2 schema bump" mentions in `docs/COMPLEXITY_AUDIT.md` remain as deferred plans (R-1) |
 | C-2 | `consensus`/`cascade` labeled **Stable** vs **Experimental** | `README.md` (Similarity engines table) vs `ARCHITECTURE.md`, `AGENTS.md` §6.1, `docs/index.md` | Meta-engines are implemented, tested, but outside the support promise (they degrade to classical when `[ml]` is absent) | **✓ resolved** — README engines table now marks cascade/consensus/spec2vec/ms2deepscore Experimental; the CLI and workflow flag experimental surfaces at run start |
 | C-3 | HNSW presented as a **core engineering pillar** vs an **experimental pre-stage**; sample config enables it (`hnsw_enabled: true`) vs default `false` | `README.md` (§Performance architecture) vs `config.py` (default), `ARCHITECTURE.md`, `AGENTS.md` | HNSW requires the `[hnsw]` extra and is only used by the experimental `cascade` engine; default config leaves it off | **✓ resolved** — README pillars reframed as experimental/optional; pipeline-diagram note added; `hnsw_enabled` remains default-false and cascade-only |
-| C-4 | **FBMN export claimed stable**; no implementation | `AGENTS.md` §5.4, `docs/index.md`, `docs/user-guide/results.md`, `.github/copilot-instructions.md` | Zero FBMN/`consensus_spectra` code in `src/` | **Missing, not stable.** Do not claim it; implement or de-document (open decision D-3) |
-| C-5 | **GraphML networking + `visualize` documented**; no implementation, no `viz` extra | `docs/user-guide/annotation.md`, `docs/index.md`, `AGENTS.md` §6.1 | No `visualize` command, no graphml code, no `viz` extra in `pyproject.toml` | **Missing.** Do not claim it; implement or de-document (open decision D-3) |
+| C-4 | **FBMN export claimed stable**; no implementation | `AGENTS.md` §5.4, `docs/index.md`, `docs/user-guide/results.md`, `.github/copilot-instructions.md` | Zero FBMN/`consensus_spectra` code in `src/` | **Missing, not stable.** Documentation corrected: `AGENTS.md` §5.4, `docs/index.md:35`, `docs/user-guide/results.md:5,27` and `.github/copilot-instructions.md` all state it is not shipped. Implementation remains open (D-3) |
+| C-5 | **GraphML networking + `visualize` documented**; no implementation, no `viz` extra | `docs/user-guide/annotation.md`, `docs/index.md`, `AGENTS.md` §6.1 | No `visualize` command, no graphml code, no `viz` extra in `pyproject.toml` | **Missing.** Documentation corrected: `docs/index.md:42` says "Planned", `docs/user-guide/annotation.md:130` carries a "Not implemented" warning. Implementation remains open (D-3) |
 | C-6 | **Vendor conversion**: "intentionally does not perform vendor raw conversion internally" / "Do not add internal conversion logic" vs shipped `massflow convert` command (and `docs/index.md` calling it Stable) | `docs/ARCHITECTURE.md` §Unsupported formats; `AGENTS.md` §5.4 vs `cli.py`, `convert.py`, `docs/user-guide/annotation.md` | `convert.py` shells out to the **external** ProteoWizard `msconvert` binary; no in-house conversion code. The annotate pipeline itself still rejects vendor formats | The **annotate path** rejects vendor formats; `convert` is an optional external-tool wrapper. Classified **experimental** (§2.2) until the docs decide otherwise (open decision D-5) |
 | C-7 | `massflow watch` labeled **Stable** vs experimental | `docs/index.md` vs `AGENTS.md` §6.1, `pyproject.toml` (`[watch]` extra) | Implemented, requires `watchfiles`, long-running interactive loop, not covered by the v0.1 support promise | **✓ resolved** — `docs/index.md` row now Experimental; CLI help marks it EXPERIMENTAL |
 | C-8 | **Duplicate architecture sources of truth**: byte-identical `ARCHITECTURE.md` at repo root and `docs/ARCHITECTURE.md`; different files point at each | `ARCHITECTURE.md` (root), `docs/ARCHITECTURE.md`, `README.md`, `AGENTS.md`, `.github/copilot-instructions.md`, `mkdocs.yml` | Root copy is an exact byte-identical duplicate (diff: empty) of `docs/ARCHITECTURE.md`; mkdocs serves only `docs/ARCHITECTURE.md` | **✓ resolved (D-2 executed)** — root duplicate deleted; `docs.yml` copy step removed; AGENTS/CONTRIBUTING repointed at `docs/ARCHITECTURE.md`; `docs/ARCHITECTURE.md` is a superset of the deleted copy |
@@ -168,7 +193,7 @@ referenced files are updated.
 | C-11 | **5 ppm "built-in strict physical integrity checks"** (Stable) vs enforcement surface | `docs/index.md`, `docs/ARCHITECTURE.md` §Scientific Data Integrity vs `models.py`, `workflow.py`, `streaming/engine.py` | Validators are real and tested, but only enforced as a gate in the **streaming** path; the classical annotate path does not construct `SpectrumMetadata` | **✓ resolved (D-8 executed 2026-09-06)** — the classical `annotate`/`db build` paths now run the models through a processing gate (`processing.physical_integrity_reason`) on every spectrum with a declared structural claim (formula/SMILES/InChI): query rejections are counted per file with human-readable reasons, raw reference-library violations abort `annotate` with `PhysicalIntegrityError` (never a silently shrunk FDR pool), `db build` quarantines them, and spectra without structural claims are exempt. Docs (`docs/index.md`, `docs/ARCHITECTURE.md`, `docs/user-guide/validation.md`, `docs/user-guide/data-requirements.md`, `docs/user-guide/annotation.md`) updated to the enforced behavior; tests in `tests/test_physics_gate.py` |
 | C-12 | **Roadmap lists as future work what is already implemented** | `docs/post-v0.1-roadmap.md` (§1 satellite repo, §2 Zarr, §3 gRPC streaming) | All three exist in-tree (`ml_client.py` + `examples/massflow-ml-satellite/`, `zarr_store.py`, `streaming/`) | Roadmap is stale; remaining items are only §4 (generative augmentation, PINNs) |
 | C-13 | `docs/index.md` lists **LSP as current experimental** while the module is removed | `docs/index.md` vs `docs/api/server.md` | `MassFlow.server` (LSP) does not exist | **✓ resolved** — `docs/index.md` row now says "Removed" and points at `docs/api/server.md` |
-| C-14 | Broken version probe pattern | `src/MassFlow/__init__.py` | `try: __version__ = "0.1.0" except PackageNotFoundError` can never raise; `importlib.metadata` imported but unused | **✓ resolved** — probe removed; plain `__version__ = "0.1.0"` |
+| C-14 | Broken version probe pattern | `src/MassFlow/__init__.py` | `try: __version__ = "0.1.0a1" except PackageNotFoundError` can never raise; `importlib.metadata` imported but unused | **✓ resolved** — probe removed; plain `__version__ = "0.1.0a1"` |
 | C-15 | README's `storage_backend: "hybrid"` example and hybrid-first narrative vs default `"sqlite"` | `README.md` §Performance architecture/§Quickstart config vs `config.py` (`storage_backend` default `"sqlite"`) | Default DB builds are BLOB SQLite; hybrid is opt-in | **✓ resolved** — README pillar framing now states sqlite is the default and hybrid/Zarr is optional |
 
 ---
@@ -220,7 +245,7 @@ describing a substantially different architecture:
 
 | ID | Decision | Options | Impact |
 | --- | --- | --- | --- |
-| D-1 | Version identity | Keep 0.1.0 baseline and purge "v0.2/v1.0" doc language, or release 0.2.0 and rename the contract | Affects every doc and the changelog; contract text assumes 0.1.0 |
+| D-1 | Version identity | Keep the 0.1.0a1 baseline and purge "v0.2/v1.0" doc language, or release 0.2.0 and rename the contract | Affects every doc and the changelog; contract text assumes the 0.1 series |
 | D-2 | Duplicate `ARCHITECTURE.md` at repo root | Delete root copy (mkdocs already serves `docs/ARCHITECTURE.md`) or keep synced | **✓ executed (complexity-audit pass)** — root copy deleted; `docs.yml` copy step removed; references repointed |
 | D-3 | FBMN export and GraphML/`visualize` (both documented, neither implemented) | Implement them as experimental, or de-document them | Directly determines whether §2.4 rows become 🧪 or disappear |
 | D-4 | `core` marker discipline | Apply `@pytest.mark.core` to the §3 test set and gate CI on it, or drop the marker machinery | **✓ executed** — stable scoring, exports, annotation, and SQLite workflows are selected by `uv run pytest -m core`; this supplements the full suite |

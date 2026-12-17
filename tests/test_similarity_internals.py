@@ -523,6 +523,37 @@ class TestLazyReferenceHandling:
         results = engine.search([q], iter([]), include_decoys=False)
         assert results == []
 
+    def test_query_chunking_is_transparent(self, monkeypatch):
+        """Splitting queries into scoring blocks must not change any result.
+
+        The scoring matrix is allocated per (reference chunk x query chunk);
+        bounding the query side is what keeps a large query file from
+        materialising a library-sized dense array.
+        """
+        cfg = SimilarityConfig(algorithm="cosine", min_score=0.0, ms1_tolerance=10.0)
+        engine = similarity.SimilarityEngine(cfg)
+        queries = [_make_spectrum(200.0, f"q{i}", n_peaks=10) for i in range(7)]
+        refs = [_make_spectrum(200.0, f"ref{i}", n_peaks=10) for i in range(4)]
+
+        def ref_iter():
+            yield from refs
+
+        # List path: no chunking at all.
+        whole = engine.search(queries, refs, include_decoys=False)
+        # Streamed path with a tiny scoring block: exercises ref x query chunks.
+        monkeypatch.setattr(similarity, "_MAX_QUERIES_PER_SCORING_CHUNK", 2)
+        streamed = engine.search(queries, ref_iter(), include_decoys=False)
+
+        def summary(results):
+            return sorted(
+                (r["query_id"], r["reference_id"], round(r["score"], 12))
+                for r in results
+                if not r.get("is_decoy")
+            )
+
+        assert summary(streamed) == summary(whole)
+        assert len(summary(whole)) == 7 * 4
+
 
 class TestCalculateFDREdgeCases:
     """Cover calculate_fdr with edge cases already partially covered; fill gaps."""
@@ -548,3 +579,27 @@ class TestCalculateFDREdgeCases:
         )
         assert len(sorted_scores) == 2
         assert not np.any(is_target)
+
+
+def test_reference_metadata_is_converted_once_and_per_row():
+    """Every hit owns its metadata dict; hits never share the cached object.
+
+    The conversion is cached per reference (a library spectrum can match many
+    queries), so this pins the contract that the cache is not exposed by
+    aliasing: mutating one row's metadata must not change another row's.
+    """
+    cfg = SimilarityConfig(algorithm="cosine", min_score=0.0, ms1_tolerance=10.0)
+    engine = similarity.SimilarityEngine(cfg)
+    queries = [_make_spectrum(200.0, "q1"), _make_spectrum(200.0, "q2")]
+    reference = _make_spectrum(200.0, "ref", n_peaks=10, smiles="CCO")
+
+    results = engine.search(queries, [reference], include_decoys=False)
+    target_hits = [r for r in results if not r.get("is_decoy")]
+    assert len(target_hits) == 2
+
+    first, second = (hit["reference_metadata"] for hit in target_hits)
+    assert first == second
+    assert first is not second
+
+    first["smiles"] = "mutated"
+    assert second["smiles"] == "CCO"

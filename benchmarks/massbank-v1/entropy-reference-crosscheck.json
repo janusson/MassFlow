@@ -1,0 +1,50 @@
+{
+  "dense_peak_example": {
+    "abs_diff": 0.12379616790466863,
+    "interpretation": "The reference implementation's default cleaning centroids the 100.00/100.03 peaks within 2 x tolerance before matching; MassFlow retains the submitted peak list and applies the deterministic one-to-one matcher directly.",
+    "massflow_score": 0.8477653831893865,
+    "ms_entropy_default_score": 0.9715615510940552,
+    "spectrum_a": {
+      "intensity": [
+        3.0,
+        1.0,
+        2.0
+      ],
+      "mz": [
+        100.0,
+        100.03,
+        150.0
+      ]
+    },
+    "spectrum_b": {
+      "intensity": [
+        1.0,
+        4.0
+      ],
+      "mz": [
+        100.01,
+        150.0
+      ]
+    }
+  },
+  "parameters": {
+    "minimum_within_spectrum_spacing_da": 0.05,
+    "noise_threshold": 0.01,
+    "seed": 20261214,
+    "sparse_pairs": 200,
+    "tolerance_da": 0.02
+  },
+  "reference_software": {
+    "distribution": "ms-entropy",
+    "pypi_sdist_sha256": "e8848a08c1cc54836db9c562de33d1838cf4a7959dda96ea37fd101519a2aafb",
+    "source": "https://github.com/YuanyueLi/MSEntropy",
+    "version": "1.6.2"
+  },
+  "sparse_cross_check": {
+    "max_abs_diff_unweighted": 4.993512425777169e-08,
+    "max_abs_diff_weighted": 4.645444728890169e-08,
+    "note": "ms_entropy computes in float32; MassFlow retains float64 peaks and scores.",
+    "passed": true,
+    "tolerance": 1e-06
+  }
+}

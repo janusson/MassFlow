@@ -42,3 +42,10 @@ dist/
 # 7. Heavy Mock Data in Testing
 tests/data/
 tests/fixtures/*.json
+
+# Local agent worktrees and generated repository exports
+/.agent-worktrees/
+/.worktrees/
+/worktrees/
+/.superpowers/
+/repomix-output*.xml

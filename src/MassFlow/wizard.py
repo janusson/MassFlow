@@ -77,13 +77,18 @@ def run_config_wizard(output_path: Path) -> None:
     console.print("\n[bold yellow]--- Similarity Settings ---[/bold yellow]")
     console.print("Choose a similarity algorithm:")
     console.print(
-        "  - [bold]cosine[/bold]: precursor-windowed spectral match (default; "
-        "the qualified 0.1.0a1 ranking path)"
+        "  - [bold]modified_cosine[/bold]: precursor-shifted (analogue) search "
+        "(default); returns many more candidates, including for compounds "
+        "absent from the library"
     )
     console.print(
-        "  - [bold]modified_cosine[/bold]: precursor-shifted (analogue) search; "
-        "returns many more candidates, including for compounds absent from the "
-        "library"
+        "  - [bold]cosine[/bold]: precursor-windowed spectral match (the "
+        "qualified 0.1.0a1 ranking path)"
+    )
+    console.print(
+        "  - [bold]spectral_entropy[/bold]: Li et al. entropy similarity, "
+        "weighted by default; candidate domain follows the cosine identity "
+        "window unless search_domain is set in the configuration"
     )
     console.print(
         "  - spec2vec, ms2deepscore, consensus, cascade: experimental, outside "
@@ -94,12 +99,13 @@ def run_config_wizard(output_path: Path) -> None:
         choices=[
             "cosine",
             "modified_cosine",
+            "spectral_entropy",
             "spec2vec",
             "ms2deepscore",
             "consensus",
             "cascade",
         ],
-        default="cosine",
+        default="modified_cosine",
     )
 
     console.print(

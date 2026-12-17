@@ -23,7 +23,7 @@ processing:
 ```
 
 *   `clean_metadata`: Applies the `default_filters` from `matchms` to correct common metadata formatting issues (e.g., stripping whitespace, harmonizing keys).
-*   `add_retention_time`: Extracts supported retention-time aliases into canonical seconds, preserving the original value and unit in `retention_time_source`. Explicit minute/second MGF fields, unit-bearing MSP values, and mzML/mzXML unit metadata are converted before storage. Disabling alias extraction still normalizes an existing canonical `retention_time` field. Unlabelled canonical/MSP numeric times follow the seconds contract; an unlabelled mzML scan time is left missing. Conflicting alias values are left missing. Metadata repairs operate on a clone of the source spectrum.
+*   `add_retention_time`: Extracts supported retention-time aliases into canonical seconds, preserving the original value and unit in `retention_time_source`. Explicit minute/second MGF fields, unit-bearing MSP values, and mzML/mzXML unit metadata are converted before storage. Disabling alias extraction still normalizes an existing canonical `retention_time` field. Unlabelled canonical/MSP numeric times follow the seconds contract; an unlabelled mzML scan time is left missing. Conflicting alias values are left missing. Metadata repairs operate on a clone of the source spectrum. When `similarity.rt_tolerance` is set, the run emits one advisory at start-up: the seconds assumption now gates candidate pairs, so a library that stores minutes without a unit will be read 60x shorter and filtered out.
 *   `repair_inchi_inchikey_smiles`: Attempts to fix broken or malformed structural identifiers. Crucial if you plan to use structure-aware experimental engines later.
 *   `derive_adduct_from_name` & `derive_formula_from_name`: Parses the compound name string to extract adduct and chemical formula information if it is not explicitly provided in the metadata fields.
 *   `clean_compound_name`: Standardizes compound names for consistent downstream reporting.
@@ -147,10 +147,11 @@ missing-precursor normalization, fragment-only m/z windows, charge/adduct
 consistency and per-acquisition source identity; revision 5 adds canonical
 retention-time seconds and source-unit evidence; revision 6 quarantines spectra
 with exact duplicate fragment m/z rows; revision 7 keeps mzML native spectrum IDs
-and positive/negative scan polarity. Earlier config-only and
-standalone revisions invalidate managed SQLite, Zarr and hybrid caches built
-from raw files. Staged replacement rebuilds without mixing old/new rows, then
-reuses a compatible rebuilt cache.
+and positive/negative scan polarity. The fingerprint is part of a managed
+library generation's identity: a revision or configuration change publishes a
+new immutable generation (SQLite, Zarr and hybrid alike) instead of rewriting
+the store an active run opened. Earlier generations are retained and are not
+reused; see [Managed library generations](#managed-library-generations).
 
 Explicit `.db`, `.sqlite` and `.zarr` input libraries are opened directly and
 are **not** rebuilt or rewritten automatically. Previously generated persistent
@@ -159,4 +160,22 @@ raw source into a **new destination** when corrected processing is required;
 appending to an existing store does not remove its old rows.
 
 Do not reuse the standalone revision numbers described in individual PR
-evidence reports; the combined revision is the cache contract for this candidate.
+evidence reports; the combined revision is the generation contract for this
+candidate.
+
+## Managed library generations
+
+`massflow annotate` normalizes a raw reference library once per distinct
+combination of source path, source content (SHA-256), processing fingerprint and
+storage backend. The result is an immutable directory,
+`<output>/libraries/<generation id>/`, holding the store and a `generation.json`
+manifest. Publication is a single atomic rename of a staged, validated build; a
+source that changes during the build is rejected and nothing is published.
+
+Two libraries with the same basename therefore never share a store, and a
+rebuild, a source edit, or a backend switch cannot change what a worker already
+opened. Run provenance (`prepared_library`) and the per-file sidecar
+(`library.store.managed_generation`) name the exact generation searched.
+Generations are retained: remove a directory only when no run is using it.
+Caches written by earlier MassFlow versions at `<stem>_library.*` are ignored.
+User-supplied `.db`/`.sqlite`/`.zarr` libraries are still opened in place.

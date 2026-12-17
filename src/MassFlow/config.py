@@ -171,7 +171,12 @@ class InputConfig(MassFlowBaseModel):
     )
     streaming_threshold_mb: int = Field(
         default=500,
-        description="Threshold (in MB) above which the library is streamed from disk instead of loaded into memory.",
+        description=(
+            "Deprecated and inert. The reference library is always streamed "
+            "from its prepared store in bounded chunks, so this value does "
+            "not select an in-memory path. Retained only so existing "
+            "configuration files remain valid."
+        ),
     )
     storage_backend: Literal["sqlite", "zarr", "hybrid"] = Field(
         default="sqlite",
@@ -183,6 +188,18 @@ class InputConfig(MassFlowBaseModel):
             "a chunked Zarr store referenced by zarr_ref/zarr_index."
         ),
     )
+
+    @model_validator(mode="after")
+    def warn_inert_streaming_threshold(self) -> "InputConfig":
+        """Report the obsolete threshold instead of silently ignoring it."""
+        if "streaming_threshold_mb" in self.model_fields_set:
+            logger.warning(
+                "streaming_threshold_mb=%d has no effect: the reference "
+                "library is always streamed from its prepared store in "
+                "bounded chunks. Remove the setting to silence this warning.",
+                self.streaming_threshold_mb,
+            )
+        return self
 
     @property
     def reference_library(self) -> Optional[Path]:
@@ -237,7 +254,9 @@ class SolventConfig(MassFlowBaseModel):
     @field_validator("mz")
     @classmethod
     def validate_mz(cls, v: float | None) -> float | None:
-        """Ensure solvent m/z is not negative."""
+        """Ensure solvent m/z is finite and not negative."""
+        if v is not None and not math.isfinite(v):
+            raise ValueError(f"Solvent m/z must be finite. Received: {v}")
         if v is not None and v < 0:
             raise ValueError(f"Solvent m/z cannot be negative. Received: {v}")
         return v
@@ -329,10 +348,20 @@ class ProcessingConfig(MassFlowBaseModel):
         ValueError
             If ``mz_max`` is less than or equal to ``mz_min``.
         """
+        if not math.isfinite(v):
+            raise ValueError(f"mz_max must be finite. Received: {v}")
         if "mz_min" in info.data and v <= info.data["mz_min"]:
             raise ValueError(
                 f"mz_max ({v}) must be greater than mz_min ({info.data['mz_min']})"
             )
+        return v
+
+    @field_validator("mz_min")
+    @classmethod
+    def validate_mz_min_finite(cls, v: float) -> float:
+        """Ensure the minimum fragment m/z bound is a finite mass."""
+        if not math.isfinite(v):
+            raise ValueError(f"mz_min must be finite. Received: {v}")
         return v
 
     noise_threshold: float = Field(
@@ -378,9 +407,19 @@ class ProcessingConfig(MassFlowBaseModel):
     @field_validator("min_intensity", "noise_threshold")
     @classmethod
     def validate_non_negative_intensities(cls, v: float, info: ValidationInfo) -> float:
-        """Ensure intensity thresholds are non-negative."""
+        """Ensure intensity thresholds are finite and non-negative."""
+        if not math.isfinite(v):
+            raise ValueError(f"{info.field_name} must be finite. Received: {v}")
         if v < 0:
             raise ValueError(f"{info.field_name} cannot be negative. Received: {v}")
+        return v
+
+    @field_validator("decoy_mz_shift_da")
+    @classmethod
+    def validate_decoy_mz_shift_finite(cls, v: float) -> float:
+        """Ensure the decoy m/z displacement is a finite positive distance."""
+        if not math.isfinite(v):
+            raise ValueError(f"decoy_mz_shift_da must be finite. Received: {v}")
         return v
 
     @field_validator("min_peaks")
@@ -436,8 +475,18 @@ class ProcessingConfig(MassFlowBaseModel):
         ValueError
             If ``precursor_mz`` is negative.
         """
+        if not math.isfinite(v):
+            raise ValueError(f"precursor_mz must be finite. Received: {v}")
         if v < 0:
             raise ValueError(f"precursor_mz must be non-negative. Received: {v}")
+        return v
+
+    @field_validator("retention_time")
+    @classmethod
+    def validate_retention_time_finite(cls, v: float) -> float:
+        """Ensure the legacy retention-time context value is finite."""
+        if not math.isfinite(v):
+            raise ValueError(f"retention_time must be finite. Received: {v}")
         return v
 
 
@@ -447,7 +496,14 @@ class SimilarityConfig(MassFlowBaseModel):
 
     Classical algorithms (always available):
         - ``cosine``: CosineGreedy via matchms
-        - ``modified_cosine``: ModifiedCosine via matchms
+        - ``modified_cosine``: ModifiedCosine via matchms (the default)
+        - ``spectral_entropy``: Li et al. (2021) entropy similarity, weighted or
+          unweighted (``spectral_entropy_weighted``)
+
+    Candidate eligibility is separate from scoring. ``search_domain`` declares
+    whether candidates must agree in precursor m/z (``identity``) or whether
+    every reference is a candidate (``hybrid``); omitting it preserves each
+    algorithm's historical behaviour (see ``effective_search_domain``).
 
     Machine-learning algorithms (require ``pip install massflow-msms[ml]``):
         - ``spec2vec``: Spec2Vec embeddings via Gensim
@@ -461,16 +517,34 @@ class SimilarityConfig(MassFlowBaseModel):
     algorithm: Literal[
         "cosine",
         "modified_cosine",
+        "spectral_entropy",
         "spec2vec",
         "ms2deepscore",
         "consensus",
         "cascade",
     ] = Field(
-        default="cosine",
+        default="modified_cosine",
         description=(
-            "Similarity algorithm: 'cosine', 'modified_cosine' (always available), "
-            "'spec2vec', 'ms2deepscore', 'consensus', or 'cascade' "
-            "(require massflow-msms[ml])."
+            "Similarity algorithm (default 'modified_cosine'): 'cosine', "
+            "'modified_cosine', "
+            "'spectral_entropy' (always available), 'spec2vec', "
+            "'ms2deepscore', 'consensus', or 'cascade' (require "
+            "massflow-msms[ml])."
+        ),
+    )
+
+    search_domain: Optional[Literal["identity", "hybrid"]] = Field(
+        default=None,
+        description=(
+            "Candidate eligibility, independent of the scoring algorithm. "
+            "'identity' admits only references whose precursor m/z is inside "
+            "the configured MS1 window (a missing precursor on either side "
+            "still admits the pair, as before). 'hybrid' makes every reference "
+            "a candidate, so a score can be computed without precursor "
+            "identity; modified cosine may then align a precursor shift. "
+            "Omit to preserve historical behaviour: cosine and "
+            "spectral_entropy use identity, modified_cosine uses hybrid. "
+            "Explicit values are supported only for the classical algorithms."
         ),
     )
 
@@ -517,6 +591,10 @@ class SimilarityConfig(MassFlowBaseModel):
                     "with different values; remove the deprecated "
                     "'tolerance' key and use 'ms2_tolerance' only."
                 )
+            if not math.isfinite(self.tolerance):
+                raise ValueError(
+                    f"tolerance must be finite. Received: {self.tolerance}"
+                )
             if self.tolerance < 0:
                 raise ValueError(
                     f"tolerance cannot be negative. Received: {self.tolerance}"
@@ -530,9 +608,90 @@ class SimilarityConfig(MassFlowBaseModel):
             self.ms2_tolerance = self.tolerance
         return self
 
+    def search_semantics(self) -> dict[str, Any]:
+        """Effective candidate-domain and scoring parameters for provenance.
+
+        The ``similarity`` block already records the full configuration; this
+        derived block states the resolved domain and the parameters that
+        actually reach the scorer, so a consumer does not have to re-implement
+        the legacy compatibility policy.
+        """
+        semantics: dict[str, Any] = {
+            "algorithm": self.algorithm,
+            "search_domain_setting": self.search_domain,
+            "effective_search_domain": self.effective_search_domain,
+            "candidate_eligibility": (
+                "precursor_mz within ms1_tolerance/resolution_ppm; a missing "
+                "precursor on either side bypasses the window"
+                if self.effective_search_domain == "identity"
+                else "all references; no precursor gate"
+            ),
+            "precursor_tolerance_da": self.ms1_tolerance,
+            "precursor_resolution_ppm": self.resolution_ppm,
+            "fragment_tolerance_da": self.ms2_tolerance,
+            "min_score": self.min_score,
+            "min_matched_peaks": self.min_matched_peaks,
+            "peak_assignment_top_n": self.peak_assignment_top_n,
+        }
+        if self.algorithm == "spectral_entropy":
+            semantics["spectral_entropy"] = {
+                "reference": "Li et al., Nat. Methods 18, 1524-1531 (2021)",
+                "weighted": self.spectral_entropy_weighted,
+                "noise_threshold": self.spectral_entropy_noise_threshold,
+                "matching": "deterministic one-to-one within fragment tolerance",
+            }
+        return semantics
+
+    @property
+    def effective_search_domain(self) -> Literal["identity", "hybrid"]:
+        """Resolved candidate domain, including the legacy compatibility policy.
+
+        Omitted ``search_domain`` keeps each algorithm's historical effective
+        behaviour so existing configurations do not silently change their
+        candidate set: cosine (and the new spectral entropy) was precursor-
+        gated, modified cosine scored every reference.
+        """
+        if self.search_domain is not None:
+            return self.search_domain
+        return "hybrid" if self.algorithm == "modified_cosine" else "identity"
+
     min_score: float = 0.6
-    analog_search: bool = False
+    analog_search: bool = Field(
+        default=False,
+        description=(
+            "Deprecated and inert. Precursor-shift (analog) matching is "
+            "selected with algorithm='modified_cosine', so this flag does "
+            "not change scoring. Retained only so existing configuration "
+            "files remain valid."
+        ),
+    )
     min_matched_peaks: int = 3
+    spectral_entropy_weighted: bool = Field(
+        default=True,
+        description=(
+            "Apply equation (3) intensity weighting (S < 3: "
+            "I**(0.25 + 0.25 S), renormalised) to spectral_entropy "
+            "similarity. Set false for the unweighted Li et al. equation (2)."
+        ),
+    )
+    spectral_entropy_noise_threshold: float = Field(
+        default=0.01,
+        description=(
+            "Remove peaks below this fraction of the base peak before "
+            "spectral_entropy matching. 0.01 is the reference "
+            "implementation's benchmark default; 0 keeps every positive peak. "
+            "Recorded in provenance. Applies only to spectral_entropy."
+        ),
+    )
+    peak_assignment_top_n: int = Field(
+        default=5,
+        description=(
+            "Generate inspectable peak assignments for at most this many "
+            "retained results per query (and per streamed library chunk). "
+            "0 disables assignment generation. Assignments are never "
+            "materialised for every candidate pair."
+        ),
+    )
     collect_retrieval_diagnostics: bool = Field(
         default=False,
         description=(
@@ -559,6 +718,17 @@ class SimilarityConfig(MassFlowBaseModel):
         return self.rt_tolerance * (
             60.0 if self.rt_tolerance_unit == "minutes" else 1.0
         )
+
+    @model_validator(mode="after")
+    def warn_inert_analog_search(self) -> "SimilarityConfig":
+        """Report the unused analog-search flag instead of silently ignoring it."""
+        if "analog_search" in self.model_fields_set and self.analog_search:
+            logger.warning(
+                "analog_search=True has no effect: precursor-shift (analog) "
+                "matching requires algorithm='modified_cosine'. Remove the "
+                "setting to silence this warning."
+            )
+        return self
 
     @model_validator(mode="after")
     def warn_legacy_retention_tolerance(self) -> "SimilarityConfig":
@@ -798,6 +968,10 @@ class SimilarityConfig(MassFlowBaseModel):
         pruning is unstable below this); the binning range must have positive
         width.
         """
+        for field_name in ("hnsw_bin_width", "hnsw_mz_min", "hnsw_mz_max"):
+            value = getattr(self, field_name)
+            if not math.isfinite(value):
+                raise ValueError(f"{field_name} must be finite. Received: {value}")
         if self.hnsw_ef_construction < self.hnsw_m:
             raise ValueError(
                 "hnsw_ef_construction must be >= hnsw_m for stable HNSW graph "
@@ -841,11 +1015,35 @@ class SimilarityConfig(MassFlowBaseModel):
                     f"consensus_weights contains unknown engine {name!r}; valid "
                     f"leaf engines: {list(self._LEAF_ENGINES)}."
                 )
+            if not math.isfinite(weight):
+                raise ValueError(
+                    f"consensus_weights[{name!r}] must be a finite positive "
+                    f"weight; received {weight}."
+                )
             if weight <= 0:
                 raise ValueError(
                     f"consensus_weights[{name!r}] must be a positive weight; "
                     f"received {weight}."
                 )
+        if self.search_domain is not None and self.algorithm not in (
+            "cosine",
+            "modified_cosine",
+            "spectral_entropy",
+        ):
+            raise ValueError(
+                "search_domain is supported only for the classical algorithms "
+                "'cosine', 'modified_cosine', and 'spectral_entropy'; "
+                f"received algorithm={self.algorithm!r}."
+            )
+        if self.algorithm == "spectral_entropy" and self.ms2_tolerance <= 0:
+            raise ValueError(
+                "spectral_entropy requires a positive finite ms2_tolerance; "
+                f"received {self.ms2_tolerance}."
+            )
+        if self.algorithm == "spectral_entropy" and not math.isfinite(
+            self.ms2_tolerance
+        ):
+            raise ValueError("spectral_entropy requires a finite ms2_tolerance.")
         return self
 
     @field_validator("ml_endpoints")
@@ -882,7 +1080,23 @@ class SimilarityConfig(MassFlowBaseModel):
     @field_validator("ms1_tolerance", "ms2_tolerance")
     @classmethod
     def validate_mass_tolerances(cls, v: float, info: ValidationInfo) -> float:
-        """Ensure mass tolerances are not negative."""
+        """Ensure mass tolerances are finite and non-negative."""
+        if not math.isfinite(v):
+            raise ValueError(f"{info.field_name} must be finite. Received: {v}")
+        if v < 0:
+            raise ValueError(f"{info.field_name} cannot be negative. Received: {v}")
+        return v
+
+    @field_validator("resolution_ppm")
+    @classmethod
+    def validate_resolution_ppm(
+        cls, v: Optional[float], info: ValidationInfo
+    ) -> Optional[float]:
+        """Ensure the optional ppm mass window is finite and non-negative."""
+        if v is None:
+            return v
+        if not math.isfinite(v):
+            raise ValueError(f"{info.field_name} must be finite. Received: {v}")
         if v < 0:
             raise ValueError(f"{info.field_name} cannot be negative. Received: {v}")
         return v
@@ -897,12 +1111,22 @@ class SimilarityConfig(MassFlowBaseModel):
             )
         return v
 
-    @field_validator("min_matched_peaks")
+    @field_validator("min_matched_peaks", "peak_assignment_top_n")
     @classmethod
-    def validate_min_matched_peaks(cls, v: int, info: ValidationInfo) -> int:
-        """Ensure minimum matched peaks is not negative."""
+    def validate_non_negative_counts(cls, v: int, info: ValidationInfo) -> int:
+        """Ensure integer counts are not negative."""
         if v < 0:
             raise ValueError(f"{info.field_name} cannot be negative. Received: {v}")
+        return v
+
+    @field_validator("spectral_entropy_noise_threshold")
+    @classmethod
+    def validate_entropy_noise_threshold(cls, v: float, info: ValidationInfo) -> float:
+        """Ensure the entropy noise threshold is a finite fraction in [0, 1)."""
+        if not (math.isfinite(v) and 0.0 <= v < 1.0):
+            raise ValueError(
+                f"{info.field_name} must be finite and in [0, 1). Received: {v}"
+            )
         return v
 
 

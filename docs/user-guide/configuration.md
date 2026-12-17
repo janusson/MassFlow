@@ -67,22 +67,27 @@ Defines the scoring algorithm and the strict chemical constraints required for a
 
 ```yaml
 similarity:
-  algorithm: "cosine"
+  algorithm: "modified_cosine"   # the default
+  search_domain: "hybrid"   # optional; per-algorithm compatibility default
   ms1_tolerance: 0.02
   ms2_tolerance: 0.02
   min_score: 0.6
   min_matched_peaks: 3
   fdr_threshold: 0.05
 ```
-*   `algorithm`: The core engine. Stable choices are `"cosine"` and `"modified_cosine"`; `"spec2vec"` and `"ms2deepscore"` require the `ml` extra; `"consensus"` and `"cascade"` combine multiple engines (see the [Similarity API](../api/similarity.md)).
-*   `ms1_tolerance`: Precursor mass tolerance (in `Da`).
-*   `resolution_ppm`: Optional precursor mass tolerance in ppm. For cosine's sparse MS1 prefilter, this overrides `ms1_tolerance`. When both precursor masses are positive and finite, a pair is eligible for scoring if `abs(query_mz - reference_mz) / reference_mz * 1e6 <= resolution_ppm` in float64. The window is inclusive. Use a finite, non-negative tolerance. Missing precursor metadata follows the existing bypass rules.
-*   `ms2_tolerance`: Fragment mass tolerance (typically in `Da`).
-*   `min_score`: The absolute minimum score required to keep a hit.
+*   `algorithm`: The core engine. Default `"modified_cosine"`. Stable choices are `"cosine"`, `"modified_cosine"` and `"spectral_entropy"`; `"spec2vec"` and `"ms2deepscore"` require the `ml` extra; `"consensus"` and `"cascade"` combine multiple engines (see the [Similarity API](../api/similarity.md)).
+*   `search_domain`: Candidate eligibility, separate from scoring. `"identity"` admits only references inside the MS1 precursor window; `"hybrid"` makes every reference a candidate (modified cosine may align a precursor shift). Omit to preserve the historical effective behaviour: `identity` for cosine and spectral entropy, `hybrid` for modified cosine. Explicit values require a classical algorithm. The default modified cosine therefore searches `hybrid` unless you set `"identity"`. See [Classical Similarity](similarity.md#candidate-search-domain).
+*   `ms1_tolerance`: Precursor mass tolerance in `Da` for `identity` candidate eligibility.
+*   `resolution_ppm`: Optional precursor mass tolerance in ppm for `identity` candidate eligibility; overrides `ms1_tolerance`. When both precursor masses are positive and finite, a pair is eligible if `abs(query_mz - reference_mz) / reference_mz * 1e6 <= resolution_ppm` in float64. The window is inclusive. Missing precursor metadata follows the existing bypass rules. Not applied in the `hybrid` domain.
+*   `ms2_tolerance`: Fragment mass tolerance in `Da`. Must be positive for `spectral_entropy`.
+*   `min_score`: The absolute minimum score required to keep a hit. Thresholds are algorithm-specific and not interchangeable.
 *   `min_matched_peaks`: Minimum number of matched fragment peaks.
 *   `fdr_threshold`: Legacy cutoff for numerical query-level target/decoy estimates. Those estimates are uncalibrated; the cutoff is not a controlled FDR guarantee.
+*   `spectral_entropy_weighted`: Apply the Li et al. equation (3) intensity weighting to `spectral_entropy` (default `true`). Set `false` for unweighted equation (2).
+*   `spectral_entropy_noise_threshold`: Explicit fraction-of-base-peak filter applied before entropy matching (default `0.01`; `0` keeps every positive peak).
+*   `peak_assignment_top_n`: Generate verified peak assignments for at most this many retained results per query and streamed library chunk (default `5`; `0` disables).
 
-Advanced `similarity` keys include `analog_search`, the `consensus_*` / `cascade_*` engine settings, the `hnsw_*` approximate-candidate retrieval knobs (requires the `hnsw` extra), and `ml_endpoints` for routing Spec2Vec/MS2DeepScore scoring to a remote REST/gRPC service with automatic fallback to the classical engines.
+Advanced `similarity` keys include `analog_search` (deprecated and inert), the `consensus_*` / `cascade_*` engine settings, the `hnsw_*` approximate-candidate retrieval knobs (requires the `hnsw` extra), and `ml_endpoints` for routing Spec2Vec/MS2DeepScore scoring to a remote REST/gRPC service with automatic fallback to the classical engines.
 
 ### `export`
 Defines the output format.
@@ -193,7 +198,9 @@ the intended window; no automatic factor-of-60 change is made to saved settings.
 The per-file report records the original tolerance and its effective seconds value.
 
 Unit-aware normalization changes prepared-library metadata. MassFlow-managed raw
-file caches rebuild once. Existing explicit SQLite/Zarr libraries are not rewritten;
+file generations are rebuilt only when the source content, the processing
+fingerprint, or the backend changes; a generation an active run opened is never
+rewritten. Existing explicit SQLite/Zarr libraries are not rewritten;
 rebuild legacy libraries from the original files into new destinations before
 relying on retention-time filtering. A unit lost before storage cannot be recovered
 from its plain numeric value. Retention-time comparison also requires comparable
@@ -203,6 +210,6 @@ The current implementation uses processing-semantics revision 7. It includes
 the precursor, fragment-window, charge/adduct, and record-identity corrections
 from revision 4, canonical seconds and source-unit evidence (revision 5),
 duplicate-fragment quarantine (revision 6), and mzML native IDs and scan
-polarity (revision 7). Managed caches from any predecessor rebuild once; the
-next unchanged run reuses the replacement. Explicit persistent stores retain
-the manual-rebuild requirement above.
+polarity (revision 7). A managed generation from any predecessor is not reused
+and a new generation is published instead; the next unchanged run reuses it.
+Explicit persistent stores retain the manual-rebuild requirement above.

@@ -1,17 +1,13 @@
 """Generate synthetic tutorial data for MassFlow onboarding.
 
 Creates a self-contained ``tutorial/`` directory with:
-- ``tutorial_library.msp`` – reference steroid spectra (Testosterone, Progesterone, Cortisol)
+- ``tutorial_library.msp`` – fabricated reference peak lists labelled after three steroids
 - ``tutorial_experimental.mgf`` – experimental queries (matches, analogues, and noise)
 - ``tutorial_config.yaml`` – pre-configured analysis parameters
 
 Usage (standalone)::
 
     uv run python scripts/generate_tutorial_data.py
-
-Usage (via CLI)::
-
-    uv run massflow tutorial
 """
 
 from __future__ import annotations
@@ -31,8 +27,6 @@ class SteroidSpec(TypedDict):
     name: str
     precursor_mz: float
     peaks: list[tuple[float, float]]
-    inchikey: str
-    smiles: str
 
 
 # ── Spectrum builder ──────────────────────────────────────────────────────────
@@ -42,8 +36,6 @@ def create_steroid_spectrum(
     name: str,
     precursor_mz: float,
     peaks: list[tuple[float, float]],
-    inchikey: str,
-    smiles: str,
 ) -> Spectrum:
     """Build a matchms ``Spectrum`` with steroid metadata."""
     mz, intensities = zip(*peaks)
@@ -53,8 +45,6 @@ def create_steroid_spectrum(
         metadata={
             "compound_name": name,
             "precursor_mz": precursor_mz,
-            "inchikey": inchikey,
-            "smiles": smiles,
             "ionmode": "positive",
             "charge": 1,
             "adduct": "[M+H]+",
@@ -101,8 +91,6 @@ def main(clean_first: bool = False) -> dict[str, Path]:
                 (271.206, 0.6),
                 (289.216, 1.0),
             ],
-            "inchikey": "XLYOFNOQVPJJNP-UHFFFAOYSA-N",
-            "smiles": "CC12CCC3C(C1CCC2O)CCC4=CC(=O)CCC34C",
         },
         {
             "name": "Progesterone",
@@ -114,8 +102,6 @@ def main(clean_first: bool = False) -> dict[str, Path]:
                 (297.221, 0.2),
                 (315.232, 1.0),
             ],
-            "inchikey": "OSYQYABOXYAWRY-UHFFFAOYSA-N",
-            "smiles": "CC(=O)C1CCC2C1(CCC3C2CCC4=CC(=O)CCC34C)C",
         },
         {
             "name": "Cortisol",
@@ -128,31 +114,30 @@ def main(clean_first: bool = False) -> dict[str, Path]:
                 (345.206, 0.3),
                 (363.217, 1.0),
             ],
-            "inchikey": "JLYXYYPFDSBSJV-UHFFFAOYSA-N",
-            "smiles": "CC12CC(C(C1(CCC3C2CCC4=CC(=O)CCC34C)O)C(=O)CO)O",
         },
     ]
 
     lib_spectra = [create_steroid_spectrum(**s) for s in steroids_lib]
 
     library_path = tutorial_dir / "tutorial_library.msp"
-    save_as_msp(lib_spectra, str(library_path))
+    save_as_msp(lib_spectra, str(library_path), mode="w")
 
     # ── Experimental queries ──────────────────────────────────────────────
     # 1. Exact match for Testosterone (slight noise)
     # 2. Match for Progesterone (noise and mild m/z shifts)
-    # 3. "Modified" Cortisol (shifted peaks to exercise modified cosine)
+    # 3. "Modified" Cortisol (shifted peaks outside the cosine precursor window)
     # 4. Noise spectrum (should not match anything)
 
+    rng = np.random.default_rng(0)
     exp_spectra: list[Spectrum] = []
 
     # 1. Testosterone Match
     exp_spectra.append(
         Spectrum(
             mz=lib_spectra[0].peaks.mz
-            + np.random.normal(0, 0.001, len(lib_spectra[0].peaks.mz)),
+            + rng.normal(0, 0.001, len(lib_spectra[0].peaks.mz)),
             intensities=lib_spectra[0].peaks.intensities
-            * np.random.uniform(0.9, 1.1, len(lib_spectra[0].peaks.mz)),
+            * rng.uniform(0.9, 1.1, len(lib_spectra[0].peaks.mz)),
             metadata={
                 "precursor_mz": 289.216,
                 "scan_id": "scan_101",
@@ -165,9 +150,9 @@ def main(clean_first: bool = False) -> dict[str, Path]:
     exp_spectra.append(
         Spectrum(
             mz=lib_spectra[1].peaks.mz
-            + np.random.normal(0, 0.002, len(lib_spectra[1].peaks.mz)),
+            + rng.normal(0, 0.002, len(lib_spectra[1].peaks.mz)),
             intensities=lib_spectra[1].peaks.intensities
-            * np.random.uniform(0.8, 1.2, len(lib_spectra[1].peaks.mz)),
+            * rng.uniform(0.8, 1.2, len(lib_spectra[1].peaks.mz)),
             metadata={
                 "precursor_mz": 315.232,
                 "scan_id": "scan_102",
@@ -176,7 +161,7 @@ def main(clean_first: bool = False) -> dict[str, Path]:
         )
     )
 
-    # 3. Modified Cortisol (Cortisone-like, shift +2.016 Da for demo)
+    # 3. Modified Cortisol (precursor shifted by +2.016 Da)
     exp_spectra.append(
         Spectrum(
             mz=lib_spectra[2].peaks.mz + 2.016,
@@ -203,16 +188,16 @@ def main(clean_first: bool = False) -> dict[str, Path]:
     )
 
     experimental_path = tutorial_dir / "tutorial_experimental.mgf"
-    save_as_mgf(exp_spectra, str(experimental_path))
+    save_as_mgf(exp_spectra, str(experimental_path), file_mode="w")
 
     # ── Tutorial configuration ────────────────────────────────────────────
     config_content = """project:
   name: "MassFlow_Tutorial"
-  output_directory: "tutorial/results"
+  output_directory: "results"
 
 input:
-  input_path: "tutorial/tutorial_experimental.mgf"
-  library_path: "tutorial/tutorial_library.msp"
+  input_path: "tutorial_experimental.mgf"
+  library_path: "tutorial_library.msp"
   format: "mgf"
 
 processing:
@@ -225,7 +210,6 @@ similarity:
   algorithm: "cosine"
   ms1_tolerance: 0.02
   ms2_tolerance: 0.02
-  tolerance_unit: "Da"
   min_score: 0.1
   fdr_threshold: 1.0
 
@@ -261,14 +245,6 @@ def _print_next_steps(
     print()
     print("  Next Steps — copy and run these commands:")
     print()
-    print("  # 1. Build the SQLite reference database")
-    print("  uv run massflow db build \\")
-    print("      --input tutorial/tutorial_library.msp \\")
-    print("      --output tutorial/results/compiled_library.db \\")
-    print("      --config tutorial/tutorial_config.yaml \\")
-    print("      --category library")
-    print()
-    print("  # 2. Annotate experimental spectra against the database")
     print("  uv run massflow annotate --config tutorial/tutorial_config.yaml")
     print()
     print(f"{sep}")

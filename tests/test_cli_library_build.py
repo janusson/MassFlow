@@ -65,6 +65,16 @@ def _invoke(config: Path, columns: int | None = None) -> Result:
     )
 
 
+def _prepared_store(tmp_path: Path, suffix: str, backend: str) -> Path:
+    """Return the single published managed generation for the fixture."""
+    extension = "zarr" if backend == "zarr" else "db"
+    matches = list(
+        (tmp_path / "results" / "libraries").glob(f"*/reference_library.{extension}")
+    )
+    assert len(matches) == 1, matches
+    return matches[0]
+
+
 @pytest.mark.parametrize("backend", ["sqlite", "hybrid", "zarr"])
 @pytest.mark.parametrize("suffix", ["msp", "mgf"])
 def test_build_only_roundtrip_and_reuse(
@@ -74,8 +84,7 @@ def test_build_only_roundtrip_and_reuse(
     result = _invoke(config)
     assert result.exit_code == 0, result.output
     assert "Library store ready" in result.output
-    extension = "zarr" if backend == "zarr" else "db"
-    store_path = tmp_path / "results" / f"reference_library.{extension}"
+    store_path = _prepared_store(tmp_path, suffix, backend)
     cfg = MassFlowConfig.from_yaml(config)
     store = open_library(
         LibrarySpec(path=store_path, kind="store", storage_backend=backend),
@@ -102,10 +111,11 @@ def test_build_only_roundtrip_and_reuse(
             )
     finally:
         store.close()
-    metadata = store_path.with_suffix(store_path.suffix + ".meta.json")
-    before = metadata.stat().st_mtime_ns
+    manifest = store_path.parent / "generation.json"
+    before = manifest.stat().st_mtime_ns
     assert _invoke(config).exit_code == 0
-    assert metadata.stat().st_mtime_ns == before
+    assert manifest.stat().st_mtime_ns == before
+    assert _prepared_store(tmp_path, suffix, backend) == store_path
     assert not list((tmp_path / "results").glob("*_results.*"))
     assert not list((tmp_path / "results").glob("*.report.yaml"))
 
@@ -134,8 +144,12 @@ def test_build_only_fails_closed(tmp_path: Path, failure: str) -> None:
     result = _invoke(config)
     assert result.exit_code == 1, result.output
     assert "Library store ready" not in result.output
-    if failure != "empty":
-        assert not (tmp_path / "results" / "reference_library.db").exists()
+    generation_root = tmp_path / "results" / "libraries"
+    assert not generation_root.exists() or not [
+        path
+        for path in generation_root.iterdir()
+        if not path.name.startswith(".staging-")
+    ]
     if failure == "physics":
         assert "5 ppm" in result.output
 
@@ -144,9 +158,9 @@ def test_build_only_fails_closed(tmp_path: Path, failure: str) -> None:
 def test_build_only_accepts_existing_store(tmp_path: Path, backend: str) -> None:
     config = _fixture(tmp_path, backend=backend)
     assert _invoke(config).exit_code == 0
-    extension = "zarr" if backend == "zarr" else "db"
+    store_path = _prepared_store(tmp_path, "msp", backend)
     data = yaml.safe_load(config.read_text())
-    data["input"]["library_path"] = f"results/reference_library.{extension}"
+    data["input"]["library_path"] = store_path.relative_to(tmp_path).as_posix()
     data["project"]["output_directory"] = "unused_output"
     # Preparing a library does not require this optional scoring engine.
     data["similarity"] = {"algorithm": "spec2vec"}

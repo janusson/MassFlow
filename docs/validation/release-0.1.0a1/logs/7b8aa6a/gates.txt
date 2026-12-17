@@ -16,7 +16,7 @@ SKIPPED [1] tests/test_docs_config_examples.py:57: not a MassFlow configuration 
 SKIPPED [4] tests/test_ml_guards.py:176: ML extras not installed
 === 1910 passed, 8 skipped, 35 deselected, 110 warnings in 197.21s (0:03:17) ===
 rc=0
-core: 426 passed, 1527 deselected in 18.35s rc=0 
-scientific: 495 passed, 1458 deselected in 19.23s rc=0 
+core: 426 passed, 1527 deselected in 18.35s rc=0
+scientific: 495 passed, 1458 deselected in 19.23s rc=0
 frozen MassBank benchmark: rc=0 wall_seconds=183; zero per-query differences on all four arms (benchmark/comparison-7b8aa6a.json); provenance application_commit 7b8aa6a, dirty false
 installed wheel (unpinned: matchms 0.34.0, numpy 2.5.5, polars 2.2.0, pyteomics 5.0.2): core+scientific 755 passed, 1 skipped; lock-pinned and unpinned evidence workflows identical

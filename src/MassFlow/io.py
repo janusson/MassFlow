@@ -19,12 +19,11 @@ import hashlib
 import json
 import logging
 import os
-import shutil
 import tempfile
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Iterable, Iterator, Optional, Sequence
+from typing import Any, Callable, Iterable, Iterator, Optional, TextIO
 
 import numpy as np
 import polars as pl
@@ -69,88 +68,6 @@ def temporary_directory(parent: Path, prefix: str) -> Iterator[Path]:
     """
     with tempfile.TemporaryDirectory(prefix=prefix, dir=parent) as directory:
         yield Path(directory)
-
-
-def _remove_path(path: Path) -> None:
-    """Remove a file, symlink, or directory if it exists."""
-    if path.is_dir() and not path.is_symlink():
-        shutil.rmtree(path)
-    else:
-        path.unlink(missing_ok=True)
-
-
-def promote_cache_resources(
-    resources: Sequence[tuple[Optional[Path], Path]], parent: Path
-) -> None:
-    """Promote staged cache resources as one rollback-capable transaction.
-
-    A ``None`` staged path means the destination is obsolete and should be
-    removed as part of the same transaction. All staged resources and
-    destinations must be on the same filesystem to support atomic replacement.
-
-    Parameters
-    ----------
-    resources : Sequence[tuple[Optional[Path], Path]]
-        Ordered staged-source and destination pairs. A missing source removes
-        its destination transactionally.
-    parent : Path
-        Existing directory used to store temporary rollback backups.
-
-    Returns
-    -------
-    None
-        The operation completes without a return value. On failure, previous
-        destinations are restored before the original exception is raised.
-
-    Examples
-    --------
-    >>> promote_cache_resources([(Path("stage/store.db"), Path("cache/store.db"))], Path("cache"))
-    """
-    backup_directory = Path(
-        tempfile.mkdtemp(prefix=".massflow-cache-backup-", dir=parent)
-    )
-    backups: list[tuple[Path, Path]] = []
-    installed: list[Path] = []
-    rollback_error: Optional[BaseException] = None
-    try:
-        for _, destination in resources:
-            if destination.exists() or destination.is_symlink():
-                backup_path = backup_directory / destination.name
-                os.replace(destination, backup_path)
-                backups.append((backup_path, destination))
-        for staged_path, destination in resources:
-            if staged_path is not None:
-                os.replace(staged_path, destination)
-                installed.append(destination)
-    except BaseException:
-        for destination in reversed(installed):
-            try:
-                _remove_path(destination)
-            except BaseException as error:
-                rollback_error = error
-                break
-        if rollback_error is None:
-            for backup_path, destination in reversed(backups):
-                if backup_path.exists() or backup_path.is_symlink():
-                    try:
-                        os.replace(backup_path, destination)
-                    except BaseException as error:
-                        rollback_error = error
-                        break
-        if rollback_error is not None:
-            logger.exception(
-                "Could not fully restore the prior prepared library cache; "
-                "the backup remains at %s",
-                backup_directory,
-            )
-            raise RuntimeError(
-                "Prepared library promotion failed and rollback was incomplete; "
-                f"the previous cache backup remains at {backup_directory}."
-            ) from rollback_error
-        raise
-    finally:
-        if rollback_error is None:
-            shutil.rmtree(backup_directory, ignore_errors=True)
 
 
 PROPRIETARY_FORMATS = {".raw", ".d", ".wiff", ".lcd", ".t2d", ".baf"}
@@ -226,6 +143,35 @@ def is_loadable_spectral_input(path: Path) -> bool:
 quarantine_logger = logging.getLogger("quarantine")
 
 
+class RawRejectionLedger:
+    """Stream complete raw-ingestion rejection events without retaining them in RAM."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self.count = 0
+        self._handle: Optional[TextIO] = None
+
+    def __enter__(self) -> "RawRejectionLedger":
+        return self
+
+    def record(self, event: RejectionEvent) -> None:
+        """Append one rejection; materialize the ledger only when needed."""
+        if self._handle is None:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            self._handle = self.path.open("w", encoding="utf-8")
+        self._handle.write(json.dumps(event.as_dict(), sort_keys=True) + "\n")
+        self.count += 1
+
+    def close(self) -> None:
+        """Close the output handle, if any."""
+        if self._handle is not None:
+            self._handle.close()
+            self._handle = None
+
+    def __exit__(self, exc_type: Any, exc: Any, tb: Any) -> None:
+        self.close()
+
+
 def _validate_spectra_iterator(
     spectra: Iterable[Spectrum],
     source_path: Path,
@@ -243,8 +189,9 @@ def _validate_spectra_iterator(
     1. Precursor MZ must exist, be numeric, finite, and positive.
     2. Peak arrays must not be empty.
     3. M/Z and intensity arrays must have matching lengths.
-    4. All intensity values must be positive.
-    5. M/Z values must be strictly increasing (no exact duplicate fragments).
+    4. All M/Z values must be finite and positive.
+    5. All intensity values must be finite and positive.
+    6. M/Z values must be strictly increasing (no exact duplicate fragments).
 
     Parameters
     ----------
@@ -264,7 +211,7 @@ def _validate_spectra_iterator(
     Spectrum
         A valid spectrum object that has passed all checks.
     """
-    for spectrum in spectra:
+    for source_index, spectrum in enumerate(spectra):
         if spectrum is None:
             continue
 
@@ -295,29 +242,37 @@ def _validate_spectra_iterator(
             rejection_reason = f"Conflicting polarity metadata: {polarity_conflict}"
             diagnostic_reason = DiagnosticReason.POLARITY_CONFLICT
 
-        # 1. Precursor Check
-        precursor_mz = spectrum.get("precursor_mz")
-        if not is_valid:
-            pass
-        elif precursor_mz is None:
-            is_valid = False
-            rejection_reason = "Missing precursor_mz"
-            diagnostic_reason = DiagnosticReason.PRECURSOR_MISSING
-        else:
-            try:
-                precursor_value = float(precursor_mz)
-                if not np.isfinite(precursor_value):
-                    is_valid = False
-                    rejection_reason = f"Non-finite precursor_mz: {precursor_mz}"
-                    diagnostic_reason = DiagnosticReason.PRECURSOR_NONFINITE
-                elif precursor_value <= 0:
-                    is_valid = False
-                    rejection_reason = f"Non-positive precursor_mz: {precursor_mz}"
-                    diagnostic_reason = DiagnosticReason.PRECURSOR_NONPOSITIVE
-            except (ValueError, TypeError):
+        # 1. Precursor check, reached only if the spectrum passed the polarity
+        # gate: a contradictory declaration is rejected on that reason alone.
+        if is_valid:
+            precursor_mz = spectrum.get("precursor_mz")
+            if precursor_mz is None:
                 is_valid = False
-                rejection_reason = f"Non-numeric precursor_mz: {precursor_mz}"
-                diagnostic_reason = DiagnosticReason.PRECURSOR_NONNUMERIC
+                rejection_reason = "Missing precursor_mz"
+                diagnostic_reason = DiagnosticReason.PRECURSOR_MISSING
+            else:
+                try:
+                    precursor_value = float(precursor_mz)
+                    if np.isnan(precursor_value):
+                        is_valid = False
+                        rejection_reason = f"Non-finite precursor_mz: {precursor_mz}"
+                        diagnostic_reason = DiagnosticReason.PRECURSOR_NAN
+                    elif np.isposinf(precursor_value):
+                        is_valid = False
+                        rejection_reason = f"Non-finite precursor_mz: {precursor_mz}"
+                        diagnostic_reason = DiagnosticReason.PRECURSOR_POSITIVE_INFINITY
+                    elif np.isneginf(precursor_value):
+                        is_valid = False
+                        rejection_reason = f"Non-finite precursor_mz: {precursor_mz}"
+                        diagnostic_reason = DiagnosticReason.PRECURSOR_NEGATIVE_INFINITY
+                    elif precursor_value <= 0:
+                        is_valid = False
+                        rejection_reason = f"Non-positive precursor_mz: {precursor_mz}"
+                        diagnostic_reason = DiagnosticReason.PRECURSOR_NON_POSITIVE
+                except (ValueError, TypeError):
+                    is_valid = False
+                    rejection_reason = f"Non-numeric precursor_mz: {precursor_mz}"
+                    diagnostic_reason = DiagnosticReason.PRECURSOR_NON_NUMERIC
 
         # 2. Peaks Check
         if is_valid:
@@ -330,6 +285,18 @@ def _validate_spectra_iterator(
                     f"Mismatched array lengths (mz={len(spectrum.peaks.mz)}, "
                     f"int={len(spectrum.peaks.intensities)})"
                 )
+            elif not np.all(np.isfinite(spectrum.peaks.mz)):
+                is_valid = False
+                rejection_reason = "Contains non-finite m/z values"
+            elif not np.all(np.isfinite(spectrum.peaks.intensities)):
+                is_valid = False
+                rejection_reason = "Contains non-finite intensity values"
+            elif np.any(spectrum.peaks.mz <= 0):
+                is_valid = False
+                rejection_reason = "Contains non-positive m/z values"
+            elif not np.all(spectrum.peaks.intensities > 0):
+                is_valid = False
+                rejection_reason = "Contains non-positive intensity values"
             elif not np.all(np.diff(spectrum.peaks.mz) >= 0):
                 is_valid = False
                 rejection_reason = "M/Z values are not monotonically increasing"
@@ -339,9 +306,6 @@ def _validate_spectra_iterator(
                 # ambiguous input rather than invent an intensity-merge policy.
                 is_valid = False
                 rejection_reason = "Duplicate fragment m/z values"
-            elif not np.all(spectrum.peaks.intensities > 0):
-                is_valid = False
-                rejection_reason = "Contains non-positive intensity values"
 
         if is_valid:
             yield spectrum
@@ -355,9 +319,16 @@ def _validate_spectra_iterator(
                         reason=diagnostic_reason,
                         detail=rejection_reason,
                         spectrum_id=(
-                            str(spectrum.get("id") or spectrum.get("spectrum_id") or "")
+                            str(
+                                spectrum.get("id")
+                                or spectrum.get("spectrum_id")
+                                or spectrum.get("scans")
+                                or ""
+                            )
                             or None
                         ),
+                        source_path=str(source_path),
+                        source_ordinal=source_index,
                     )
                 )
             quarantine_logger.warning(
@@ -366,12 +337,84 @@ def _validate_spectra_iterator(
             )
 
 
+def file_sha256(path: Path, chunk_size: int = 1024 * 1024) -> str:
+    """Return the SHA-256 digest of a file's content.
+
+    Parameters
+    ----------
+    path : Path
+        File to read. Missing or unreadable files raise the usual OS error.
+    chunk_size : int, default=1048576
+        Streaming read size, so large libraries are never loaded at once.
+
+    Returns
+    -------
+    str
+        Lowercase hexadecimal digest.
+
+    Examples
+    --------
+    >>> len(file_sha256(Path("library.msp")))
+    64
+    """
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(chunk_size), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def publish_prepared_generation(
+    staging_directory: Path,
+    generation_directory: Path,
+    manifest: dict[str, Any],
+    manifest_name: str,
+) -> bool:
+    """Write a prepared-library manifest and atomically publish its directory.
+
+    The staging directory must be complete and validated by the caller. Its
+    write into the manifest plus one directory rename is the publication
+    boundary; a reader either sees the previous state or the whole generation.
+
+    Parameters
+    ----------
+    staging_directory : Path
+        Validated staging directory on the destination's filesystem.
+    generation_directory : Path
+        Final immutable generation directory.
+    manifest : dict
+        JSON-serializable generation manifest.
+    manifest_name : str
+        File name of the manifest inside the generation directory.
+
+    Returns
+    -------
+    bool
+        ``True`` when this call published the generation; ``False`` when a
+        concurrent preparation published the same directory first, in which
+        case the staging directory is left for the caller to discard.
+
+    Examples
+    --------
+    >>> publish_prepared_generation(stage, final, {"generation": "id"}, "generation.json")  # doctest: +SKIP
+    """
+    (staging_directory / manifest_name).write_text(
+        json.dumps(manifest, indent=2, sort_keys=True) + "\n"
+    )
+    try:
+        os.replace(staging_directory, generation_directory)
+    except OSError:
+        if not generation_directory.is_dir():
+            raise
+        return False
+    return True
+
+
 def _assign_library_record_ids(
     spectra: Iterable[Spectrum], source_path: Path
 ) -> Iterator[Spectrum]:
     """Clone library records with source locators and unambiguous per-file IDs."""
-    with source_path.open("rb") as handle:
-        source_sha256 = hashlib.file_digest(handle, "sha256").hexdigest()
+    source_sha256 = file_sha256(source_path)
     seen_ids: set[str] = set()
     # Source ordinals precede validation/filtering; chemistry never keys records.
     for source_index, spectrum in enumerate(spectra):
@@ -635,7 +678,6 @@ def load_spectra(
     # Step 2: Determine loading function
     ext = path.suffix.lower()
     fmt = (file_format or ext.lstrip(".")).lower()
-    loader = None
     # Disable matchms internal harmonization to allow MassFlow's processing module to handle it
 
     if fmt == "mzml":
@@ -702,6 +744,32 @@ def _optional_float(value: Any) -> Optional[float]:
         return None
 
 
+def _json_safe_metadata_export(value: Any) -> Any:
+    """Convert one metadata value into deterministic JSON-safe data.
+
+    Mirrors the reference-metadata normalization in
+    :func:`MassFlow.similarity._reference_metadata`: NumPy scalars/arrays become
+    built-in values, non-finite floats become ``None``, and nested containers
+    are converted element-wise so a malformed metadata field cannot abort the
+    export.
+    """
+    if isinstance(value, np.ndarray):
+        return [_json_safe_metadata_export(item) for item in value.tolist()]
+    if isinstance(value, np.generic):
+        return _json_safe_metadata_export(value.item())
+    if isinstance(value, float) and not np.isfinite(value):
+        return None
+    if isinstance(value, dict):
+        return {
+            str(key): _json_safe_metadata_export(item) for key, item in value.items()
+        }
+    if isinstance(value, (list, tuple)):
+        return [_json_safe_metadata_export(item) for item in value]
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    return str(value)
+
+
 def _build_results_dataframe(
     results: list[dict[str, Any]],
     query_spectra: Optional[Iterable[Spectrum]] = None,
@@ -742,6 +810,7 @@ def _build_results_dataframe(
         q_ids, q_mzs, query_times_seconds, query_time_sources = [], [], [], []
         q_source_ids: list[Optional[str]] = []
         q_source_indices: list[Optional[int]] = []
+        q_metadata: list[str] = []
         for q in query_spectra:
             q_ids.append(str(q.get("id")))
             source_id = q.get("massflow_source_id")
@@ -762,12 +831,24 @@ def _build_results_dataframe(
                     separators=(",", ":"),
                 )
             )
+            q_metadata.append(
+                json.dumps(
+                    {
+                        str(key): _json_safe_metadata_export(value)
+                        for key, value in q.metadata.items()
+                    },
+                    sort_keys=True,
+                    separators=(",", ":"),
+                    allow_nan=False,
+                )
+            )
 
         base_df = pl.DataFrame(
             {
                 "query_id": q_ids,
                 "query_source_id": q_source_ids,
                 "query_source_index": q_source_indices,
+                "query_metadata": q_metadata,
                 "query_precursor_mz": q_mzs,
                 "query_retention_time": query_times_seconds,
                 "query_retention_time_seconds": query_times_seconds,
@@ -778,6 +859,7 @@ def _build_results_dataframe(
                 "query_id": pl.Utf8,
                 "query_source_id": pl.Utf8,
                 "query_source_index": pl.Int64,
+                "query_metadata": pl.Utf8,
                 "query_precursor_mz": pl.Float64,
                 "query_retention_time": pl.Float64,
                 "query_retention_time_seconds": pl.Float64,

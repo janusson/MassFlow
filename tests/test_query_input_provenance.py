@@ -480,7 +480,7 @@ def test_annotate_rejects_cross_polarity_pairs_end_to_end(
     query_path = tmp_path / "queries.mzML"
     library_path = tmp_path / "library.msp"
     output_dir = tmp_path / "results"
-    negative = (
+    negative: dict[str, Optional[str]] = (
         {"polarity": "negative"}
         if placement == "spectrum"
         else {

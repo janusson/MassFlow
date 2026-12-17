@@ -5,6 +5,7 @@ Tests for MassFlow I/O module.
 from unittest.mock import patch
 
 import csv
+import json
 import numpy as np
 import pytest
 from matchms import Spectrum
@@ -177,6 +178,37 @@ def test_save_match_results_normalizes_list_valued_query_metadata(tmp_path):
         by_id = {row["query_id"]: row for row in csv.DictReader(f)}
     assert by_id["q1"]["query_retention_time"] == "12.5"
     assert by_id["q2"]["query_retention_time"] == ""
+
+
+@pytest.mark.core
+def test_save_match_results_retains_query_metadata_json(tmp_path):
+    """Available query acquisition metadata is retained beside query identity."""
+    queries = [
+        Spectrum(
+            mz=np.array([100.0], dtype="float"),
+            intensities=np.array([1.0], dtype="float"),
+            metadata={
+                "id": "q1",
+                "precursor_mz": 180.0,
+                "instrument_type": "LC-ESI-QTOF",
+                "collision_energy": "20 eV",
+                "ionmode": "positive",
+                "nested": {"missing": float("nan"), "values": np.array([1, 2])},
+            },
+        )
+    ]
+    results = [{"query_id": "q1", "reference_id": "r1", "score": 0.95}]
+    out_path = tmp_path / "query_metadata_results.csv"
+
+    io.save_match_results(results, out_path, query_spectra=queries)
+
+    with open(out_path, newline="") as f:
+        row = next(csv.DictReader(f))
+    metadata = json.loads(row["query_metadata"])
+    assert metadata["instrument_type"] == "LC-ESI-QTOF"
+    assert metadata["collision_energy"] == "20 eV"
+    assert metadata["ionmode"] == "positive"
+    assert metadata["nested"] == {"missing": None, "values": [1, 2]}
 
 
 def test_save_match_results_serializes_nested_score_breakdown(tmp_path):

@@ -166,7 +166,11 @@ class SpectralStore(ABC):
         ----------
         spectrum_ids : list of str or None
             Specific spectrum IDs to retrieve. If ``None``, all spectra in the
-            store are returned.
+            store are returned in deterministic store order. When provided,
+            results follow the requested order, repeated IDs return repeated
+            arrays, and unknown or empty IDs are skipped. Duplicate stored
+            record identities raise ``AmbiguousSpectrumIdError`` on SQLite
+            stores rather than selecting an arbitrary row.
 
         Returns
         -------
@@ -238,20 +242,27 @@ class SpectralStore(ABC):
         fields : list of str
             Metadata field names to retrieve.
         indices : np.ndarray or None
-            Spectrum indices to query (``int64``).  ``None`` means all.
+            Positional spectrum indices to query (``int64``) after any
+            ``category`` filter. ``None`` means all remaining spectra.
+            Requested order and duplicates are preserved; negative indices
+            follow normal Python/NumPy positional indexing.
         category : str or None
-            If provided, only return rows whose ``category`` matches.
+            If provided, filter the store in iteration order before applying
+            positional ``indices``.
 
         Returns
         -------
         dict[str, np.ndarray]
-            Mapping of field name to a ``float64`` / ``int64`` / ``str``
-            numpy array aligned by spectrum index.
+            Mapping of field name to a numpy array aligned by the selected
+            positions. Dtypes are canonical across backends: ``precursor_mz``
+            is ``float64``, ``charge`` is ``int64``, and string/metadata
+            fields are ``object`` arrays. Empty results keep the same dtypes.
 
         Raises
         ------
         ValueError
-            If any requested field is not present in the store.
+            If any requested field is not present in the store. Field
+            validation also runs for an empty store.
         """
         ...
 

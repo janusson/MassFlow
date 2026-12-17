@@ -14,6 +14,7 @@ import copy
 import hashlib
 import importlib.metadata
 import logging
+import math
 from collections import defaultdict
 from functools import wraps
 from pathlib import Path
@@ -51,6 +52,11 @@ from MassFlow.diagnostics import DiagnosticReason
 from MassFlow.models import TriageProfile
 from MassFlow.retention import get_retention_time_seconds
 from MassFlow.protocols import MLEngineProtocol
+from MassFlow.spectral_entropy import (
+    SpectralEntropyUndefined,
+    entropy_similarity_prepared,
+    prepare_spectrum,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -222,6 +228,17 @@ def yield_fixed_chunks(
         yield current_chunk
 
 
+# Queries scored against one reference chunk per scoring block.
+#
+# The scoring matrix is dense and allocated per (reference chunk x query chunk),
+# so its size -- not the library size -- sets peak memory. Reference chunks are
+# 10 000 spectra and decoys double that, at 16 B per cell (score + matches), so
+# a 1 000-query block costs ~320 MB instead of the ~16 GB a 50 000-spectrum
+# query file would take in one block. Chunking the query dimension also keeps
+# the per-query column reads cache-friendly.
+_MAX_QUERIES_PER_SCORING_CHUNK = 1000
+
+
 def _merge_decoy_diagnostics(per_chunk: list[dict[str, Any]]) -> dict[str, Any]:
     """Aggregate per-chunk decoy diagnostics into one search-level summary.
 
@@ -261,6 +278,43 @@ def _merge_decoy_diagnostics(per_chunk: list[dict[str, Any]]) -> dict[str, Any]:
         )
     merged["best_decoy_score"] = best_score
     return merged
+
+
+def _combine_scoring_failure_summaries(
+    records: list[dict[str, Any]],
+    *,
+    candidate_pairs: int,
+    undefined_reference_spectra: int,
+    undefined_query_spectra: int,
+) -> dict[str, Any]:
+    """Aggregate per-chunk undefined-pair summaries into one search record.
+
+    Candidate-pair partitions across streamed reference/query chunks are
+    disjoint, so pair and reason counts sum. Candidate and undefined spectrum
+    totals are supplied from the full stream because chunks without undefined
+    pairs have no failure record and the same spectrum can appear in multiple
+    query/reference chunk combinations.
+    """
+    merged = dict(records[-1])
+    merged["candidate_pairs"] = int(candidate_pairs)
+    merged["undefined_pairs"] = sum(
+        int(record.get("undefined_pairs", 0)) for record in records
+    )
+    merged["undefined_reference_spectra"] = int(undefined_reference_spectra)
+    merged["undefined_query_spectra"] = int(undefined_query_spectra)
+    reasons: dict[str, int] = {}
+    for record in records:
+        for reason, count in dict(record.get("reasons", {})).items():
+            reasons[str(reason)] = reasons.get(str(reason), 0) + int(count)
+    merged["reasons"] = reasons
+    return merged
+
+
+def _extend_degraded_flags(target: list[str], engine: Any) -> None:
+    """Copy unique degradation flags reported by a wrapped engine."""
+    for flag in getattr(engine, "degraded_mode_flags", []) or []:
+        if flag not in target:
+            target.append(str(flag))
 
 
 _SCORE_HISTOGRAM_EDGES = np.linspace(0.0, 1.0, 11, dtype=np.float64)
@@ -340,6 +394,25 @@ def _empty_search_pair_counts(reference_pairs: int) -> dict[str, Any]:
         "stage_accounting_consistent": True,
         "score_distribution": _empty_score_distribution(),
     }
+
+
+def _classical_spectrum_undefined_reason(spectrum: Spectrum) -> str | None:
+    """Return why classical scoring is undefined for *spectrum*, or ``None``.
+
+    Empty spectra retain the historical matchms no-fragment-evidence behaviour
+    (a computed zero score with zero matches). A non-empty spectrum without a
+    positive finite intensity, or containing non-finite m/z or intensity, is
+    scientifically undefined instead: matchms would otherwise divide by zero
+    or propagate a non-finite score.
+    """
+    peaks = np.asarray(spectrum.peaks.to_numpy, dtype=np.float64)
+    if peaks.size == 0:
+        return None
+    if not (np.all(np.isfinite(peaks[:, 0])) and np.all(np.isfinite(peaks[:, 1]))):
+        return "non-finite m/z or intensity"
+    if not np.any(peaks[:, 1] > 0):
+        return "no positive intensity"
+    return None
 
 
 def _effective_decoy_mask(
@@ -546,8 +619,24 @@ def _handle_lazy_reference_spectra(func):
             merged_generation = "unknown"
             merged_algorithm = "unknown"
             chunk_flags: list[str] = []
+            scoring_failure_records: list[dict[str, Any]] = []
+            total_candidate_pairs = 0
+            undefined_reference_keys: set[int] = set()
+            undefined_query_keys: set[int] = set()
             if hasattr(self, "_retrieval_diagnostics"):
                 self._retrieval_diagnostics = {}
+            if hasattr(self, "_degraded_flags"):
+                self._degraded_flags = []
+            if hasattr(self, "_decoy_diagnostics"):
+                self._decoy_diagnostics = {}
+            if hasattr(self, "_scoring_failures"):
+                self._scoring_failures = {}
+            if hasattr(self, "_scoring_candidate_pairs"):
+                self._scoring_candidate_pairs = 0
+            if hasattr(self, "_undefined_scoring_reference_keys"):
+                self._undefined_scoring_reference_keys = set()
+            if hasattr(self, "_undefined_scoring_query_keys"):
+                self._undefined_scoring_query_keys = set()
 
             # When chunking, pre-computed ref_precursor_mzs / ref_is_decoy
             # arrays are aligned with the *full* library, not individual chunks.
@@ -559,6 +648,15 @@ def _handle_lazy_reference_spectra(func):
             }
 
             seen_reference_ids: set[str] = set()
+            # Materialize the query chunks once: a generator query stream would
+            # otherwise be exhausted by the first reference chunk. The chunks
+            # hold references to spectra that are already in memory, so this
+            # adds no payload copies.
+            query_chunks = list(
+                yield_fixed_chunks(
+                    query_spectra, chunk_size=_MAX_QUERIES_PER_SCORING_CHUNK
+                )
+            )
             for chunk in yield_fixed_chunks(reference_spectra, chunk_size=10000):
                 if not chunk:
                     continue
@@ -573,37 +671,56 @@ def _handle_lazy_reference_spectra(func):
                     f"Streaming library... scored against {processed_count} reference spectra so far."
                 )
 
-                all_results.extend(
-                    func(
-                        self,
-                        query_spectra,
-                        chunk,
-                        min_score=min_score,
-                        top_n=top_n,
-                        include_decoys=include_decoys,
-                        **chunk_kwargs,
+                for query_chunk in query_chunks:
+                    all_results.extend(
+                        func(
+                            self,
+                            query_chunk,
+                            chunk,
+                            min_score=min_score,
+                            top_n=top_n,
+                            include_decoys=include_decoys,
+                            **chunk_kwargs,
+                        )
                     )
-                )
-                current_search_diagnostics = getattr(self, "retrieval_diagnostics", {})
-                if current_search_diagnostics:
-                    if not merged_queries:
-                        merged_generation = str(
-                            current_search_diagnostics.get(
-                                "candidate_generation", "unknown"
+                    total_candidate_pairs += int(
+                        getattr(self, "_scoring_candidate_pairs", 0)
+                    )
+                    current_search_diagnostics = getattr(
+                        self, "retrieval_diagnostics", {}
+                    )
+                    if current_search_diagnostics:
+                        if not merged_queries:
+                            merged_generation = str(
+                                current_search_diagnostics.get(
+                                    "candidate_generation", "unknown"
+                                )
                             )
+                            merged_algorithm = str(
+                                current_search_diagnostics.get("algorithm", "unknown")
+                            )
+                        _merge_query_diagnostic_counts(
+                            merged_queries,
+                            current_search_diagnostics.get("queries", {}),
                         )
-                        merged_algorithm = str(
-                            current_search_diagnostics.get("algorithm", "unknown")
+                    chunk_scoring_failures = dict(
+                        getattr(self, "_scoring_failures", {}) or {}
+                    )
+                    if chunk_scoring_failures:
+                        scoring_failure_records.append(chunk_scoring_failures)
+                        undefined_reference_keys.update(
+                            getattr(self, "_undefined_scoring_reference_keys", set())
+                            or set()
                         )
-                    _merge_query_diagnostic_counts(
-                        merged_queries,
-                        current_search_diagnostics.get("queries", {}),
-                    )
-                if include_decoys:
-                    chunk_diagnostics.append(
-                        dict(getattr(self, "decoy_diagnostics", {}) or {})
-                    )
-                chunk_flags.extend(getattr(self, "degraded_mode_flags", []) or [])
+                        undefined_query_keys.update(
+                            getattr(self, "_undefined_scoring_query_keys", set())
+                            or set()
+                        )
+                    if include_decoys:
+                        chunk_diagnostics.append(
+                            dict(getattr(self, "decoy_diagnostics", {}) or {})
+                        )
+                    chunk_flags.extend(getattr(self, "degraded_mode_flags", []) or [])
 
             # Re-publish the per-chunk records as one search-level record so the
             # caller sees the whole streamed search, not the last chunk only.
@@ -635,6 +752,21 @@ def _handle_lazy_reference_spectra(func):
                     merged_queries,
                     final_res,
                 )
+            if scoring_failure_records:
+                merged_scoring_failures = _combine_scoring_failure_summaries(
+                    scoring_failure_records,
+                    candidate_pairs=total_candidate_pairs,
+                    undefined_reference_spectra=len(undefined_reference_keys),
+                    undefined_query_spectra=len(undefined_query_keys),
+                )
+                if hasattr(self, "_scoring_failures"):
+                    self._scoring_failures = merged_scoring_failures
+                if self.config.collect_retrieval_diagnostics and hasattr(
+                    self, "_retrieval_diagnostics"
+                ):
+                    self._retrieval_diagnostics["scoring_failures"] = dict(
+                        merged_scoring_failures
+                    )
             return final_res
         return func(
             self,
@@ -668,6 +800,9 @@ class SearchResult(TypedDict):
     structural_similarity: float | None
     mass_error_ppm: float | None
     score_breakdown: dict[str, float] | None
+    search_domain: NotRequired[str]
+    similarity_algorithm: NotRequired[str]
+    peak_assignments: NotRequired[dict[str, Any] | None]
     confidence_state: NotRequired[str]
     confidence_q_value: NotRequired[float | None]
     confidence_method: NotRequired[str]
@@ -1602,12 +1737,30 @@ def calibrate_query_level_fdr(
     return q_by_query, p_by_query, summary
 
 
+class _SpectralEntropyScorer:
+    """Score-array contract for Li et al. entropy similarity.
+
+    ``SimilarityEngine.search`` computes entropy pairs through
+    :meth:`~MassFlow.similarity.SimilarityEngine._score_entropy_pairs`; this
+    object only supplies the structured dtype the shared result extraction
+    expects and carries the effective parameters for provenance/tests.
+    """
+
+    score_datatype = np.dtype([("score", np.float64), ("matches", np.int64)])
+
+    def __init__(self, config: SimilarityConfig):
+        self.tolerance = float(config.ms2_tolerance)
+        self.weighted = bool(config.spectral_entropy_weighted)
+        self.noise_threshold = config.spectral_entropy_noise_threshold
+        self.algorithm = "spectral_entropy"
+
+
 class SimilarityEngine:
     """Similarity search engine for classical spectral matching algorithms.
 
-    Provides a unified interface to cosine and modified cosine similarity
-    scoring backed by matchms. Handles MS1 pre-filtering, decoy generation,
-    score calculation, and result extraction.
+    Provides a unified interface to cosine, modified cosine, and spectral
+    entropy similarity scoring. Handles candidate-domain selection (identity or
+    hybrid), decoy generation, score calculation, and result extraction.
     """
 
     def __init__(self, config: SimilarityConfig):
@@ -1636,8 +1789,19 @@ class SimilarityEngine:
             self.similarity_function = ModifiedCosine(
                 tolerance=self.config.ms2_tolerance
             )
+        elif self.config.algorithm == "spectral_entropy":
+            self.similarity_function = _SpectralEntropyScorer(self.config)
         else:
             raise ValueError(f"Unsupported algorithm: {self.config.algorithm}")
+        if (
+            self.config.algorithm != "modified_cosine"
+            and self.config.enable_numba_prefilter
+        ):
+            logger.warning(
+                "enable_numba_prefilter is inert for algorithm=%r: the "
+                "experimental prefilter exists only for modified_cosine.",
+                self.config.algorithm,
+            )
 
         # Per-search degradation record, reset at the start of every search and
         # read by the workflow (which transports it into the per-file sidecar
@@ -1652,6 +1816,12 @@ class SimilarityEngine:
         # (a plumbing failure).
         self._decoy_diagnostics: dict[str, Any] = {}
         self._retrieval_diagnostics: dict[str, Any] = {}
+        # Counts of scientifically undefined candidate pairs in the most recent
+        # search. Undefined pairs are never reported as a computed 0.0 score.
+        self._scoring_failures: dict[str, Any] = {}
+        self._scoring_candidate_pairs: int = 0
+        self._undefined_scoring_reference_keys: set[int] = set()
+        self._undefined_scoring_query_keys: set[int] = set()
 
     @property
     def retrieval_diagnostics(self) -> dict[str, Any]:
@@ -1752,6 +1922,10 @@ class SimilarityEngine:
         self._degraded_flags = []
         self._decoy_diagnostics = {}
         self._retrieval_diagnostics = {}
+        self._scoring_failures = {}
+        self._scoring_candidate_pairs = 0
+        self._undefined_scoring_reference_keys = set()
+        self._undefined_scoring_query_keys = set()
         if not query_spectra or not reference_spectra:
             return []
 
@@ -1810,25 +1984,85 @@ class SimilarityEngine:
         # ------------------------------------------------------------------
         # Candidate generation & scoring
         # ------------------------------------------------------------------
-        # Three scoring paths share one output contract (a dense structured
-        # array of shape (n_refs, n_queries) with 'score' and 'matches'
-        # columns):
+        # Candidate eligibility (search_domain) and scoring are separate:
         #
-        # 1. Numba peak/neutral-loss prefilter (modified_cosine): skips
-        #    pairs that cannot reach min_matched_peaks, then scores only the
-        #    surviving pairs via matchms sparse_array.
-        # 2. MS1 precursor prefilter (cosine with sparse_array): the
-        #    existing v0.1 stable path.
-        # 3. Full matrix scoring: exact fallback for everything else.
+        # * identity: only reference/query pairs inside the declared MS1 window
+        #   are candidates; missing precursor values bypass the window exactly
+        #   as before. Cosine's historical behaviour.
+        # * hybrid: every reference is a candidate; modified cosine's
+        #   historical behaviour. Cosine and spectral entropy score the same
+        #   unshifted peak arrays, just without the precursor gate.
         #
-        # All three produce identical results for the pairs they consider.
+        # Each path returns a dense structured array of shape
+        # (n_refs, n_queries) with 'score' and 'matches' columns. Pair-based
+        # paths also set ``prefilter_eligible`` so a zero-filled, unscored cell
+        # can never be mistaken for a computed zero.
+        domain = self.config.effective_search_domain
+        explicit_domain = self.config.search_domain is not None
         peak_prefilter_applied = False
-        if (
+
+        def _precursor_pairs() -> tuple[np.ndarray, np.ndarray]:
+            ms1_tol = getattr(self.config, "ms1_tolerance", 0.02)
+            res_ppm = getattr(self.config, "resolution_ppm", None)
+            if ref_precursor_mzs is not None:
+                result = _ms1_prefilter_arrays(
+                    ref_precursor_mzs, query_spectra, ms1_tol, res_ppm
+                )
+            else:
+                result = _ms1_prefilter(all_references, query_spectra, ms1_tol, res_ppm)
+            return np.asarray(result[0], dtype=np.intp), np.asarray(
+                result[1], dtype=np.intp
+            )
+
+        def _all_pairs() -> tuple[np.ndarray, np.ndarray]:
+            rows = np.repeat(np.arange(len(all_references), dtype=np.intp), n_queries)
+            columns = np.tile(np.arange(n_queries, dtype=np.intp), len(all_references))
+            return rows, columns
+
+        def _score_pairs_with_matchms(
+            rows: np.ndarray, columns: np.ndarray
+        ) -> tuple[np.ndarray, np.ndarray]:
+            return self._score_classical_pairs(
+                all_references, query_spectra, rows, columns
+            )
+
+        if self.config.algorithm == "spectral_entropy":
+            if domain == "identity":
+                idx_row, idx_col = _precursor_pairs()
+                candidate_generation = "spectral_entropy_identity_precursor_window"
+            else:
+                idx_row, idx_col = _all_pairs()
+                candidate_generation = "spectral_entropy_hybrid_all_pairs"
+            prefilter_pair_rows = np.asarray(idx_row, dtype=np.intp)
+            prefilter_pair_cols = np.asarray(idx_col, dtype=np.intp)
+            scores_array, prefilter_eligible = self._score_entropy_pairs(
+                all_references,
+                query_spectra,
+                prefilter_pair_rows,
+                prefilter_pair_cols,
+            )
+            peak_prefilter_applied = True
+
+        elif self.config.algorithm == "modified_cosine" and domain == "identity":
+            idx_row, idx_col = _precursor_pairs()
+            prefilter_pair_rows = np.asarray(idx_row, dtype=np.intp)
+            prefilter_pair_cols = np.asarray(idx_col, dtype=np.intp)
+            candidate_generation = "modified_cosine_identity_precursor_window"
+            scores_array, prefilter_eligible = _score_pairs_with_matchms(
+                prefilter_pair_rows, prefilter_pair_cols
+            )
+            peak_prefilter_applied = True
+
+        elif (
             self.config.algorithm == "modified_cosine"
             and self.config.enable_numba_prefilter
+            and not explicit_domain
             and self.config.min_matched_peaks > 0
             and hasattr(self.similarity_function, "sparse_array")
         ):
+            # Legacy opt-in approximation. It is skipped whenever a
+            # search_domain is stated explicitly so the declared candidate
+            # domain is scored exhaustively.
             from MassFlow.acceleration import _HAS_NUMBA, prefilter_candidate_pairs
 
             if _HAS_NUMBA:
@@ -1842,25 +2076,9 @@ class SimilarityEngine:
                 prefilter_pair_rows = np.asarray(idx_row, dtype=np.intp)
                 prefilter_pair_cols = np.asarray(idx_col, dtype=np.intp)
                 candidate_generation = "modified_cosine_pair_prefilter"
-                if len(idx_row) > 0:
-                    sparse_results = self.similarity_function.sparse_array(
-                        all_references,
-                        query_spectra,
-                        idx_row,
-                        idx_col,
-                        is_symmetric=False,
-                        progress_bar=False,
-                    )
-                    scores_array = np.zeros(
-                        (len(all_references), n_queries),
-                        dtype=self.similarity_function.score_datatype,
-                    )
-                    scores_array[idx_row, idx_col] = sparse_results
-                else:
-                    scores_array = np.zeros(
-                        (len(all_references), n_queries),
-                        dtype=self.similarity_function.score_datatype,
-                    )
+                scores_array, prefilter_eligible = _score_pairs_with_matchms(
+                    prefilter_pair_rows, prefilter_pair_cols
+                )
                 peak_prefilter_applied = True
                 logger.debug(
                     "Numba peak prefilter: %d/%d pairs survived for scoring "
@@ -1877,97 +2095,82 @@ class SimilarityEngine:
         if (
             not peak_prefilter_applied
             and self.config.algorithm == "cosine"
+            and domain == "identity"
             and hasattr(self.similarity_function, "sparse_array")
         ):
-            ms1_tol = getattr(self.config, "ms1_tolerance", 0.02)
-            res_ppm = getattr(self.config, "resolution_ppm", None)
-
-            if ref_precursor_mzs is not None:
-                # Optimized path: use pre-computed numpy arrays
-                idx_row, idx_col = _ms1_prefilter_arrays(
-                    ref_precursor_mzs, query_spectra, ms1_tol, res_ppm
-                )
-            else:
-                idx_row, idx_col = _ms1_prefilter(
-                    all_references, query_spectra, ms1_tol, res_ppm
-                )
+            idx_row, idx_col = _precursor_pairs()
             prefilter_pair_rows = np.asarray(idx_row, dtype=np.intp)
             prefilter_pair_cols = np.asarray(idx_col, dtype=np.intp)
             candidate_generation = "ms1_precursor_window"
-
-            if cutoff <= 0.0 and self.config.min_matched_peaks <= 0:
-                # Zero-filled, unscored cells would pass both disabled gates.
-                # Only pairs the MS1 window (Da ms1_tolerance or
-                # resolution_ppm) submitted to scoring may become results: a
-                # precursor-ineligible pair is not a computed 0.0 similarity.
-                prefilter_eligible = np.zeros(
-                    (len(all_references), n_queries), dtype=bool
-                )
-                prefilter_eligible[idx_row, idx_col] = True
-
-            if len(idx_row) > 0:
-                sparse_results = self.similarity_function.sparse_array(
-                    all_references,
-                    query_spectra,
-                    idx_row,
-                    idx_col,
-                    is_symmetric=False,
-                    progress_bar=False,
-                )
-                scores_array = np.zeros(
-                    (len(all_references), n_queries),
-                    dtype=self.similarity_function.score_datatype,
-                )
-                scores_array[idx_row, idx_col] = sparse_results
-            else:
-                scores_array = np.zeros(
-                    (len(all_references), n_queries),
-                    dtype=self.similarity_function.score_datatype,
-                )
+            scores_array, prefilter_eligible = _score_pairs_with_matchms(
+                prefilter_pair_rows, prefilter_pair_cols
+            )
 
         elif not peak_prefilter_applied:
-            # Calculate scores natively for modified cosine (or cosine without sparse_array).
-            # Log an informational message if the user explicitly configured PPM-based
-            # MS1 pre-filtering, which is not applied during modified cosine scoring.
-            # (ms1_tolerance defaults to 0.02, so only warn on the opt-in resolution_ppm.)
-            if self.config.algorithm == "modified_cosine" and (
+            # Full exhaustive scoring within the declared candidate domain.
+            # Log an informational message if the user explicitly configured
+            # PPM-based MS1 pre-filtering, which cannot apply without an
+            # identity precursor gate.
+            if (
                 getattr(self.config, "resolution_ppm", None) is not None
+                and domain == "hybrid"
             ):
                 logger.info(
-                    "resolution_ppm is configured but is not applied during "
-                    "modified_cosine scoring. Modified cosine uses the precursor "
-                    "mass difference to align fragments, so an MS1 window is not a "
-                    "strict gate. To pre-filter by precursor mass before scoring, "
-                    "use 'cosine'."
+                    "resolution_ppm is configured but is not applied in the "
+                    "hybrid search domain: candidates are not precursor-gated. "
+                    "Use search_domain='identity' or algorithm='cosine' to "
+                    "pre-filter by precursor mass before scoring."
                 )
-            try:
-                scores_obj = calculate_scores(
-                    references=all_references,  # type: ignore
-                    queries=query_spectra,  # type: ignore
-                    similarity_function=self.similarity_function,
-                    is_symmetric=False,
-                    array_type="sparse",
+            # matchms divides by the spectrum norm when peaks match, so a
+            # non-empty zero-intensity (or non-finite) spectrum raises or
+            # yields a non-finite score. Score only defined pairs and leave
+            # undefined pairs unscored, as the pair-based and entropy paths do.
+            has_undefined_spectrum = any(
+                _classical_spectrum_undefined_reason(spectrum) is not None
+                for spectrum in all_references
+            ) or any(
+                _classical_spectrum_undefined_reason(spectrum) is not None
+                for spectrum in query_spectra
+            )
+            if has_undefined_spectrum:
+                all_pair_rows, all_pair_cols = _all_pairs()
+                scores_array, prefilter_eligible = self._score_classical_pairs(
+                    all_references, query_spectra, all_pair_rows, all_pair_cols
                 )
-            except Exception as e:
-                logger.error(
-                    f"Vectorized similarity calculation failed: {e}",
-                    extra={
-                        "step": "calculate_scores",
-                        "num_queries": len(query_spectra),
-                        "num_references": len(all_references),
-                        "algorithm": self.config.algorithm,
-                    },
-                    exc_info=True,
-                )
-                raise
-
-            # Safely extract numpy array (handles matchms >= 0.24 StackedSparseArray)
-            scores_data = scores_obj.scores
-            if hasattr(scores_data, "to_array"):
-                scores_array = scores_data.to_array()
             else:
-                scores_array = np.asarray(scores_data)
+                try:
+                    scores_obj = calculate_scores(
+                        references=all_references,  # type: ignore
+                        queries=query_spectra,  # type: ignore
+                        similarity_function=self.similarity_function,
+                        is_symmetric=False,
+                        array_type="sparse",
+                    )
+                except Exception as e:
+                    logger.error(
+                        f"Vectorized similarity calculation failed: {e}",
+                        extra={
+                            "step": "calculate_scores",
+                            "num_queries": len(query_spectra),
+                            "num_references": len(all_references),
+                            "algorithm": self.config.algorithm,
+                        },
+                        exc_info=True,
+                    )
+                    raise
 
+                # Safely extract numpy array (handles matchms >= 0.24 StackedSparseArray)
+                scores_data = scores_obj.scores
+                if hasattr(scores_data, "to_array"):
+                    scores_array = scores_data.to_array()
+                else:
+                    scores_array = np.asarray(scores_data)
+
+        self._scoring_candidate_pairs = (
+            int(prefilter_pair_rows.size)
+            if prefilter_pair_rows is not None
+            else len(all_references) * n_queries
+        )
         results: List[SearchResult] = []
 
         # Extract score and matched-peaks columns from the structured array
@@ -1987,7 +2190,11 @@ class SimilarityEngine:
                 f"Could not resolve 'matches' column in array fields: {scores_array.dtype.names}"
             )
 
-        numeric_scores = scores_array[score_cols[0]].astype(float)
+        # ``asarray`` keeps the existing float64 column instead of the copy
+        # ``astype(float)`` always makes: the structured matrix already holds
+        # score as float64, so the copy only doubled the peak footprint of the
+        # largest allocation in the search.
+        numeric_scores = np.asarray(scores_array[score_cols[0]], dtype=np.float64)
         matches_count = scores_array[match_cols[0]]
         collect_diagnostics = self.config.collect_retrieval_diagnostics
         query_stage_counts: list[dict[str, Any]] = []
@@ -2017,18 +2224,34 @@ class SimilarityEngine:
                 pair_cols = prefilter_pair_cols
                 pair_classes = effective_decoy_mask[pair_rows].astype(np.intp)
                 pair_groups = pair_cols * 2 + pair_classes
-                group_count = np.bincount(pair_groups, minlength=n_queries * 2)
-                pair_scores = numeric_scores[pair_rows, pair_cols]
-                pair_matches = matches_count[pair_rows, pair_cols]
+                prefilter_group_count = np.bincount(
+                    pair_groups, minlength=n_queries * 2
+                )
+                pair_eligible: np.ndarray
+                if prefilter_eligible is None:
+                    pair_eligible = np.ones(pair_rows.size, dtype=bool)
+                else:
+                    pair_eligible = np.asarray(
+                        prefilter_eligible[pair_rows, pair_cols], dtype=bool
+                    )
+                scored_pair_rows = pair_rows[pair_eligible]
+                scored_pair_cols = pair_cols[pair_eligible]
+                scored_pair_classes = pair_classes[pair_eligible]
+                scored_pair_groups = scored_pair_cols * 2 + scored_pair_classes
+                scored_group_count = np.bincount(
+                    scored_pair_groups, minlength=n_queries * 2
+                )
+                pair_scores = numeric_scores[scored_pair_rows, scored_pair_cols]
+                pair_matches = matches_count[scored_pair_rows, scored_pair_cols]
                 score_pass = pair_scores >= cutoff
                 match_pass = score_pass & (
                     pair_matches >= self.config.min_matched_peaks
                 )
                 score_group_count = np.bincount(
-                    pair_groups[score_pass], minlength=n_queries * 2
+                    scored_pair_groups[score_pass], minlength=n_queries * 2
                 )
                 match_group_count = np.bincount(
-                    pair_groups[match_pass], minlength=n_queries * 2
+                    scored_pair_groups[match_pass], minlength=n_queries * 2
                 )
                 class_score_histograms: dict[str, np.ndarray] = {}
                 class_score_exceptions: dict[str, dict[str, np.ndarray]] = {}
@@ -2038,23 +2261,29 @@ class SimilarityEngine:
                     finite_scores & (pair_scores >= 0.0) & (pair_scores <= 1.0)
                 )
                 for class_index, category in enumerate(("target", "decoy")):
-                    class_mask = pair_classes == class_index
+                    class_mask = scored_pair_classes == class_index
                     class_score_histograms[category] = np.histogram2d(
-                        pair_cols[class_mask & in_range_scores].astype(np.float64),
+                        scored_pair_cols[class_mask & in_range_scores].astype(
+                            np.float64
+                        ),
                         pair_scores[class_mask & in_range_scores],
                         bins=(query_edges, _SCORE_HISTOGRAM_EDGES),
                     )[0].astype(np.int64)
                     class_score_exceptions[category] = {
                         "below_range": np.bincount(
-                            pair_cols[class_mask & finite_scores & (pair_scores < 0.0)],
+                            scored_pair_cols[
+                                class_mask & finite_scores & (pair_scores < 0.0)
+                            ],
                             minlength=n_queries,
                         ),
                         "above_range": np.bincount(
-                            pair_cols[class_mask & finite_scores & (pair_scores > 1.0)],
+                            scored_pair_cols[
+                                class_mask & finite_scores & (pair_scores > 1.0)
+                            ],
                             minlength=n_queries,
                         ),
                         "nonfinite": np.bincount(
-                            pair_cols[class_mask & ~finite_scores],
+                            scored_pair_cols[class_mask & ~finite_scores],
                             minlength=n_queries,
                         ),
                     }
@@ -2079,8 +2308,12 @@ class SimilarityEngine:
                                 ].items()
                             },
                         }
-                        stage_counts["prefilter_pairs"] = int(group_count[group_index])
-                        stage_counts["scored_pairs"] = int(group_count[group_index])
+                        stage_counts["prefilter_pairs"] = int(
+                            prefilter_group_count[group_index]
+                        )
+                        stage_counts["scored_pairs"] = int(
+                            scored_group_count[group_index]
+                        )
                         stage_counts["score_threshold_pass_pairs"] = int(
                             score_group_count[group_index]
                         )
@@ -2090,6 +2323,7 @@ class SimilarityEngine:
 
         # Iterate per query to apply top_n filtering
         # Note: Filtering is vectorized per query column
+        reference_metadata_cache: dict[str, dict[str, Any]] = {}
         for i in range(n_queries):
             query_scores = numeric_scores[:, i]
             query_matches = matches_count[:, i]
@@ -2100,13 +2334,19 @@ class SimilarityEngine:
                     ("target", ~effective_decoy_mask),
                     ("decoy", effective_decoy_mask),
                 ):
-                    scores_for_class = query_scores[class_mask]
-                    matches_for_class = query_matches[class_mask]
+                    scored_class_mask = class_mask
+                    if prefilter_eligible is not None:
+                        scored_class_mask = class_mask & prefilter_eligible[:, i]
+                    scores_for_class = query_scores[scored_class_mask]
+                    matches_for_class = query_matches[scored_class_mask]
                     score_pass = scores_for_class >= cutoff
                     match_pass = score_pass & (
                         matches_for_class >= self.config.min_matched_peaks
                     )
                     stage_counts = query_stage_counts[i][category]
+                    stage_counts["scored_pairs"] = int(
+                        np.count_nonzero(scored_class_mask)
+                    )
                     stage_counts["score_threshold_pass_pairs"] = int(
                         np.count_nonzero(score_pass)
                     )
@@ -2140,6 +2380,9 @@ class SimilarityEngine:
 
             final_indices = valid_indices[sorted_idx_rel]
             query_results: List[SearchResult] = []
+            # Candidate dict identity -> reference position, kept outside the
+            # public result schema for assignment reconstruction.
+            reference_indices: dict[int, int] = {}
 
             # Extract Metadata
             q = query_spectra[i]
@@ -2190,6 +2433,17 @@ class SimilarityEngine:
                 ref_mz_val = float(ref_mz) if ref_mz is not None else None
 
                 is_decoy = bool(effective_decoy_mask[idx])
+                reference_id = str(ref.get("id"))
+
+                # The metadata conversion is per reference, not per hit: a
+                # library spectrum that matches many queries would otherwise be
+                # re-serialized for every one of them. Cache the converted dict
+                # and hand each hit its own shallow copy, so callers still own
+                # their row without the repeated deep conversion.
+                converted_metadata = reference_metadata_cache.get(reference_id)
+                if converted_metadata is None:
+                    converted_metadata = _reference_metadata(ref)
+                    reference_metadata_cache[reference_id] = converted_metadata
 
                 query_results.append(
                     {
@@ -2206,7 +2460,7 @@ class SimilarityEngine:
                         "inchikey": str(ref.get("inchikey"))
                         if ref.get("inchikey")
                         else None,
-                        "reference_metadata": _reference_metadata(ref),
+                        "reference_metadata": dict(converted_metadata),
                         "is_decoy": is_decoy,
                         "q_value": 1.0,  # Will be updated by FDR calculation
                         "p_value": None,  # Will be updated by empirical p-value calculation
@@ -2214,11 +2468,22 @@ class SimilarityEngine:
                         "structural_similarity": None,
                         "mass_error_ppm": None,
                         "score_breakdown": None,
+                        "search_domain": domain,
+                        "similarity_algorithm": self.config.algorithm,
+                        "peak_assignments": None,
                     }
                 )
+                reference_indices[id(query_results[-1])] = int(idx)
 
             # Ineligible high-scoring references must not consume result slots.
             selected_results = query_results[:top_n]
+            self._attach_peak_assignments(
+                selected_results,
+                query_spectra,
+                all_references,
+                query_index=i,
+                reference_indices=reference_indices,
+            )
             results.extend(selected_results)
             if collect_diagnostics:
                 for candidate in query_results:
@@ -2241,6 +2506,10 @@ class SimilarityEngine:
                 candidate_generation,
                 diagnostic_queries,
             )
+            if self._scoring_failures:
+                self._retrieval_diagnostics["scoring_failures"] = dict(
+                    self._scoring_failures
+                )
 
         if include_decoys:
             self._record_decoy_diagnostics(
@@ -2258,6 +2527,448 @@ class SimilarityEngine:
             )
 
         return results
+
+    def _score_classical_pairs(
+        self,
+        all_references: List[Spectrum],
+        query_spectra: List[Spectrum],
+        rows: np.ndarray,
+        columns: np.ndarray,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Score classical candidate pairs with matchms, skipping undefined ones.
+
+        A non-empty spectrum with no positive finite intensity or non-finite
+        m/z/intensity is scientifically undefined for cosine scoring. Such
+        pairs are counted, logged, flagged as ``<algorithm>_undefined_pairs``,
+        and left unscored (eligible mask false) rather than written as a
+        computed zero. Empty spectra keep matchms' historical zero/zero result.
+        """
+        scores = np.zeros(
+            (len(all_references), len(query_spectra)),
+            dtype=self.similarity_function.score_datatype,
+        )
+        eligible = np.zeros((len(all_references), len(query_spectra)), dtype=bool)
+        reference_reasons: dict[int, str | None] = {}
+        query_reasons: dict[int, str | None] = {}
+        reference_errors: dict[int, str] = {}
+        query_errors: dict[int, str] = {}
+        reasons: dict[str, int] = {}
+        keep_positions: list[int] = []
+        failures = 0
+
+        def reason_for(
+            cache: dict[int, str | None],
+            errors: dict[int, str],
+            index: int,
+            spectra: List[Spectrum],
+        ) -> str | None:
+            if index not in cache:
+                reason = _classical_spectrum_undefined_reason(spectra[index])
+                cache[index] = reason
+                if reason is not None:
+                    errors[index] = reason
+            return cache[index]
+
+        for position in range(int(rows.size)):
+            reference_index = int(rows[position])
+            query_index = int(columns[position])
+            reference_reason = reason_for(
+                reference_reasons, reference_errors, reference_index, all_references
+            )
+            query_reason = reason_for(
+                query_reasons, query_errors, query_index, query_spectra
+            )
+            if reference_reason is None and query_reason is None:
+                keep_positions.append(position)
+                continue
+            failures += 1
+            reason = reference_reason or query_reason
+            assert reason is not None
+            reasons[reason] = reasons.get(reason, 0) + 1
+
+        if failures:
+            keep_array = np.asarray(keep_positions, dtype=np.intp)
+            score_rows = rows[keep_array]
+            score_cols = columns[keep_array]
+        else:
+            score_rows = rows
+            score_cols = columns
+
+        if score_rows.size:
+            if hasattr(self.similarity_function, "sparse_array"):
+                scored = self.similarity_function.sparse_array(
+                    all_references,
+                    query_spectra,
+                    score_rows,
+                    score_cols,
+                    is_symmetric=False,
+                    progress_bar=False,
+                )
+            else:
+                scored = np.zeros(score_rows.size, dtype=scores.dtype)
+                for position, (reference_index, query_index) in enumerate(
+                    zip(score_rows, score_cols)
+                ):
+                    scored[position] = self.similarity_function.pair(
+                        all_references[int(reference_index)],
+                        query_spectra[int(query_index)],
+                    )
+            scores[score_rows, score_cols] = scored
+            eligible[score_rows, score_cols] = True
+
+        if failures:
+            self._undefined_scoring_reference_keys = {
+                id(all_references[index]) for index in reference_errors
+            }
+            self._undefined_scoring_query_keys = {
+                id(query_spectra[index]) for index in query_errors
+            }
+            self._scoring_failures = {
+                "algorithm": self.config.algorithm,
+                "candidate_pairs": int(rows.size),
+                "undefined_pairs": int(failures),
+                "undefined_reference_spectra": len(reference_errors),
+                "undefined_query_spectra": len(query_errors),
+                "reasons": reasons,
+                "tolerance_da": self.config.ms2_tolerance,
+            }
+            flag = f"{self.config.algorithm}_undefined_pairs"
+            if flag not in self._degraded_flags:
+                self._degraded_flags.append(flag)
+            logger.warning(
+                "Similarity scoring was undefined for %d of %d candidate pairs "
+                "(%d reference spectra, %d query spectra); those pairs are "
+                "unscored, not zero. Reasons: %s",
+                failures,
+                rows.size,
+                len(reference_errors),
+                len(query_errors),
+                reasons,
+            )
+        return scores, eligible
+
+    def _prepare_entropy_spectrum(self, spectrum: Spectrum):
+        """Prepare one spectrum with the configured, explicitly recorded filters."""
+        scorer: _SpectralEntropyScorer = self.similarity_function
+        peaks = np.asarray(spectrum.peaks.to_numpy, dtype=np.float64)
+        return prepare_spectrum(
+            peaks[:, 0],
+            peaks[:, 1],
+            weighted=scorer.weighted,
+            noise_threshold=scorer.noise_threshold,
+        )
+
+    def _score_entropy_pairs(
+        self,
+        all_references: List[Spectrum],
+        query_spectra: List[Spectrum],
+        rows: np.ndarray,
+        columns: np.ndarray,
+    ) -> tuple[np.ndarray, np.ndarray]:
+        """Score the declared candidate pairs with equation (2)/(3).
+
+        Each spectrum is prepared once per search. A pair whose spectrum is
+        scientifically undefined (no positive intensity, non-finite m/z or
+        intensity) is counted and left unscored; it is never written as a
+        computed 0.0 similarity. The caller also records the eligible-pair mask,
+        so unscored cells cannot become results even with both gates disabled.
+        """
+        scorer: _SpectralEntropyScorer = self.similarity_function
+        scores = np.zeros(
+            (len(all_references), len(query_spectra)), dtype=scorer.score_datatype
+        )
+        eligible = np.zeros((len(all_references), len(query_spectra)), dtype=bool)
+        prepared_references: dict[int, Any] = {}
+        prepared_queries: dict[int, Any] = {}
+        reference_errors: dict[int, str] = {}
+        query_errors: dict[int, str] = {}
+
+        def prepare(
+            cache: dict[int, Any], errors: dict[int, str], index: int, spectrum: Any
+        ) -> Any:
+            if index in errors:
+                raise SpectralEntropyUndefined(errors[index])
+            if index not in cache:
+                try:
+                    cache[index] = self._prepare_entropy_spectrum(spectrum)
+                except (SpectralEntropyUndefined, ValueError) as exc:
+                    errors[index] = str(exc)
+                    raise SpectralEntropyUndefined(str(exc)) from exc
+            return cache[index]
+
+        failures = 0
+        reasons: dict[str, int] = {}
+        for reference_index, query_index in zip(rows, columns):
+            try:
+                reference = prepare(
+                    prepared_references,
+                    reference_errors,
+                    int(reference_index),
+                    all_references[int(reference_index)],
+                )
+                query = prepare(
+                    prepared_queries,
+                    query_errors,
+                    int(query_index),
+                    query_spectra[int(query_index)],
+                )
+                result = entropy_similarity_prepared(
+                    reference,
+                    query,
+                    tolerance_da=scorer.tolerance,
+                    with_assignments=False,
+                )
+            except SpectralEntropyUndefined as exc:
+                failures += 1
+                reason = str(exc)
+                reasons[reason] = reasons.get(reason, 0) + 1
+                continue
+            scores[int(reference_index), int(query_index)] = (
+                result["similarity"],
+                result["matched_peaks"],
+            )
+            eligible[int(reference_index), int(query_index)] = True
+
+        self._undefined_scoring_reference_keys = {
+            id(all_references[index]) for index in reference_errors
+        }
+        self._undefined_scoring_query_keys = {
+            id(query_spectra[index]) for index in query_errors
+        }
+        self._scoring_failures = {
+            "algorithm": self.config.algorithm,
+            "candidate_pairs": int(rows.size),
+            "undefined_pairs": int(failures),
+            "undefined_reference_spectra": len(reference_errors),
+            "undefined_query_spectra": len(query_errors),
+            "reasons": reasons,
+            "tolerance_da": scorer.tolerance,
+            "weighted": scorer.weighted,
+            "noise_threshold": scorer.noise_threshold,
+        }
+        if failures:
+            flag = "spectral_entropy_undefined_pairs"
+            if flag not in self._degraded_flags:
+                self._degraded_flags.append(flag)
+            logger.warning(
+                "Spectral entropy was undefined for %d of %d candidate pairs "
+                "(%d reference spectra, %d query spectra); those pairs are "
+                "unscored, not zero. Reasons: %s",
+                failures,
+                rows.size,
+                len(reference_errors),
+                len(query_errors),
+                reasons,
+            )
+        return scores, eligible
+
+    def _attach_peak_assignments(
+        self,
+        selected_results: List[SearchResult],
+        query_spectra: List[Spectrum],
+        all_references: List[Spectrum],
+        *,
+        query_index: int,
+        reference_indices: dict[int, int],
+    ) -> None:
+        """Attach assignments for the bounded retained top results of one query.
+
+        Only the first ``peak_assignment_top_n`` results in each per-query
+        (and per-streamed-chunk) ranking are materialised. Because a globally
+        retained top result is necessarily in its own chunk's top set, this
+        bound still covers every result a bounded top-N export can keep.
+        Every result receives an explicit state: assignments, unavailable, or
+        not generated. No pairing is invented when the scorer cannot be
+        reconstructed.
+        """
+        limit = self.config.peak_assignment_top_n
+        query = query_spectra[query_index]
+        for rank, candidate in enumerate(selected_results):
+            reference_index = reference_indices.get(id(candidate))
+            if limit == 0 or rank >= limit:
+                candidate["peak_assignments"] = {
+                    "status": "not_generated",
+                    "reason": (
+                        "peak_assignment_top_n=0 disables assignment generation"
+                        if limit == 0
+                        else f"rank {rank + 1} exceeds peak_assignment_top_n={limit}"
+                    ),
+                }
+                continue
+            if reference_index is None:
+                candidate["peak_assignments"] = {
+                    "status": "unavailable",
+                    "reason": "result has no reference position",
+                }
+                continue
+            reference = all_references[int(reference_index)]
+            if self.config.algorithm == "spectral_entropy":
+                candidate["peak_assignments"] = self._entropy_assignment_payload(
+                    reference, query, candidate
+                )
+            else:
+                candidate["peak_assignments"] = self._greedy_assignment_payload(
+                    reference, query, candidate
+                )
+
+    def _greedy_assignment_payload(
+        self,
+        reference: Spectrum,
+        query: Spectrum,
+        candidate: SearchResult,
+    ) -> dict[str, Any]:
+        """Rebuild and verify the greedy cosine/modified-cosine assignments."""
+        from MassFlow.peak_assignment import AssignmentUnavailable, greedy_assignments
+
+        try:
+            assignments = greedy_assignments(self.similarity_function, reference, query)
+        except AssignmentUnavailable as exc:
+            return {
+                "status": "unavailable",
+                "algorithm": self.config.algorithm,
+                "reason": str(exc),
+            }
+        if not (
+            math.isclose(
+                assignments.score,
+                float(candidate["score"]),
+                rel_tol=1e-9,
+                abs_tol=1e-12,
+            )
+            and assignments.matches == int(candidate["matched_peaks"])
+        ):
+            return {
+                "status": "unavailable",
+                "algorithm": self.config.algorithm,
+                "reason": (
+                    "reconstructed assignments do not reproduce the reported "
+                    "score and matched-peak count"
+                ),
+            }
+        return {
+            "status": "available",
+            "algorithm": self.config.algorithm,
+            "query_id": str(candidate["query_id"]),
+            "reference_id": str(candidate["reference_id"]),
+            "search_domain": self.config.effective_search_domain,
+            "matching": "greedy_descending_intensity_product",
+            "tolerance_da": assignments.tolerance,
+            "mz_power": assignments.mz_power,
+            "intensity_power": assignments.intensity_power,
+            "precursor_shift_da": assignments.shift,
+            "matched_peaks": assignments.matches,
+            "reported_score": float(candidate["score"]),
+            "reconstructed_score": assignments.score,
+            "score_reproduced": True,
+            "assignments": [
+                {
+                    "reference_peak_index": assignment.reference_index,
+                    "query_peak_index": assignment.query_index,
+                    "reference_mz": assignment.reference_mz,
+                    "query_mz": assignment.query_mz,
+                    "reference_intensity": assignment.reference_intensity,
+                    "query_intensity": assignment.query_intensity,
+                    "shifted": assignment.shifted,
+                    "applied_precursor_shift_da": (
+                        assignments.shift if assignment.shifted else 0.0
+                    ),
+                    "mz_residual_da": assignment.mz_residual,
+                    "score_contribution": assignment.contribution,
+                }
+                for assignment in assignments.assignments
+            ],
+            "unmatched_reference_peak_indices": list(
+                assignments.unmatched_reference_indices
+            ),
+            "unmatched_query_peak_indices": list(assignments.unmatched_query_indices),
+            "explained_intensity_reference": assignments.explained_intensity_reference,
+            "explained_intensity_query": assignments.explained_intensity_query,
+        }
+
+    def _entropy_assignment_payload(
+        self,
+        reference: Spectrum,
+        query: Spectrum,
+        candidate: SearchResult,
+    ) -> dict[str, Any]:
+        """Recompute and verify the deterministic entropy peak assignments."""
+        scorer: _SpectralEntropyScorer = self.similarity_function
+        try:
+            prepared_reference = self._prepare_entropy_spectrum(reference)
+            prepared_query = self._prepare_entropy_spectrum(query)
+            result = entropy_similarity_prepared(
+                prepared_reference,
+                prepared_query,
+                tolerance_da=scorer.tolerance,
+            )
+        except (SpectralEntropyUndefined, ValueError) as exc:
+            return {
+                "status": "unavailable",
+                "algorithm": "spectral_entropy",
+                "reason": str(exc),
+            }
+        if not (
+            math.isclose(
+                result["similarity"],
+                float(candidate["score"]),
+                rel_tol=1e-9,
+                abs_tol=1e-12,
+            )
+            and result["matched_peaks"] == int(candidate["matched_peaks"])
+        ):
+            return {
+                "status": "unavailable",
+                "algorithm": "spectral_entropy",
+                "reason": (
+                    "recomputed assignments do not reproduce the reported "
+                    "score and matched-peak count"
+                ),
+            }
+        return {
+            "status": "available",
+            "algorithm": "spectral_entropy",
+            "query_id": str(candidate["query_id"]),
+            "reference_id": str(candidate["reference_id"]),
+            "search_domain": self.config.effective_search_domain,
+            "matching": "deterministic_one_to_one_sorted",
+            "tolerance_da": scorer.tolerance,
+            "weighted": scorer.weighted,
+            "noise_threshold": scorer.noise_threshold,
+            "precursor_shift_da": 0.0,
+            "matched_peaks": result["matched_peaks"],
+            "reported_score": float(candidate["score"]),
+            "reconstructed_score": result["similarity_unclipped"],
+            "score_reproduced": True,
+            "entropy_reference": result["entropy_reference"],
+            "entropy_query": result["entropy_query"],
+            "weight_reference": result["weight_reference"],
+            "weight_query": result["weight_query"],
+            "assignments": [
+                {
+                    "reference_peak_index": assignment.reference_index,
+                    "query_peak_index": assignment.query_index,
+                    "reference_mz": assignment.reference_mz,
+                    "query_mz": assignment.query_mz,
+                    "reference_intensity": assignment.reference_intensity,
+                    "query_intensity": assignment.query_intensity,
+                    "reference_weighted_intensity": (
+                        assignment.reference_weighted_intensity
+                    ),
+                    "query_weighted_intensity": assignment.query_weighted_intensity,
+                    "shifted": False,
+                    "applied_precursor_shift_da": 0.0,
+                    "mz_residual_da": assignment.mz_residual,
+                    "score_contribution": assignment.contribution,
+                }
+                for assignment in result["assignments"]
+            ],
+            "unmatched_reference_peak_indices": list(
+                result["unmatched_reference_indices"]
+            ),
+            "unmatched_query_peak_indices": list(result["unmatched_query_indices"]),
+            "explained_intensity_reference": result["explained_intensity_reference"],
+            "explained_intensity_query": result["explained_intensity_query"],
+        }
 
     def _record_decoy_diagnostics(
         self,
@@ -2348,7 +3059,19 @@ class SimilarityEngine:
                 f"query_spectra and reference_spectra must have the same length; "
                 f"got {len(query_spectra)} vs {len(reference_spectra)}"
             )
+        self._degraded_flags = []
+        self._decoy_diagnostics = {}
+        self._retrieval_diagnostics = {}
+        self._scoring_failures = {}
+        self._scoring_candidate_pairs = 0
+        self._undefined_scoring_reference_keys = set()
+        self._undefined_scoring_query_keys = set()
         scores = np.full(len(query_spectra), np.nan, dtype=np.float64)
+        combined_flags: list[str] = []
+        failure_records: list[dict[str, Any]] = []
+        total_candidate_pairs = 0
+        undefined_reference_keys: set[int] = set()
+        undefined_query_keys: set[int] = set()
         for i, (q, r) in enumerate(zip(query_spectra, reference_spectra)):
             results = self.search(
                 query_spectra=[q],
@@ -2359,6 +3082,37 @@ class SimilarityEngine:
             )
             if results:
                 scores[i] = float(results[0]["score"])
+            total_candidate_pairs += int(getattr(self, "_scoring_candidate_pairs", 0))
+            for flag in self.degraded_mode_flags:
+                if flag not in combined_flags:
+                    combined_flags.append(flag)
+            scoring_failures = dict(getattr(self, "_scoring_failures", {}) or {})
+            if scoring_failures:
+                failure_records.append(scoring_failures)
+                undefined_reference_keys.update(
+                    getattr(self, "_undefined_scoring_reference_keys", set()) or set()
+                )
+                undefined_query_keys.update(
+                    getattr(self, "_undefined_scoring_query_keys", set()) or set()
+                )
+        self._degraded_flags = combined_flags
+        merged_failures: dict[str, Any] = {}
+        if failure_records:
+            merged_failures = _combine_scoring_failure_summaries(
+                failure_records,
+                candidate_pairs=total_candidate_pairs,
+                undefined_reference_spectra=len(undefined_reference_keys),
+                undefined_query_spectra=len(undefined_query_keys),
+            )
+            self._scoring_failures = merged_failures
+            self._undefined_scoring_reference_keys = undefined_reference_keys
+            self._undefined_scoring_query_keys = undefined_query_keys
+        else:
+            self._scoring_failures = {}
+            self._undefined_scoring_reference_keys = set()
+            self._undefined_scoring_query_keys = set()
+        if self.config.collect_retrieval_diagnostics and merged_failures:
+            self._retrieval_diagnostics["scoring_failures"] = dict(merged_failures)
         return scores
 
     def load_model(self, model_path: str | Path) -> None:
@@ -2492,6 +3246,9 @@ class _MLEngineBase(MLEngineProtocol):
                 f"got {len(query_spectra)} vs {len(reference_spectra)}"
             )
         scores = np.full(len(query_spectra), np.nan, dtype=np.float64)
+        combined_flags: list[str] = []
+        if hasattr(self, "_degraded_flags"):
+            self._degraded_flags = []
         for i, (q, r) in enumerate(zip(query_spectra, reference_spectra)):
             results = self.search(
                 query_spectra=[q],
@@ -2502,6 +3259,9 @@ class _MLEngineBase(MLEngineProtocol):
             )
             if results:
                 scores[i] = float(results[0]["score"])
+            _extend_degraded_flags(combined_flags, self)
+        if hasattr(self, "_degraded_flags"):
+            self._degraded_flags = combined_flags
         return scores
 
     def load_model(self, model_path: str | Path) -> None:
@@ -2729,7 +3489,9 @@ class ConsensusEngine(_MLEngineBase):
         Values: ``consensus_subengine_failed:<algo>`` for each sub-engine
         that raised during the last search, and
         ``consensus_all_subengines_failed`` when every sub-engine failed and
-        the engine fell back to modified_cosine.
+        the engine fell back to modified_cosine. Degradation flags reported
+        by participating sub-engines and any fallback engine (for example
+        ``cosine_undefined_pairs``) are propagated unchanged.
         """
         return list(self._degraded_flags)
 
@@ -2805,6 +3567,9 @@ class ConsensusEngine(_MLEngineBase):
         List[SearchResult]
             Aggregated and weighted consensus results.
         """
+        # Reset before the empty-input short-circuit so failed searches never
+        # leak their degradation state into a later call.
+        self._degraded_flags = []
         if not query_spectra or not reference_spectra:
             return []
 
@@ -2813,15 +3578,13 @@ class ConsensusEngine(_MLEngineBase):
         cutoff = min_score if min_score is not None else self.config.min_score
         min_engines = self.config.consensus_min_engines
 
-        # Reset the per-search degradation record.
-        self._degraded_flags = []
-
         if not self._sub_engines:
             logger.warning(
                 "Consensus has no sub-engines; falling back to modified_cosine."
             )
             self._degraded_flags.append("consensus_all_subengines_failed")
-            return self._get_fallback_engine().search(
+            fallback = self._get_fallback_engine()
+            fallback_results = fallback.search(
                 query_spectra=query_spectra,
                 reference_spectra=ref_list,
                 min_score=cutoff,
@@ -2832,6 +3595,8 @@ class ConsensusEngine(_MLEngineBase):
                 decoy_min_relative_intensity=decoy_min_relative_intensity,
                 decoy_mz_shift_da=decoy_mz_shift_da,
             )
+            _extend_degraded_flags(self._degraded_flags, fallback)
+            return fallback_results
 
         # ------------------------------------------------------------------
         # Phase 1: run every available sub-engine and collect raw results
@@ -2854,6 +3619,7 @@ class ConsensusEngine(_MLEngineBase):
                     decoy_min_relative_intensity=decoy_min_relative_intensity,
                     decoy_mz_shift_da=decoy_mz_shift_da,
                 )
+                _extend_degraded_flags(self._degraded_flags, engine)
                 engine_results.append((algo, weight, raw))
                 logger.debug("Sub-engine '%s' returned %d raw results.", algo, len(raw))
             except Exception as exc:
@@ -2873,7 +3639,8 @@ class ConsensusEngine(_MLEngineBase):
                     ", ".join(failed_algos),
                 )
                 self._degraded_flags.append("consensus_all_subengines_failed")
-                return self._get_fallback_engine().search(
+                fallback = self._get_fallback_engine()
+                fallback_results = fallback.search(
                     query_spectra=query_spectra,
                     reference_spectra=ref_list,
                     min_score=cutoff,
@@ -2884,6 +3651,8 @@ class ConsensusEngine(_MLEngineBase):
                     decoy_min_relative_intensity=decoy_min_relative_intensity,
                     decoy_mz_shift_da=decoy_mz_shift_da,
                 )
+                _extend_degraded_flags(self._degraded_flags, fallback)
+                return fallback_results
             return []
 
         # ------------------------------------------------------------------
@@ -3091,7 +3860,9 @@ class CascadeEngine(_MLEngineBase):
         Values: ``cascade_stage_failed:<algo>`` per stage that raised,
         ``cascade_hnsw_failed`` when HNSW candidate retrieval failed, and
         ``cascade_fallback`` when the engine fell back to classical
-        modified_cosine scoring.
+        modified_cosine scoring. Degradation flags reported by stages and
+        any fallback engine (for example ``cosine_undefined_pairs``) are
+        propagated unchanged.
         """
         return list(self._degraded_flags)
 
@@ -3139,7 +3910,8 @@ class CascadeEngine(_MLEngineBase):
         # Decoys (when requested) are already part of ``ref_list``: they were
         # appended before the cascade stages, so the fallback must not
         # generate a second decoy set.
-        results = self._get_fallback_engine().search(
+        fallback = self._get_fallback_engine()
+        results = fallback.search(
             query_spectra=query_spectra,
             reference_spectra=ref_list,
             min_score=threshold,
@@ -3150,6 +3922,7 @@ class CascadeEngine(_MLEngineBase):
             decoy_min_relative_intensity=decoy_min_relative_intensity,
             decoy_mz_shift_da=decoy_mz_shift_da,
         )
+        _extend_degraded_flags(self._degraded_flags, fallback)
         return results
 
     # ------------------------------------------------------------------
@@ -3321,6 +4094,9 @@ class CascadeEngine(_MLEngineBase):
         List[SearchResult]
             Final-stage results after cascaded filtering.
         """
+        # Reset before the empty-input short-circuit so failed searches never
+        # leak their degradation state into a later call.
+        self._degraded_flags = []
         if not query_spectra or not reference_spectra:
             return []
 
@@ -3330,9 +4106,6 @@ class CascadeEngine(_MLEngineBase):
         upper_bound = (
             min_score if min_score is not None else self.config.cascade_upper_bound
         )
-
-        # Reset the per-search degradation record.
-        self._degraded_flags = []
 
         # Decoys participate in the cascade exactly like targets: they are
         # generated ONCE here and then winnowed by the same stages. The
@@ -3471,6 +4244,7 @@ class CascadeEngine(_MLEngineBase):
                     algo,
                     exc,
                 )
+                _extend_degraded_flags(self._degraded_flags, engine)
                 self._degraded_flags.append(f"cascade_stage_failed:{algo}")
                 # A failed stage means the cascade cannot continue filtering.
                 # Fall back to classical modified_cosine scoring over the
@@ -3489,6 +4263,7 @@ class CascadeEngine(_MLEngineBase):
                     decoy_mz_shift_da,
                 )
 
+            _extend_degraded_flags(self._degraded_flags, engine)
             if is_last:
                 # Final stage: these are the results to return (after
                 # applying top_n), restricted to pairs every earlier stage
@@ -3573,10 +4348,13 @@ class CascadeEngine(_MLEngineBase):
 
         Uses the last cascade stage for batch scoring.
         """
+        self._degraded_flags = []
         if not self._stages:
             return np.full(len(query_spectra), np.nan, dtype=np.float64)
         _, last_engine = self._stages[-1]
-        return last_engine.batch_score(query_spectra, reference_spectra)
+        scores = last_engine.batch_score(query_spectra, reference_spectra)
+        _extend_degraded_flags(self._degraded_flags, last_engine)
+        return scores
 
     def load_model(self, model_path: str | Path) -> None:
         """Load model weights for all cascade stages.
@@ -3635,7 +4413,8 @@ class MLRouter:
 
         Value: ``routing_hard_fallback:<engine>`` when the hard (ML) engine
         failed or timed out and the batch was re-run with the configured
-        classical fallback engine.
+        classical fallback engine. Degradation flags reported by the easy,
+        hard, and fallback engines are propagated unchanged.
         """
         return list(self._degraded_flags)
 
@@ -3850,6 +4629,7 @@ class MLRouter:
                 decoy_min_relative_intensity=decoy_min_relative_intensity,
                 decoy_mz_shift_da=decoy_mz_shift_da,
             )
+            _extend_degraded_flags(self._degraded_flags, easy_engine)
             # Tag results with routing information
             for res in easy_results:
                 breakdown: dict[str, float | str] = dict(
@@ -3925,6 +4705,7 @@ class MLRouter:
             with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
                 future = executor.submit(_hard_search)
                 results = future.result(timeout=timeout)
+            _extend_degraded_flags(self._degraded_flags, hard_engine)
             logger.info(
                 "Hard engine completed successfully (%d results).", len(results)
             )
@@ -3963,6 +4744,7 @@ class MLRouter:
             decoy_min_relative_intensity=decoy_min_relative_intensity,
             decoy_mz_shift_da=decoy_mz_shift_da,
         )
+        _extend_degraded_flags(self._degraded_flags, fallback)
         for res in fb_results:
             res["_fallback"] = True  # type: ignore[typeddict-unknown-key]
         logger.info(
@@ -4082,7 +4864,7 @@ def get_similarity_engine(
     algo = config.algorithm
 
     # Classical algorithms: always available with zero overhead.
-    if algo in ("cosine", "modified_cosine"):
+    if algo in ("cosine", "modified_cosine", "spectral_entropy"):
         return SimilarityEngine(config)
 
     # ── Remote ML endpoints (massflow-ml satellite boundary) ────────────
@@ -4122,6 +4904,7 @@ def get_similarity_engine(
 
     raise ValueError(
         f"Unsupported algorithm: '{algo}'. "
-        f"Available classical algorithms: cosine, modified_cosine. "
+        f"Available classical algorithms: cosine, modified_cosine, "
+        f"spectral_entropy. "
         f"Registered ML algorithms: {list(_ML_ENGINE_REGISTRY.keys()) or 'none'}."
     )

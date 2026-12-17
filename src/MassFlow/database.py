@@ -85,6 +85,10 @@ sidecars can link back to the exact database build:
   fingerprint, the effective-config digest, and free-form ``details`` JSON
   (e.g. the list of input databases for a merge).
 
+The non-unique ``spectra_original_id_idx`` index is additive and is created
+idempotently when the spectra table is initialized. It accelerates record
+lookup and duplicate checks without rejecting legacy duplicate identifiers.
+
 The provenance schema is additive and idempotent: opening an existing
 pre-provenance database upgrades it in place with ``CREATE TABLE IF NOT
 EXISTS`` + ``PRAGMA user_version`` (raw SQLite only — no ORM, no migration
@@ -221,6 +225,46 @@ class LegacyDatabaseSchemaError(RuntimeError):
     --------
     >>> raise LegacyDatabaseSchemaError("Database requires migration.")
     """
+
+
+class AmbiguousSpectrumIdError(LookupError):
+    """Raised when an identifier resolves to more than one stored spectrum."""
+
+    def __init__(self, spectrum_id: str) -> None:
+        super().__init__(
+            f"Record identifier {spectrum_id!r} is ambiguous: multiple spectra "
+            "share it. Call SpectralDatabase.disambiguate_record_ids() "
+            "explicitly, then retry."
+        )
+
+
+def _is_record_identity(spectrum_id: Any) -> bool:
+    """Return whether ``spectrum_id`` can identify a stored record.
+
+    Empty and missing identifiers are not record identities: ingestion never
+    assigns them, duplicate repair never rewrites them, and identity lookups
+    treat them as absent rather than as an ambiguous id. Every path that
+    distinguishes "no id" from "an id" uses this predicate.
+
+    Parameters
+    ----------
+    spectrum_id : Any
+        Candidate identifier as stored in ``original_id`` or supplied by a
+        caller.
+
+    Returns
+    -------
+    bool
+        ``True`` for a non-empty identifier.
+
+    Examples
+    --------
+    >>> _is_record_identity("") or _is_record_identity(None)
+    False
+    >>> _is_record_identity("ref_001")
+    True
+    """
+    return spectrum_id is not None and str(spectrum_id) != ""
 
 
 def _current_utc_timestamp_for_names() -> str:
@@ -478,6 +522,9 @@ def create_current_spectra_table(
     columns = get_spectra_table_columns(connection)
     if columns and "triage_flags" not in columns:
         cursor.execute("ALTER TABLE spectra ADD COLUMN triage_flags TEXT")
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS spectra_original_id_idx ON spectra(original_id)"
+    )
 
     connection.commit()
 
@@ -872,6 +919,74 @@ def _create_backup_table_name() -> str:
     return f"spectra_backup_{_current_utc_timestamp_for_names()}"
 
 
+def quote_sqlite_string_literal(value: str) -> str:
+    """
+    Render ``value`` as a safe single-quoted SQLite string literal.
+
+    ``ATTACH DATABASE`` does not accept a bound parameter for its file name,
+    so the path has to be embedded in the statement text. Doubling embedded
+    single quotes (SQLite's own escape) keeps a path containing ``'`` from
+    terminating the literal and appending SQL to the statement; rejecting NUL
+    prevents the C string boundary from truncating the literal. The returned
+    text is a complete literal, including its quotes.
+
+    Parameters
+    ----------
+    value : str
+        Raw text to embed as a string literal.
+
+    Returns
+    -------
+    str
+        Quoted literal, for example ``'my library.db'``.
+
+    Raises
+    ------
+    ValueError
+        If ``value`` contains a NUL byte.
+
+    Examples
+    --------
+    >>> quote_sqlite_string_literal("it's mine.db")
+    "'it''s mine.db'"
+    """
+    if "\x00" in value:
+        raise ValueError("SQLite string literals cannot contain NUL bytes.")
+    return "'" + value.replace("'", "''") + "'"
+
+
+def quote_sqlite_identifier(value: str) -> str:
+    """
+    Render ``value`` as a safe double-quoted SQLite identifier.
+
+    Table names cannot be bound as parameters either. Doubling embedded
+    double quotes keeps a name from closing the identifier and injecting SQL.
+
+    Parameters
+    ----------
+    value : str
+        Raw identifier to embed in a statement.
+
+    Returns
+    -------
+    str
+        Quoted identifier, for example ``"spectra"``.
+
+    Raises
+    ------
+    ValueError
+        If ``value`` contains a NUL byte.
+
+    Examples
+    --------
+    >>> quote_sqlite_identifier('spectra_backup_20250101_120000')
+    '"spectra_backup_20250101_120000"'
+    """
+    if "\x00" in value:
+        raise ValueError("SQLite identifiers cannot contain NUL bytes.")
+    return '"' + value.replace('"', '""') + '"'
+
+
 def create_legacy_backup_table(
     connection: sqlite3.Connection,
     backup_table_name: Optional[str] = None,
@@ -907,7 +1022,9 @@ def create_legacy_backup_table(
 
     table_name = backup_table_name or _create_backup_table_name()
     cursor = connection.cursor()
-    cursor.execute(f'CREATE TABLE "{table_name}" AS SELECT * FROM spectra')
+    cursor.execute(
+        f"CREATE TABLE {quote_sqlite_identifier(table_name)} AS SELECT * FROM spectra"
+    )
     return table_name
 
 
@@ -1513,6 +1630,22 @@ class SpectralDatabase(SpectralStore):
         """
         self.conn = _create_sqlite_connection(self.db_path)
 
+    def _require_transaction_owner(self, operation: str) -> sqlite3.Connection:
+        """Return the connection only when this operation can own its transaction.
+
+        Public database writes commit or roll back their own work. Because
+        ``conn`` is exposed for inspection and compatibility, reject a caller's
+        pending transaction before a write method can commit or roll it back.
+        """
+        if self.conn is None:
+            raise ConnectionError("Database not connected.")
+        if self.conn.in_transaction:
+            raise RuntimeError(
+                f"{operation} owns its SQLite transaction; commit or roll back "
+                "the caller's active transaction before calling it."
+            )
+        return self.conn
+
     def _initialize_tables(self) -> None:
         """
         Create the current schema or reject legacy schemas safely.
@@ -1632,8 +1765,47 @@ class SpectralDatabase(SpectralStore):
         category: str = "default",
         batch_size: int = 5000,
     ) -> int:
+        """Append spectra in an operation-owned SQLite transaction.
+
+        Rows from earlier batches are executed but not yet committed, so an
+        exception raised mid-stream (e.g. a bad spectrum) must roll them back
+        rather than leave them for the next unrelated commit to persist.
+        An already-active caller transaction is rejected before any write.
+        This preserves the transaction-owning API while preventing this
+        method from committing or rolling back caller work.
+
+        In hybrid mode, the external Zarr peak arrays are appended before
+        SQLite rows; a failed operation may leave unreferenced trailing arrays.
+        The SQLite references still roll back and retry uses the next valid
+        array index. This is logical database atomicity, not physical
+        SQLite-plus-Zarr atomicity.
+        """
+        connection = self._require_transaction_owner("add_spectra()")
+        try:
+            count = self._add_spectra_in_transaction(spectra, category, batch_size)
+            connection.commit()
+            return count
+        except Exception:
+            if connection.in_transaction:
+                connection.rollback()
+            raise
+
+    def _add_spectra_in_transaction(
+        self,
+        spectra: Iterator[Spectrum],
+        category: str = "default",
+        batch_size: int = 5000,
+    ) -> int:
         """
         Add multiple spectra to the database using batch insertion.
+
+        Existing record identifiers are preserved. When an incoming spectrum
+        reuses an id already present in the store, the later record is given a
+        unique derived id (see :meth:`disambiguate_record_ids`) so that record
+        identity stays unambiguous after an append. The insert and that rewrite
+        share one transaction: if either fails, the whole call rolls back and
+        the store is left unchanged rather than holding partially-applied or
+        ambiguous rows.
 
         Parameters
         ----------
@@ -1642,7 +1814,7 @@ class SpectralDatabase(SpectralStore):
         category : str, optional
             Category label for inserted spectra.
         batch_size : int, optional
-            Number of rows to accumulate before committing.
+            Number of rows to accumulate before flushing a batch to SQLite.
 
         Returns
         -------
@@ -1666,6 +1838,7 @@ class SpectralDatabase(SpectralStore):
 
         count = 0
         batch: list[tuple[Any, ...]] = []
+        batch_record_ids: set[str] = set()
         cursor = self.conn.cursor()
 
         insert_query = """
@@ -1708,16 +1881,20 @@ class SpectralDatabase(SpectralStore):
                 triage_json,
             )
             batch.append(row)
+            record_id = spectrum.get("id")
+            if _is_record_identity(record_id):
+                batch_record_ids.add(str(record_id))
             count += 1
 
             if len(batch) >= batch_size:
                 cursor.executemany(insert_query, batch)
-                self.conn.commit()
+                self._disambiguate_duplicate_record_ids(batch_record_ids)
                 batch = []
+                batch_record_ids = set()
 
         if batch:
             cursor.executemany(insert_query, batch)
-            self.conn.commit()
+            self._disambiguate_duplicate_record_ids(batch_record_ids)
 
         return count
 
@@ -1767,9 +1944,12 @@ class SpectralDatabase(SpectralStore):
         indices are persisted in the ``zarr_index`` column, so SQLite rows only
         carry metadata plus the ``zarr_ref`` / ``zarr_index`` reference pair.
 
-        Note: if the SQLite insert fails after a Zarr append, the Zarr store
-        may contain unreferenced trailing arrays. This is harmless (they are
-        never read) and can be removed by rebuilding the store.
+        If the iterator, SQLite insertion, ID disambiguation, or commit fails
+        after a Zarr append, the caller rolls back SQLite while the external
+        Zarr arrays remain as unreferenced trailing entries. Reopen and retry
+        uses the next physical array index, so existing and retried SQLite
+        references remain correct; the orphaned storage is not reclaimed
+        automatically. This is logical SQLite atomicity only.
 
         Parameters
         ----------
@@ -1913,7 +2093,13 @@ class SpectralDatabase(SpectralStore):
             values.append(tuple(row.get(column) for column in columns))
 
         cursor.executemany(insert_query, values)
-        self.conn.commit()
+        self._disambiguate_duplicate_record_ids(
+            {
+                str(row["original_id"])
+                for row in rows
+                if _is_record_identity(row["original_id"])
+            }
+        )
 
     def get_spectra(
         self,
@@ -1939,6 +2125,8 @@ class SpectralDatabase(SpectralStore):
         ------
         ConnectionError
             If the database connection is not active.
+        AmbiguousSpectrumIdError
+            If the store contains duplicate non-empty record identifiers.
 
         Examples
         --------
@@ -1946,6 +2134,14 @@ class SpectralDatabase(SpectralStore):
         """
         if not self.conn:
             raise ConnectionError("Database not connected.")
+
+        duplicate = self.conn.execute(
+            "SELECT original_id FROM spectra "
+            "WHERE original_id IS NOT NULL AND original_id != '' "
+            "GROUP BY original_id HAVING COUNT(*) > 1 LIMIT 1"
+        ).fetchone()
+        if duplicate is not None:
+            raise AmbiguousSpectrumIdError(str(duplicate[0]))
 
         cursor = self.conn.cursor()
         query = "SELECT * FROM spectra"
@@ -2135,16 +2331,20 @@ class SpectralDatabase(SpectralStore):
         """Batch-read metadata fields as flat numpy arrays.
 
         Implements the unified :class:`MassFlow.storage.SpectralStore`
-        metadata-lookup contract (identical semantics to the Zarr backend):
-        ``indices`` are positional spectrum indices in iteration order
-        (``ORDER BY id``), and unknown fields raise ``ValueError``.
+        metadata-lookup contract: ``category`` filters the store in iteration
+        order (``ORDER BY id``), then ``indices`` select positions from that
+        result, preserving requested order and duplicates. Unknown fields
+        raise ``ValueError`` even for an empty store, and empty results keep
+        the field's canonical dtype (``float64`` precursor m/z, ``int64``
+        charge, ``object`` strings).
 
         Parameters
         ----------
         fields : list of str
             Metadata field names to retrieve.
         indices : np.ndarray or None
-            Positional spectrum indices (``int64``).  ``None`` means all.
+            Positional spectrum indices (``int64``) after any category filter.
+            ``None`` means all.
         category : str or None
             If provided, only return rows whose ``category`` matches.
 
@@ -2168,7 +2368,19 @@ class SpectralDatabase(SpectralStore):
                 )
 
         if self.get_total_spectra_count() == 0:
-            return {f: np.array([], dtype=np.float64) for f in fields}
+            return {
+                field: np.array(
+                    [],
+                    dtype=(
+                        np.float64
+                        if field == "precursor_mz"
+                        else np.int64
+                        if field == "charge"
+                        else object
+                    ),
+                )
+                for field in fields
+            }
 
         columns = [self._METADATA_FIELD_TO_COLUMN[f] for f in fields]
         sql = "SELECT " + ", ".join(columns) + " FROM spectra"
@@ -2399,24 +2611,52 @@ class SpectralDatabase(SpectralStore):
         Parameters
         ----------
         spectrum_id : str
-            The ``original_id`` of the desired spectrum.
+            The ``original_id`` of the desired spectrum. An empty identifier is
+            not a record identity and returns ``None`` rather than matching
+            rows that carry no id.
 
         Returns
         -------
         Spectrum or None
             The matching spectrum, or ``None`` if not found.
+
+        Raises
+        ------
+        AmbiguousSpectrumIdError
+            If multiple stored spectra share ``spectrum_id``. Repair is
+            explicit; this lookup never selects an arbitrary matching record.
         """
         if not self.conn:
             raise ConnectionError("Database not connected.")
+        if not _is_record_identity(spectrum_id):
+            return None
         cursor = self.conn.cursor()
         cursor.execute(
-            "SELECT * FROM spectra WHERE original_id = ? LIMIT 1",
+            "SELECT * FROM spectra WHERE original_id = ? LIMIT 2",
             (spectrum_id,),
         )
-        row = cursor.fetchone()
-        if row is None:
+        rows = cursor.fetchall()
+        if not rows:
             return None
-        return self._row_to_spectrum(row)
+        if len(rows) > 1:
+            raise AmbiguousSpectrumIdError(spectrum_id)
+        return self._row_to_spectrum(rows[0])
+
+    def _require_unique_record_id(self, spectrum_id: str) -> None:
+        """Raise when a stored ID resolves to multiple metadata rows.
+
+        Empty or missing identifiers are not record identities, so they cannot
+        be ambiguous and are ignored here.
+        """
+        if not self.conn:
+            raise ConnectionError("Database not connected.")
+        if not _is_record_identity(spectrum_id):
+            return
+        rows = self.conn.execute(
+            "SELECT 1 FROM spectra WHERE original_id = ? LIMIT 2", (spectrum_id,)
+        ).fetchall()
+        if len(rows) > 1:
+            raise AmbiguousSpectrumIdError(spectrum_id)
 
     def get_triage_profile(self, spectrum_id: str) -> Optional[TriageProfile]:
         """Retrieve the structured :class:`TriageProfile` for a spectrum.
@@ -2429,23 +2669,34 @@ class SpectralDatabase(SpectralStore):
         Parameters
         ----------
         spectrum_id : str
-            The ``original_id`` of the spectrum.
+            The ``original_id`` of the spectrum. An empty identifier is not a
+            record identity and returns ``None``.
 
         Returns
         -------
         TriageProfile or None
             Populated profile, or ``None`` if the spectrum is not found.
+
+        Raises
+        ------
+        AmbiguousSpectrumIdError
+            If multiple records share ``spectrum_id``.
         """
         if not self.conn:
             raise ConnectionError("Database not connected.")
+        if not _is_record_identity(spectrum_id):
+            return None
         cursor = self.conn.cursor()
         cursor.execute(
-            "SELECT triage_flags FROM spectra WHERE original_id = ? LIMIT 1",
+            "SELECT triage_flags FROM spectra WHERE original_id = ? LIMIT 2",
             (spectrum_id,),
         )
-        row = cursor.fetchone()
-        if row is None:
+        rows = cursor.fetchall()
+        if not rows:
             return None
+        if len(rows) > 1:
+            raise AmbiguousSpectrumIdError(spectrum_id)
+        row = rows[0]
 
         raw = row["triage_flags"]
         if raw and isinstance(raw, str) and raw.strip():
@@ -2501,6 +2752,8 @@ class SpectralDatabase(SpectralStore):
         This method is only available for the SQLite backend. Cross-backend
         merges (e.g. Zarr → SQLite) should use the iterator-based
         ``get_spectra()`` / ``add_spectra()`` fallback path.
+        The method owns its transaction and rejects an already-active
+        transaction on the target connection before attaching the source.
 
         Examples
         --------
@@ -2508,8 +2761,7 @@ class SpectralDatabase(SpectralStore):
         >>> count = target.merge_from_sqlite(Path("source.db"), category="merged")
         >>> target.close()
         """
-        if not self.conn:
-            raise ConnectionError("Database not connected.")
+        connection = self._require_transaction_owner("merge_from_sqlite()")
 
         if self._zarr_arrays is not None:
             raise RuntimeError(
@@ -2519,11 +2771,15 @@ class SpectralDatabase(SpectralStore):
             )
 
         source_abs = str(source_db_path.resolve())
-        cursor = self.conn.cursor()
+        cursor = connection.cursor()
 
         # Determine columns present in the source (attached) database.
-        cursor.execute(f"ATTACH DATABASE '{source_abs}' AS _merge_source")
+        cursor.execute(
+            f"ATTACH DATABASE {quote_sqlite_string_literal(source_abs)} "
+            "AS _merge_source"
+        )
 
+        inserted = 0
         try:
             cursor.execute("PRAGMA _merge_source.table_info(spectra)")
             source_cols = [str(row[1]) for row in cursor.fetchall()]
@@ -2541,7 +2797,7 @@ class SpectralDatabase(SpectralStore):
                         "use the iterator-based merge instead."
                     )
 
-            target_cols = get_spectra_table_columns(self.conn)
+            target_cols = get_spectra_table_columns(connection)
 
             # Build the column list for the INSERT.
             # - Exclude 'id' (auto-increment; target assigns fresh values).
@@ -2551,15 +2807,30 @@ class SpectralDatabase(SpectralStore):
             common_cols = [c for c in target_cols if c in source_cols and c != "id"]
 
             if not common_cols:
-                cursor.execute("DETACH DATABASE _merge_source")
                 return 0
+
+            # Take the write lock before reading target IDs, so another
+            # connection cannot insert a colliding record before the copy.
+            cursor.execute("BEGIN IMMEDIATE")
+            affected_record_ids: set[str] = set()
+            if "original_id" in common_cols:
+                cursor.execute(
+                    "SELECT source.original_id "
+                    "FROM _merge_source.spectra AS source "
+                    "WHERE source.original_id IS NOT NULL "
+                    "AND source.original_id != '' "
+                    "GROUP BY source.original_id "
+                    "HAVING COUNT(*) > 1 OR EXISTS ("
+                    "SELECT 1 FROM spectra AS target "
+                    "WHERE target.original_id = source.original_id)"
+                )
+                affected_record_ids = {str(row[0]) for row in cursor.fetchall()}
 
             select_parts: list[str] = []
             for col in common_cols:
                 if col == "category":
                     # Use the caller-supplied category literal.
-                    escaped = category.replace("'", "''")
-                    select_parts.append(f"'{escaped}'")
+                    select_parts.append(quote_sqlite_string_literal(category))
                 elif col == "triage_flags":
                     select_parts.append(
                         "COALESCE(_merge_source.spectra.triage_flags, '{}')"
@@ -2577,15 +2848,175 @@ class SpectralDatabase(SpectralStore):
             )
 
             cursor.execute(query)
-            self.conn.commit()
-
-            return cursor.rowcount
+            inserted = cursor.rowcount
+            # Keep record identity unambiguous in the SAME transaction as the
+            # bulk copy. A source record whose ``original_id`` repeats an id
+            # already present in the target would otherwise shadow it
+            # (``get_spectrum_by_id`` returns the first row silently, and
+            # annotation ``reference_id`` values collide). Running this before
+            # the commit means a disambiguation failure rolls the whole merge
+            # back instead of persisting ambiguous identities in a store the
+            # caller was told failed. This mirrors the raw-ingestion policy in
+            # ``io._assign_library_record_ids``: the first occurrence is
+            # preserved and every later duplicate is rewritten to a unique id.
+            self._disambiguate_duplicate_record_ids(affected_record_ids)
+            connection.commit()
+        except Exception:
+            # A failed merge must leave no partially-applied rows behind.
+            if connection.in_transaction:
+                connection.rollback()
+            raise
         finally:
             # Always detach, even if an error occurred during the merge.
             try:
                 cursor.execute("DETACH DATABASE _merge_source")
             except sqlite3.Error:
                 pass
+
+        return inserted
+
+    def disambiguate_record_ids(self) -> int:
+        """Rewrite duplicate record identifiers so they are unambiguous.
+
+        A store built from a single source keeps unique ``original_id`` values
+        (see :func:`MassFlow.io._assign_library_record_ids`), but merging or
+        appending stores can reintroduce duplicates when two sources use the
+        same explicit record id. A duplicate id makes record identity
+        ambiguous: :meth:`get_spectrum_by_id` silently returns the first row,
+        and annotation results can carry the same ``reference_id`` for two
+        different spectra.
+
+        This applies the same policy as raw ingestion -- the first occurrence
+        of an id (lowest ``id``, i.e. earliest inserted) is preserved and each
+        later duplicate is rewritten to a unique derived id of the form
+        ``<original>#massflow-merge:<row_id>``. Both the ``original_id`` column
+        and the JSON metadata ``id`` are updated together so that every read
+        path (:meth:`get_spectrum_by_id`, :meth:`get_spectra` and the
+        annotation ``reference_id``) resolves to the same unique record. Rows
+        with a missing or empty id are left untouched.
+
+        Repair is explicit and transaction-owning: opening a store never
+        invokes it automatically. It rejects an already-active caller
+        transaction and rolls back all repair updates if any metadata rewrite
+        fails. When the provenance key is absent, the pre-rewrite stored ID is
+        copied into ``massflow_original_id`` as the earliest available
+        identifier, not as an independently verified source-file ID. An
+        explicitly null provenance value remains null.
+
+        Returns
+        -------
+        int
+            Number of rows whose identifier was rewritten.
+
+        Examples
+        --------
+        >>> db.disambiguate_record_ids()
+        0
+        """
+        connection = self._require_transaction_owner("disambiguate_record_ids()")
+        try:
+            rewritten = self._disambiguate_duplicate_record_ids()
+            connection.commit()
+            return rewritten
+        except Exception:
+            if connection.in_transaction:
+                connection.rollback()
+            raise
+
+    def _disambiguate_duplicate_record_ids(
+        self, affected_record_ids: Optional[set[str]] = None
+    ) -> int:
+        """Rewrite duplicate ids inside the caller-owned write transaction.
+
+        This helper never commits or rolls back. Its public caller owns the
+        transaction. Append and merge pass only IDs introduced by that write;
+        explicit legacy repair passes ``None`` and checks the whole store.
+        """
+        if not self.conn:
+            raise ConnectionError("Database not connected.")
+
+        # Only :class:`SpectralDatabase` owns the SQLite ``spectra`` table.
+        # The hybrid (Zarr) backend keeps the same metadata table, so this
+        # covers BLOB and hybrid stores alike.
+        cursor = self.conn.cursor()
+        if affected_record_ids is None:
+            duplicate_ids = [
+                str(row[0])
+                for row in cursor.execute(
+                    "SELECT original_id FROM spectra "
+                    "WHERE original_id IS NOT NULL AND original_id != '' "
+                    "GROUP BY original_id HAVING COUNT(*) > 1"
+                ).fetchall()
+            ]
+        else:
+            duplicate_id_set: set[str] = set()
+            identifiers = sorted(
+                identifier for identifier in affected_record_ids if identifier
+            )
+            # Keep below SQLite's parameter limit while using the
+            # non-unique original_id index for targeted append/merge checks.
+            for start in range(0, len(identifiers), 500):
+                chunk = identifiers[start : start + 500]
+                placeholders = ",".join("?" for _ in chunk)
+                duplicate_id_set.update(
+                    str(row[0])
+                    for row in cursor.execute(
+                        "SELECT original_id FROM spectra "
+                        f"WHERE original_id IN ({placeholders}) "
+                        "GROUP BY original_id HAVING COUNT(*) > 1",
+                        chunk,
+                    ).fetchall()
+                )
+            duplicate_ids = sorted(duplicate_id_set)
+        if not duplicate_ids:
+            return 0
+
+        rewritten = 0
+        for duplicate_id in duplicate_ids:
+            rows = cursor.execute(
+                "SELECT id, metadata FROM spectra WHERE original_id = ? ORDER BY id",
+                (duplicate_id,),
+            ).fetchall()
+            # Keep the earliest-inserted row; disambiguate the rest.
+            for row_id, metadata_json in rows[1:]:
+                new_id = f"{duplicate_id}#massflow-merge:{int(row_id)}"
+                while cursor.execute(
+                    "SELECT 1 FROM spectra WHERE original_id = ? LIMIT 1", (new_id,)
+                ).fetchone():
+                    new_id += "'"
+                try:
+                    metadata = json.loads(metadata_json) if metadata_json else {}
+                except (TypeError, ValueError) as error:
+                    raise ValueError(
+                        f"Cannot preserve record identity for row {row_id}: "
+                        "metadata is not valid JSON."
+                    ) from error
+                if not isinstance(metadata, dict):
+                    raise ValueError(
+                        f"Cannot preserve record identity for row {row_id}: "
+                        "metadata is not a JSON object."
+                    )
+                # Current raw ingestion records the source ID explicitly. For
+                # older/direct stores without that provenance key, preserve
+                # the prior stored ID as the earliest available identifier;
+                # this does not assert that it is independently verified as a
+                # source-file ID. An explicit null remains explicit.
+                if "massflow_original_id" not in metadata:
+                    metadata["massflow_original_id"] = duplicate_id
+                metadata["id"] = new_id
+                cursor.execute(
+                    "UPDATE spectra SET original_id = ?, metadata = ? WHERE id = ?",
+                    (new_id, _json_serialize_metadata(metadata), int(row_id)),
+                )
+                rewritten += 1
+        if rewritten:
+            logger.warning(
+                "Disambiguated %d duplicate record identifier(s) across %d "
+                "colliding id(s) so merged record identity stays unique.",
+                rewritten,
+                len(duplicate_ids),
+            )
+        return rewritten
 
     def batch_get_arrays(
         self,
@@ -2602,7 +3033,11 @@ class SpectralDatabase(SpectralStore):
         ----------
         spectrum_ids : list of str or None
             Specific spectrum IDs to retrieve. If ``None``, all spectra are
-            returned.
+            returned in deterministic store order (``ORDER BY id``). When
+            provided, results follow the requested order, repeated IDs return
+            repeated arrays, and unknown or empty IDs are skipped. Empty or
+            missing identifiers are not record identities and are dropped from
+            the request.
 
         Returns
         -------
@@ -2612,23 +3047,44 @@ class SpectralDatabase(SpectralStore):
         if not self.conn:
             raise ConnectionError("Database not connected.")
 
+        requested_ids: Optional[list[str]] = None
+        if spectrum_ids is not None:
+            requested_ids = [
+                spectrum_id
+                for spectrum_id in spectrum_ids
+                if _is_record_identity(spectrum_id)
+            ]
+            if not requested_ids:
+                return [], []
+            for spectrum_id in set(requested_ids):
+                self._require_unique_record_id(spectrum_id)
+
         if self._zarr_arrays is not None:
-            return self._batch_get_arrays_zarr(spectrum_ids)
+            return self._batch_get_arrays_zarr(requested_ids)
 
         mz_arrays: list[np.ndarray] = []
         intensity_arrays: list[np.ndarray] = []
 
         cursor = self.conn.cursor()
-        if spectrum_ids is not None:
-            placeholders = ",".join(["?"] * len(spectrum_ids))
+        if requested_ids is not None:
+            unique_ids = list(dict.fromkeys(requested_ids))
+            placeholders = ",".join(["?"] * len(unique_ids))
             cursor.execute(
-                f"SELECT mz_array, intensity_array FROM spectra WHERE original_id IN ({placeholders})",
-                spectrum_ids,
+                f"SELECT original_id, mz_array, intensity_array FROM spectra "
+                f"WHERE original_id IN ({placeholders}) ORDER BY id",
+                unique_ids,
             )
+            rows_by_id = {str(row["original_id"]): row for row in cursor.fetchall()}
+            ordered_rows = [
+                rows_by_id[str(spectrum_id)]
+                for spectrum_id in requested_ids
+                if str(spectrum_id) in rows_by_id
+            ]
         else:
-            cursor.execute("SELECT mz_array, intensity_array FROM spectra")
+            cursor.execute("SELECT mz_array, intensity_array FROM spectra ORDER BY id")
+            ordered_rows = cursor.fetchall()
 
-        for row in cursor.fetchall():
+        for row in ordered_rows:
             mz_arrays.append(np.frombuffer(row["mz_array"], dtype=np.float64).copy())
             intensity_arrays.append(
                 np.frombuffer(row["intensity_array"], dtype=np.float64).copy()
@@ -2645,8 +3101,9 @@ class SpectralDatabase(SpectralStore):
 
         Zarr-referenced rows are read in one bulk call against the array
         store; any remaining pre-migration BLOB rows are deserialized
-        individually. The returned lists follow the database row order
-        (``ORDER BY id``).
+        individually. With ``spectrum_ids=None`` the returned lists follow the
+        database row order (``ORDER BY id``); requested IDs follow caller
+        order, repeated IDs repeat their arrays, and unknown IDs are skipped.
 
         Parameters
         ----------
@@ -2682,9 +3139,9 @@ class SpectralDatabase(SpectralStore):
             # Preserve the requested order and skip unknown ids, matching
             # ZarrSpectralStore.batch_get_arrays semantics.
             ordered_rows = [
-                rows_by_id[spectrum_id]
+                rows_by_id[str(spectrum_id)]
                 for spectrum_id in spectrum_ids
-                if spectrum_id in rows_by_id
+                if str(spectrum_id) in rows_by_id
             ]
         else:
             cursor.execute("SELECT * FROM spectra ORDER BY id")

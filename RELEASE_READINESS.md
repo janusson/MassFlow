@@ -5,6 +5,22 @@
 **Verified `main` baseline prior to release-prep PR:** `fd36a149433fd2ddc058b03698412d2ccd04bf53` (includes `#144`, `#145`, `#146`, `#147`, `#148`)
 **Assessment:** Exploratory scope defined. Alpha release qualification is pending hosted CI and a successful `release.yml` qualification run on the exact merged SHA. Tagging and publication require separate owner approval.
 
+> **Current status (2026-12-14).** Sections 1–10 are the historical `0.1.0a1`
+> qualification record and the post-merge review reconciliation; they describe
+> their own SHAs and are not evidence for the present candidate. The
+> engineering-convergence record is [§11](#11-engineering-convergence-candidate-2026-12-08).
+> The sequential scientific-convergence record — entropy similarity, explicit
+> search domains, verified peak assignments, query acquisition metadata,
+> reference-software cross-check and extended frozen-benchmark analysis — is
+> `release/1.0-scientific-convergence` at code head `0b20f33`, recorded in
+> [§12](#12-scientific-convergence-successor-to-pr-163-2026-12-12). The
+> consolidated `0.1.0a1` candidate is PR #163 (`release/1.0-convergence`) at
+> code head `65a06a7`, with combined gates, frozen-benchmark reproduction and
+> installed wheel/sdist verification recorded in
+> [§13](#13-consolidated-1-0-convergence-candidate-2026-12-14). No section
+> changes the production default or confidence semantics; no merge, tag or
+> publication has been performed.
+
 ---
 
 ## 1. Supported exploratory release scope (`0.1.0a1`)
@@ -410,3 +426,497 @@ branch `claude/charming-thompson-mwwpck`, commits `1767792`…`7b8aa6a` on top o
   (they were not on the PR, in the repository, Drive or Notion). Only findings
   described in the owner's instructions were assessed.
 - Gemini's benchmark run is **not verified**.
+
+## 11. Engineering-convergence candidate (2026-12-08)
+
+Consolidated review candidate for the next release step. It integrates the
+outstanding engineering corrections and closes issue #159. It does **not**
+change scoring mathematics, scientific thresholds, FDR or confidence semantics,
+or the fixed 5 ppm chemical-consistency policy. The pipeline's default algorithm
+is unchanged; the interactive wizard now defaults to the same `cosine` value as
+`SimilarityConfig` (it previously disagreed with the pipeline default).
+
+- **Base (`origin/main` at the start, verified by `git ls-remote`):**
+  `a685b859b6190cfb6f85fb1dd074c5ce255d757e` (merge of PR #162).
+- **Current `origin/main` merged in:** `431c146a29087d67050da642a8685f2c88183269`
+  (owner 1.0 vision and terminology; documentation and the `pyproject.toml`
+  description only, no source changes), merged at `bd9f8f3`.
+- **Code head verified below:** `bd9f8f3c2d9fcc319c9c2019836b413c66341bd6`.
+- **Candidate tip:** branch `release/1.0-convergence`. The commits above the
+  verified code head change documentation and validation logs only; they do not
+  alter code.
+- **No PR was merged, no tag was created, and nothing was published.**
+
+### 11.1 Integrated work
+
+| Source | Disposition | Notes |
+| --- | --- | --- |
+| PR #155 (polarity, query identity, rejection counts, release corrections) | Integrated in full | mzML polarity read at spectrum and scan level with contradictions quarantined; `query_source_id`/`query_source_index` exported independently of display labels; per-category `rejection_counts`; corrected docs/config examples and wizard defaults |
+| PR #156 (inert configuration warnings) | Integrated in full | Inert settings are reported instead of silently ignored |
+| PR #157 (SQLite record identity, transaction ownership, legacy ambiguity) | Integrated, reconciled with #162 | `original_id` index, append/merge disambiguation, explicit `disambiguate_record_ids()`, `AmbiguousSpectrumIdError`, transaction-owning write methods. Only the two documentation files conflicted with #162; both descriptions were kept |
+| PR #137 + issue #132 (raw precursor rejection categories and provenance) | Integrated, refined | Distinct `precursor_nan`, `precursor_positive_infinity`, `precursor_negative_infinity`, `precursor_non_positive`, `precursor_non_numeric`; bounded category counts, source-identified JSONL ledger, reference quarantine counts in build lineage. The merged taxonomy replaced main's coarser `precursor_nonfinite`/`nonpositive`/`nonnumeric` |
+| PR #154 (post-alpha maintenance) | Applicable parts integrated | Partial-processing-drop warning + tests, release-process acceptance evidence, historical labelling of `docs/release/1.0-readiness.md`, installed-package tutorial that removes the overstated FDR claim. Applied on top of the merged stack, not cherry-picked verbatim |
+| PR #158 (repository hygiene) | Integrated in full | `.gitignore`/`.repomixignore` for local agent worktrees and dated exports; AGENTS.md corrections |
+| PR #161 (filelock 4.2.1 → 4.3.0) | Deferred | Only `uv.lock` changes, and `filelock` is required solely by the optional `[ml]` (`torch`) extra. The bump is unrelated dependency churn for this candidate and does not touch the core/qualified surface. Its own CI run passed on its base |
+| PR #92, #89, #88, #86, #80 | Unchanged | Advisory preflight and the experimental network stack stay out of scope |
+| Issue #160 | Preserved | #162's staging-file merge, WAL-snapshot publication, and rollback behaviour are retained; the combined tests below re-verify them alongside record identity |
+
+### 11.2 Issue #159 — prepared-library generations
+
+`prepare_library` previously normalized a raw library into
+`<output>/<stem>_library.db|.zarr` and replaced it in place on every rebuild.
+Two sources named `library.msp` collided, and a rebuild could change the rows a
+worker read after run provenance recorded the old library.
+
+A raw library is now normalized into an immutable generation,
+`<output>/libraries/<generation id>/<stem>_library.db|.zarr`, where the id
+hashes:
+
+- the resolved source path,
+- the source content SHA-256,
+- the processing fingerprint (processing semantics revision 7), and
+- the storage backend.
+
+Details:
+
+- Builds stage inside the generation root and publish with one atomic directory
+  rename after the store is validated and the source is re-hashed. The source
+  changing mid-build raises `LibrarySourceChangedError` and publishes nothing.
+- A generation is never replaced. A concurrent build of the same id validates
+  and reuses the published generation; a different id is a different directory,
+  so an active run's `LibrarySpec` keeps reading its own data.
+- Superseded generations are retained. There is no automatic deletion; remove a
+  generation directory only when no run uses it.
+- `LibrarySpec` carries `managed_generation` and the generation's source
+  `managed_source_sha256`. The per-file sidecar
+  (`library.store.managed_generation` / `source_sha256`), `run_provenance.json`
+  (`prepared_library`), and `library_builds.details` name the same generation and
+  source digest that the workers opened.
+- A published generation is validated against the manifest it was published
+  with: the manifest's `spectrum_count` must match the store, and a missing,
+  truncated, or empty store is reported instead of being opened (opening would
+  create a SQLite schema or Zarr group inside the immutable directory).
+- User-supplied `.db`/`.sqlite`/`.zarr` stores are still opened where the user
+  put them, their records are never reprocessed or rewritten, and they report
+  `managed_generation: null`. Opening a SQLite store still applies MassFlow's
+  own additive schema/index upgrade in place (as documented at the top of
+  `database.py`), so a read-only library file must be writable or copied first.
+- Zarr and hybrid generations keep their companion arrays inside the same
+  immutable directory. No new storage architecture or cleanup policy was added.
+
+Behaviour change to note for users: prepared caches written by earlier versions
+at the old `<stem>_library.*` paths are no longer reused. They are left on disk
+and can be deleted manually.
+
+### 11.3 Regression tests added
+
+- `tests/test_library.py`: same-basename sources in one output directory get
+  distinct generations and read their own data; processing changes and source
+  edits publish new generations while the earlier one stays readable; backend
+  switches publish separate SQLite/hybrid/pure-Zarr generations; a failed or
+  interrupted publication leaves the previous generation and publishes nothing;
+  retry publishes once; a source mutated mid-preparation is rejected; the
+  manifest binds source path, content SHA-256, fingerprint, backend, and count;
+  reuse does not rewrite generation files; a generation whose store lost rows is
+  rejected against its manifest; a zero-byte or empty store is rejected without
+  being re-initialized. The old mutable-cache tests (in-place rebuild, promotion
+  rollback, companion removal) were replaced, not weakened.
+- `tests/test_db_combined_correctness.py`: real SQLite + real CLI — merge with a
+  record id shared by two inputs yields unique ids that each resolve to their
+  own precursor; a merged store still annotates end to end; `db build` append
+  keeps ids unique; a failed identity repair preserves the existing destination
+  and records no lineage; an ambiguous legacy store fails annotation closed
+  without rewriting it.
+- Existing #157/#162 suites (`test_database.py`, `test_db_lineage.py`,
+  `test_cli_db_merge_atomicity.py`, `test_zarr_hybrid.py`) were re-run unchanged
+  against the combined tree.
+
+### 11.4 Verification actually run on `bd9f8f3`
+
+All commands were run from the candidate worktree on macOS 27 arm64, Python
+3.13.18, with `uv sync --all-extras --frozen`.
+
+| Command | Exit | Result |
+| --- | --- | --- |
+| `uv run pytest --cov=src/MassFlow --cov-report=xml --cov-fail-under=80 -v` | 0 | 1988 passed, 8 skipped, 35 deselected; coverage 84.89% |
+| `uv run pytest -m scientific -v` | 0 | 495 passed |
+| `uv run pytest -m core -v` | 0 | 485 passed |
+| `uv run ruff check .` | 0 | clean |
+| `uv run ruff format --check .` | 0 | 177 files formatted |
+| `uv run mypy .` | 0 | no issues in 186 files |
+| `uv lock --check` | 0 | lock in sync (unchanged) |
+| `uv run mkdocs build --strict` | 0 | built |
+| `git diff --check` | 0 | clean on the working tree and on `origin/main...HEAD` |
+| targeted storage/backend suites (`test_zarr_hybrid`, `test_zarr_store`, `test_storage_contract`, `test_library`, `test_cli_library_build`, `test_fragment_window`, `test_retention_cache_integration`, `test_charge_adduct_consistency`, `test_spectral_record_provenance`, `test_retention_time_units`, `test_db_combined_correctness`, `test_cli_db_merge_atomicity`, `test_database`) | 0 | 401 passed, 1 deselected |
+
+### 11.5 Installed-artifact verification
+
+`uv build` produced `dist/massflow_msms-0.1.0a1-py3-none-any.whl`
+(SHA-256 `d1dbf79b9acf3b1a98fa3fd72fe6b11bdba5a1a486bd45eac68d08bffcd9cad5`) and
+the sdist. The wheel was installed without extras into a fresh Python 3.13
+virtual environment outside the checkout (`/tmp/massflow-final-venv`):
+
+- the package imported from that environment's `site-packages`; core does not
+  require RDKit directly and the streaming protobuf modules imported;
+- `massflow --help` and `massflow init` succeeded;
+- `massflow db build` produced real stores and `massflow db inspect` reported
+  their configuration; `massflow db merge` then merged two stores after a record
+  id was forced to collide: the destination held four records with four unique
+  ids and each precursor stayed with its own spectrum;
+- `massflow annotate` over a raw MSP library published one generation and wrote
+  a sidecar and `run_provenance.json` whose `prepared_library` names that
+  generation; the report status was the expected `degraded` (`decoy_null_empty`,
+  `fdr_uncalibrated`) for a two-spectrum library;
+- a second source also named `library.msp`, in a different directory, produced a
+  second generation; both specs kept reading their own compound names;
+- editing the source produced a third generation with the new record while the
+  first generation still read its original two records; rerunning the unchanged
+  source left every published manifest byte-identical;
+- `storage_backend: hybrid` published a generation containing
+  `generation.json`, the SQLite metadata store, and its paired `.zarr`;
+- pointing `library_path` at a user-supplied `.db` opened it in place, reported
+  `managed_generation: null`, and created no generation directory;
+- truncating the published generation's store and rerunning exited 1 with
+  `not a usable SQLite database` and left the file at zero bytes (it was not
+  re-initialized), and deleting a stored row made the next run exit 1 with
+  `manifest records 2 spectra but the store has 1`.
+
+### 11.6 Hosted CI status
+
+- `main` at `a685b85` (run `47852582786`) is reported as a failure because the
+  `test (macos-latest, 3.13)` job was **cancelled with zero recorded steps**;
+  Linux tests, lint/lockfile, smoke, and the installed-wheel contract all
+  passed. A job that never started a step is an infrastructure/queue signal, not
+  an application failure. This candidate's local run is macOS arm64, so the
+  macOS suite has been exercised here.
+- Local failures were fixed rather than retried: the two integration problems
+  found on the combined tree were (a) `zarr`/`hybrid` generations being validated
+  before their manifest was written, and (b) tests asserting the old mutable
+  cache paths, both corrected above.
+- **Hosted CI on the candidate head `a395bdc45621a30c723a90f769bc382f1d5bc414`
+  (run `48093021030`) passed every job:** `lockfile-and-lint`, `smoke`,
+  `installed-wheel-contract`, `test (ubuntu-latest, 3.13)`, and
+  `test (macos-latest, 3.13)` (8m13s). That is the first full macOS run on the
+  candidate and confirms the earlier macOS cancellations were queue/infrastructure
+  rather than application defects. The commit above `a395bdc` updates this file
+  only.
+- An independent review of the branch found one real defect on the generation
+  reuse path (a damaged generation was trusted and a zero-byte store was
+  re-opened, re-creating its schema and allowing an all-Unknown success). It is
+  fixed and covered by the manifest/completeness checks and tests above.
+
+### 11.7 Remaining blockers (owner action)
+
+1. **Merge/release authorization.** The branch is a draft candidate. No merge,
+   tag, publication, or issue closure was performed; PRs #154–#158 and #137
+   remain open for the owner to close or redirect after review.
+2. **Hosted CI on the pushed head**, including the macOS job. The a685b85 macOS
+   cancellation must be re-observed on a run where the job actually starts.
+3. **`release.yml` qualification** on the exact merged SHA, then the publication
+   prerequisites already listed in §5 and §7 (PyPI trusted publisher, release
+   environment reviewer model, tag, publish).
+4. **Dependency bump #161** stays a separate, optional-ML-only decision.
+5. **Generation retention** is intentionally manual; long-lived output
+   directories accumulate one directory per distinct source content,
+   processing fingerprint, and backend.
+
+## 12. Scientific-convergence successor to PR #163 (2026-12-12, verified 2026-12-14)
+
+This section records the 1.0 scientific/engineering convergence work on
+`release/1.0-scientific-convergence`, a single successor branch to PR #163. It
+does not merge, tag, publish or change the production default. Base:
+`e164cf89b2c7395f85fa741495e443084867aa77` (PR #163 head). Main at the start:
+`431c146a29087d67050da642a8685f2c88183269`.
+
+### 12.1 Recovered versus new work
+
+Recovered from `claude/peak-assignments-on-pin` (`ca3a5fe`) after verifying it
+was already numerically synced into the PR branch:
+
+- the published spectral-entropy equations and conventions in
+  `src/MassFlow/spectral_entropy.py`;
+- the reviewed greedy-assignment reconstruction in
+  `src/MassFlow/peak_assignment.py` (matchms source fingerprint, score/match
+  equality, tie and duplicate-peak behaviour).
+
+New in this branch:
+
+- `spectral_entropy` as a supported classical engine path, weighted or
+  unweighted, with explicit noise filtering, deterministic maximum-cardinality
+  one-to-one matching, and undefined-pair accounting. The historical
+  within-spectrum >2×tolerance refusal was removed: dense peaks are matched
+  deterministically, never silently merged or used to reject a record.
+- `search_domain: identity|hybrid`, with omission preserving each algorithm's
+  historical effective candidate set. Explicit domains score exhaustively and
+  skip the experimental Numba prefilter.
+- Bounded, verified `peak_assignments` on retained results, with explicit
+  unavailable/not-generated states, plus `search_semantics` provenance.
+- Entropy/domain coverage in the frozen benchmark runner (schema 2), two frozen
+  parameter files, a per-query comparison builder, and a greedy-versus-optimal
+  assignment diagnostic.
+
+### 12.2 Scientific decisions
+
+- Equations follow Li et al., *Nat. Methods* 18, 1524–1531 (2021):
+  `S = -Σ I ln I` on sum-normalised peaks; unweighted
+  `1 - (2S_AB - S_A - S_B)/ln 4`; weighting `I**(0.25 + 0.25S)` when `S < 3`.
+  Tests also evaluate the reference implementation's equivalent
+  `f(x)=x log2 x` form.
+- Matching is deterministic and one-to-one. Each peak takes the lowest-m/z
+  unmatched partner inside the inclusive fragment tolerance; the rule is
+  maximum-cardinality and is checked against exhaustive enumeration. The
+  authoritative reference implementation (Yuanyue Li, `ms_entropy` 1.6.2) uses
+  the same two-pointer one-to-one matching and equations, but its default
+  cleaning first centroids peaks within `2×` tolerance. MassFlow deliberately
+  does not centroid implicitly: it retains the submitted peak list and applies
+  the one-to-one rule directly. On spectra already separated by more than
+  `2×` tolerance, weighted and unweighted scores match `ms_entropy` 1.6.2 to its
+  float32 precision (see §12.6); on dense lists the difference is the stated
+  implicit centroiding, not the equations or matching rule.
+- Undefined entropy (no positive intensity, non-finite peak values) is counted
+  and excluded, never emitted as `0.0`. A defined disjoint pair can still be a
+  computed `0.0`.
+- Candidate eligibility (`search_domain`), scoring algorithm and ranking/reporting
+  are separate. The fixed 5 ppm chemical-metadata consistency policy is unchanged
+  and distinct from configurable precursor search tolerance.
+- Greedy peak assignment remains production. On 6,466 measured pairs,
+  `CosineHungarian` changed 2 scores (max Δ 0.00524) and 0/100 top-1 chemical
+  structures; it was 1.74× slower on the bounded sample. The extra complexity is
+  not justified.
+
+### 12.3 Benchmark evidence
+
+- All reported runs were repeated on the clean branch head `7a0fc7f`; the
+  benchmark provenance records that commit with `dirty: false`.
+- Historical cosine/modified-cosine reproduction on the frozen cohort: all four
+  arms matched every committed count and every per-query top-1/top-5/rank/best
+  score (zero differences).
+- Four-method comparison under explicit identity and hybrid domains is recorded
+  in `benchmarks/massbank-v1/SCORING-1.0.md` and the two
+  `scoring-*-comparison.json` ledgers.
+- Headline diagnostic result: under identity eligibility, entropy unweighted
+  reached 28/49 mixed top-1 with 1/50 absent calls, versus cosine 26/49 with 2/50
+  and modified cosine 16/49 with 46/50 under its hybrid default. Under hybrid
+  eligibility, entropy had fewer wrong top-1 results than cosine or modified
+  cosine, but the domain itself increased false calls for every method.
+- This cohort does not support changing the default to modified cosine: its
+  hybrid all-reference behaviour called 91/99 eligible queries and assigned an
+  absent truth in 46/50 removed-truth queries. Suggested default remains cosine
+  with the historical per-algorithm domain policy; entropy is the qualified
+  advanced method, weighted by default per the publication, with unweighted
+  available.
+
+### 12.4 Verification actually run (macOS arm64, Python 3.13.18)
+
+| Command | Result |
+| --- | --- |
+| `uv run pytest --cov=src/MassFlow --cov-report=xml --cov-fail-under=80 -v` | 2034 passed, 8 skipped, 35 deselected; coverage 85.26% |
+| `uv run pytest -m core -v` | 491 passed |
+| `uv run pytest -m scientific -v` | 522 passed |
+| `uv run ruff check .` | clean |
+| `uv run ruff format --check .` | 185 files formatted |
+| `uv run mypy .` | no issues in 194 source files |
+| `uv lock --check` | in sync |
+| `uv run mkdocs build --strict` | built |
+| `git diff --check` | clean |
+| Wheel build/install, core `massflow annotate` for cosine/modified_cosine/entropy weighted+unweighted, `db build/inspect/merge` | exit 0; assignments and provenance inspected |
+| Sdist build/install, entropy `annotate`, `db build/inspect` | exit 0 |
+
+Artifacts from the final tree: wheel SHA-256
+`d09935cfb5da9446797170417d57a59a7548dae52befd3b2fcf4187dcba838d5`;
+sdist SHA-256
+`8ca30ca3781a400da11c2e71c0bb8885b47a6a3938e5ee0ab6c1437e4a3f78e0`.
+Installed CLI workflows ran outside the source checkout in fresh venvs. The
+installed runs used dependency ranges rather than the repository lock, so their
+scientific output is a plumbing check, not a lock-qualified numerical run.
+
+### 12.5 Remaining blockers and recommendation
+
+Remaining owner/review actions:
+
+1. Independent review of the exact branch tip (scientific and engineering).
+2. Hosted CI on the pushed branch, including macOS.
+3. Owner decision on the default: this evidence supports keeping cosine rather
+   than switching to modified cosine. No default change was made.
+4. Owner release authorization and the existing guarded release workflow; no
+   merge, tag or publication was performed.
+
+The frozen 1.0 scoring/reporting scope on this branch is complete. The candidate
+is **ready for independent 1.0 review**, not for publication. The benchmark
+remains a diagnostic cohort, not identification validation or calibrated FDR.
+
+### 12.6 Final scoring/reporting completion and verification (2026-12-14)
+
+Code head: `0b20f334558a1f1b88aa7baa9a195222348f1e58`
+(`3ef3cbc` query-metadata/reporting/edge-case changes plus `0b20f33`
+normal-range rounding preservation). Base: `1e2a385`. Branch:
+`release/1.0-scientific-convergence`, a sequential continuation of the PR #163
+branch; PR #163 itself was not modified.
+
+Changes in this pass:
+
+- `query_metadata` is now exported as an additive JSON column beside
+  `reference_metadata`, retaining available query acquisition metadata
+  (instrument, collision energy, ionmode, source locators) without changing
+  reference identity or scoring. Tests verify JSON-safe normalization and the
+  golden compatibility allowlist.
+- Entropy normalization handles extreme finite intensity ratios without
+  `0 * log(0)` NaN or math-domain errors; normalized zero probabilities are
+  masked and overflow-safe rescaling is used only when the finite total
+  overflows. Normal-range results are bit-identical to the prior module on 800
+  random pairs and on all 9,811 frozen-run candidate rows.
+- The spectral-entropy documentation now accurately states the `ms_entropy`
+  1.6.2 convention (shared equations and two-pointer matching; implicit
+  `2×` tolerance centroiding in reference cleaning that MassFlow deliberately
+  does not perform).
+- New tests cover rescaling, peak-permutation invariance, symmetry, score
+  bounds, duplicate m/z peaks, empty/zero/invalid inputs and dense-peak
+  stability. The scientific and core lanes gained 5 and 1 tests respectively.
+- `scripts/compare_entropy_reference.py` cross-checks against pinned
+  `ms_entropy==1.6.2` (PyPI sdist SHA-256
+  `e8848a08c1cc54836db9c562de33d1838cf4a7959dda96ea37fd101519a2aafb`): 200
+  sparse synthetic pairs had maximum absolute differences 4.65e-08 weighted
+  and 4.99e-08 unweighted (acceptance 1e-6, reference float32 arithmetic). A
+  dense-peak example records the implicit-centroiding difference
+  (reference 0.97156155 vs MassFlow 0.84776538).
+- `scripts/validation_benchmark/scoring_1_0_summary.py` and
+  `benchmarks/massbank-v1/scoring-1.0-analysis.json` add top-10, MRR,
+  connectivity/acquisition-record ranking levels, candidate-pool summaries,
+  collision-energy and raw-peak-count strata, and pairwise top-1 disagreement
+  counts/examples. All rates retain numerator and denominator. The frozen corpus
+  is uniformly positive `LC-ESI-QTOF` `[M+H]+`, so instrument and polarity
+  contrasts are not available; ion-level ranking is not separately justified
+  because there is no independent ion-species truth.
+- Both frozen benchmark parameter sets were rerun on clean HEAD `0b20f33`
+  (`ae-v1-scoring-identity-0b20f33`, `ae-v1-scoring-hybrid-0b20f33`) and
+  compared with the previous clean head `7a0fc7f`: all 16 method-arm result
+  files and all 9,811 candidate rows matched with zero score and zero outcome
+  differences. Regenerated comparison ledgers and the extended analysis are
+  committed under `benchmarks/massbank-v1/`.
+- `scripts/compare_peak_assignment.py` was repeated on the cached frozen corpus:
+  2/6,466 pairs differed, maximum Δ 0.005240176809218677, 4/100 acquisition-record
+  top-1 changes and 0/100 chemical-structure changes; greedy 0.0775 s vs
+  Hungarian 0.1348 s (1.74×). Greedy remains the production scorer.
+- No default change was made. The frozen cohort still does not support switching
+  the default to modified cosine: hybrid modified cosine called 91/99 eligible
+  queries and assigned an absent truth in 46/50 removed-truth queries, with
+  15.3–16.9 distinct structures per called query. Cosine remains the default;
+  entropy is the qualified advanced method with weighted default and unweighted
+  option.
+
+Verification actually run on clean code head `0b20f33` (macOS 27 arm64,
+Python 3.13.18, `uv sync --all-extras --frozen` environment):
+
+| Command | Exit | Result |
+| --- | --- | --- |
+| `uv run pytest --cov=src/MassFlow --cov-report=xml --cov-fail-under=80 -v` | 0 | 2040 passed, 8 skipped, 35 deselected; coverage 85.22%; 119.48 s |
+| `uv run pytest -m core -v` | 0 | 492 passed, 1591 deselected; 13.43 s |
+| `uv run pytest -m scientific -v` | 0 | 527 passed, 1556 deselected; 13.09 s |
+| `uv run ruff check .` | 0 | clean |
+| `uv run ruff format --check .` | 0 | 187 files already formatted |
+| `uv run mypy .` | 0 | no issues in 196 source files |
+| `uv lock --check` | 0 | in sync |
+| `uv run mkdocs build --strict` | 0 | built |
+| `git diff --check` | 0 | clean |
+| `uv run massflow annotate --config tutorial/tutorial_config.yaml` | 0 | completed; expected degraded decoy-null warning |
+| identity frozen benchmark rerun (`scripts.validation_benchmark.runner`) | 0 | 109 s; exact reproduction vs `7a0fc7f` |
+| hybrid frozen benchmark rerun (`scripts.validation_benchmark.runner`) | 0 | 280 s; exact reproduction vs `7a0fc7f` |
+| `scripts.compare_entropy_reference.py` with `ms_entropy==1.6.2` | 0 | sparse max Δ 4.65e-08 / 4.99e-08; dense difference recorded |
+| `scripts.compare_peak_assignment.py` rerun | 0 | exact counts/deltas reproduced; 1.74× runtime ratio |
+
+The prior `7a0fc7f` gate table in §12.4 and artifacts in §12.4 remain historical
+evidence for that head. Installed wheel/sdist verification for the current head
+is recorded in §12.7.
+
+### 12.7 Installed wheel and sdist verification (2026-12-14)
+
+Built from the clean tree at evidence commit
+`3afc9d6ef92fc9153020815a60ec189dc428d888` (code head `0b20f33`; no source
+changes after that head):
+
+| Artifact | SHA-256 |
+| --- | --- |
+| `massflow_msms-0.1.0a1-py3-none-any.whl` | `fa551c081e24ebaa2dfbd47aefe28e8dfd5aedd22be99b28f12eeae20a70831d` |
+| `massflow_msms-0.1.0a1.tar.gz` | `545365ac034117912d1820ad1b8a63d407b306df6eb2182cfcec486bbcbd903a` |
+
+Each artifact was installed separately into a fresh Python 3.13.18 virtual
+environment outside the checkout (`/tmp/massflow-wheel-3afc9d6`,
+`/tmp/massflow-sdist-3afc9d6`) with `uv pip install`; `uv pip check` reported
+all packages compatible. Both resolved dependency ranges rather than the
+repository lock (matchms 0.34.0, numpy 2.5.5, rdkit 2026.9.3), so the installed
+smoke is a plumbing/export check, not a lock-qualified numerical qualification.
+
+Wheel checks: `MassFlow` imported from the isolated site-packages, RDKit and the
+generated gRPC/protobuf modules imported, `massflow --help`, `massflow init`,
+the removed `massflow tutorial` command exited nonzero, and the installed CLI
+ran the tutorial config (exit 0; expected degraded decoy-null warning). On
+installed inputs, `massflow annotate` passed for `cosine`,
+`modified_cosine`, `spectral_entropy` weighted and unweighted; each CSV carried
+`similarity_algorithm`, resolved `search_domain`, `query_metadata` and
+`peak_assignments` (`status: available`), and `run_provenance.json` carried
+`search_semantics`. `massflow db build`, `db inspect` and `db merge` succeeded.
+
+Sdist checks: `MassFlow` imported from the isolated site-packages, `massflow
+--help` and `massflow init` succeeded, the tutorial annotation exited 0, an
+unweighted `spectral_entropy` annotation produced an available verified
+assignment payload, and `db build` / `db inspect` succeeded.
+
+Both artifacts and the clean-tree build were produced after the full gate run
+on `0b20f33`; the docs-only commits after `0b20f33` do not modify source,
+tests, configuration, lockfile or package metadata.
+
+## 13. Consolidated 1.0-convergence candidate (2026-12-14)
+
+**Alpha target:** `massflow-msms` `0.1.0a1` exploratory alpha.
+**Candidate:** draft PR #163, branch `release/1.0-convergence`, code head
+`65a06a78d9b62930ac5a9c06e551f6a86baf18f1`.
+This combines the engineering-convergence work, the scientific-convergence
+successor, `audit-fixes` (`64cce4f`..`8a3e73b`) and PR #164 (`dd335d1`).
+It is not a 1.0 release authorization; the exploratory-alpha scope and claim
+boundaries in §1 and §5 still apply.
+
+### 13.1 Verification on 65a06a7
+
+- Hosted CI: 13/13 check runs completed successfully on `65a06a7` (Linux and
+  macOS tests, lockfile/lint, smoke, installed-wheel contract, CodeQL).
+- Full suite: `2064 passed, 8 skipped, 35 deselected`; coverage 85.34%.
+- Core: `503 passed`; scientific: `532 passed`.
+- Ruff check/format, mypy (198 source files), `uv lock --check` and
+  `mkdocs build --strict` are clean.
+- Frozen MassBank diagnostic benchmark rerun on `65a06a7` with the committed
+  manifest and parameters: zero per-query differences from the frozen baseline
+  in all four arms (present/mixed cosine and modified cosine). The diagnostic
+  counts and uncalibrated confidence states are unchanged and remain descriptive
+  cohort evidence, not identification validation or calibrated FDR control.
+- Wheel and sdist built from `65a06a7` and installed separately into fresh
+  Python 3.13.18 environments outside the checkout using lock-exported runtime
+  requirements. Both passed `uv pip check`, imported from isolated
+  site-packages, and passed CLI `--help`, `init`, `annotate` (CSV, report and
+  run provenance), `db build`, `db inspect` and `db merge` smoke checks.
+  Artifact SHA-256:
+  - wheel `a206567592cdbaf1d9ff3cb4bd18c61bc560041751a175d3b6695ab3abc2f611`
+  - sdist `226fa20fca495e707b0c9ab7551ac43e2ce34c1532cef3324348f165c9bf5de4`
+
+Evidence files:
+- `docs/validation/release-0.1.0a1/logs/65a06a7/gates.txt`
+- `docs/validation/release-0.1.0a1/benchmark/comparison-65a06a7.json`
+
+The local artifact smoke used dependency ranges exported from the committed
+lock (matchms 0.33.1, numpy 2.2.6, pyteomics 4.7.5, rdkit 2026.3.1). Windows and
+optional extras remain unqualified.
+
+### 13.2 Remaining owner/publication actions
+
+1. Review and merge authorization for PR #163; no merge, tag, publication or
+   deployment has been performed. Source PRs #137, #154, #156, #157, #158 and
+   #164 remain open to close or redirect after review.
+2. Hosted CI on the exact merged SHA.
+3. Run `release.yml` in `qualify` mode on the exact merged SHA with
+   `version=0.1.0a1` and a durable `evidence_url`.
+4. Complete the owner publication prerequisites in §5 and §7 (PyPI pending
+   publisher for `massflow-msms`, protected `release` environment with a
+   reviewer/approval model, annotated `v0.1.0a1` tag, explicit approval, then
+   `publish` mode with confirmation `PUBLISH 0.1.0a1`).
+
+The uncommitted primary-worktree changes on `audit-fixes` (not in PR #163)
+were preserved untouched; they are not part of this candidate.

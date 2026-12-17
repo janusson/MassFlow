@@ -4,10 +4,13 @@
 
 Built for tandem mass spectrometry (MS/MS), specifically small-molecule spectral library searching by mass spectrometrists and analytical chemists.
 
-> **Current alpha.** Ingest open-format spectra, search local MSP/SQLite libraries
-> with classical spectral similarity, and export ranked candidates and analytical
-> data in CSV with provenance. Information-theoretic entropy similarity is part of
-> the approved 1.0 direction, not a shipped alpha search engine.
+> **Current release candidate (branch, not yet published).** Ingest open-format
+> spectra, search local MSP/SQLite libraries with classical spectral similarity,
+> and export ranked candidates and analytical data in CSV with provenance. The
+> 1.0 convergence candidate adds weighted/unweighted spectral entropy
+> similarity, explicit identity/hybrid candidate domains, and bounded verified
+> peak assignments. These remain subject to benchmark acceptance, independent
+> review and owner release approval.
 >
 > **Status.** The v0.1 product surface is defined in
 > [`docs/CAPABILITY_MATRIX.md`](docs/CAPABILITY_MATRIX.md), which governs where docs
@@ -23,7 +26,10 @@ Built for tandem mass spectrometry (MS/MS), specifically small-molecule spectral
 [![Python 3.13](https://img.shields.io/badge/python-3.13-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-The current exploratory alpha supports classical cosine and modified cosine.
+The 1.0 convergence candidate supports classical cosine, modified cosine and
+weighted/unweighted spectral entropy similarity, with candidate eligibility
+declared separately as an identity (precursor-gated) or hybrid (all-reference)
+search domain.
 
 It produces spectral similarity scores, ranked candidate annotations, and
 query-level numerical target/decoy diagnostics with provenance. These outputs are
@@ -37,7 +43,7 @@ Zarr/hybrid stores, and streaming) remain outside the qualified release.
 
 ## 🚀 Quick Start
 
-Get from installation to your first results in three simple steps.
+Run the [synthetic library search](docs/getting-started/quickstart.md#worked-example-a-synthetic-msms-library-search) for an executable example with MGF and MSP inputs, ranked CSV results, and a provenance sidecar. The [professional portfolio](https://ericjanusson.ca/projects/#massflow) describes the analytical use case. For your own data, follow the steps below.
 
 ### 1. Installation
 For the source checkout, install the committed dependencies with Python 3.13:
@@ -161,7 +167,7 @@ Only the core install is release-qualified. Optional extras (`ml`, `hnsw`, `watc
 
 ## MassFlow 1.0 — frozen scope
 
-The intended default is modified cosine, subject to qualification, with cosine as a baseline and weighted/unweighted spectral entropy as advanced similarity methods. The release focuses on reliable local spectral searching, transparent match data, reproducibility and inspectable results. MassFlow does not establish molecular identity or calibrated FDR. Experimental features are not release prerequisites.
+The default is modified cosine (owner decision, 2026-12-16), with cosine as a precursor-gated baseline and weighted/unweighted spectral entropy as opt-in advanced similarity methods. The default modified cosine searches the hybrid (all-reference) domain, so it can return precursor-shifted analogues, including for compounds absent from the library; set `search_domain: "identity"` or `algorithm: "cosine"` for precursor-gated searches. The release focuses on reliable local spectral searching, transparent match data, reproducibility and inspectable results. MassFlow does not establish molecular identity or calibrated FDR. Experimental features are not release prerequisites.
 
 The [owner-approved vision and completion boundary](AGENTS.md#0-owner-approved-product-vision-and-completion-boundary-2026-12-08) governs future work. The [capability matrix](docs/CAPABILITY_MATRIX.md) describes current support. The current package is exploratory pre-release `0.1.0a1`; 1.0 is not yet qualified or approved.
 

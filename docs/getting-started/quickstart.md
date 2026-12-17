@@ -19,18 +19,45 @@ graph LR
 
 ---
 
-## Optional synthetic example
+## Worked example: a synthetic MS/MS library search
 
-For an optional synthetic example (not a substitute for measured-data validation), use the tutorial generator:
+From the repository root with Python 3.13 and uv:
 
 ```shell
-uv run python scripts/generate_tutorial_data.py
+uv sync --locked
+uv run --locked python scripts/generate_tutorial_data.py
+uv run --locked massflow annotate --config tutorial/tutorial_config.yaml
 ```
 
-This creates a `tutorial/` directory with a reference library, example queries, and a YAML config. Review the synthetic inputs and configuration before running the candidate workflow.
-The generator is a source-checkout-only repository development aid and is not bundled as a wheel resource; the installed-package workflow starts with `massflow init`. The unsupported `massflow tutorial` CLI command was removed.
+The generator writes a three-entry MSP library, four MGF queries, and YAML
+configuration under `tutorial/`. Running it again replaces the generated input
+files with the same fixed-seed data. The peak lists are fabricated. The
+compound names identify fixture labels only.
 
-For a complete walkthrough, see the [Usage Guide](../user-guide/usage.md).
+The config uses cosine similarity, 0.02 Da precursor and fragment windows,
+and a minimum of three matched peaks. The CLI builds a local SQLite library
+from the MSP and scores eligible references. In
+`tutorial/results/tutorial_experimental_results.csv`, inspect
+`query_source_index`, `reference_name`, `score` and `matched_peaks`:
+
+| Query index | Top retained reference | Cosine (rounded) | Matched peaks |
+| --- | --- | ---: | ---: |
+| 0 | Testosterone | 0.9995 | 5 |
+| 1 | Progesterone | 0.9974 | 5 |
+| 2 | None (shifted precursor) | | |
+| 3 | None (noise query) | | |
+
+Check `tutorial_experimental_results.report.yaml` beside the CSV for applied
+parameters, source provenance and confidence diagnostics. This fixture has
+no qualifying decoy hits, so the report flags degraded confidence and the
+CSV records `confidence_state=unavailable`. The non-restrictive legacy
+`fdr_threshold: 1.0` setting allows the example to display candidate scores.
+These scores demonstrate retrieval and export mechanics. Chemical identity
+and calibrated false-discovery rates require independent validation.
+
+The generator is available in the source checkout. For an installed package,
+start with `massflow init` and supply your own inputs.
+
 
 ---
 
@@ -70,7 +97,7 @@ uv run massflow init --output my_config.yaml
 uv run massflow config-wizard
 ```
 
-Open `my_config.yaml` in your favorite text editor. It is pre-populated with standard `matchms` processing filters and the classical `cosine` similarity algorithm.
+Open `my_config.yaml` in your favorite text editor. It is pre-populated with standard `matchms` processing filters and the default `modified_cosine` similarity algorithm. The example below sets `algorithm: "cosine"` explicitly when precursor-gated identity search is preferred.
 
 Update the `input` block to point to your files:
 
@@ -165,4 +192,4 @@ The sidecar report (`.report.yaml`) acts as a hard link between your CSV results
 - The path to the original `my_config.yaml`.
 - The exact parsed configurations (`processing`, `similarity`, `workflow`) that were applied.
 
-This ensures you can always reproduce how a specific CSV was generated months later.
+Retain the source files, configuration and software version with the sidecar to reproduce the run.

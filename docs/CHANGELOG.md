@@ -7,6 +7,53 @@ Unreleased section and current documentation take precedence.
 
 ## [Unreleased]
 
+### Added
+
+- **Spectral entropy similarity** (`algorithm: "spectral_entropy"`): weighted
+  and unweighted Li et al. (2021) entropy similarity with float64 peak arrays,
+  an explicit noise threshold, deterministic maximum-cardinality one-to-one
+  peak matching, and explicit undefined-pair accounting. Dense or ambiguous
+  peaks are matched deterministically instead of refused; undefined spectra are
+  never reported as computed zero similarity.
+- **Explicit candidate search domains** (`search_domain: "identity" | "hybrid"`):
+  candidate eligibility is now declared separately from the scoring algorithm.
+  Omitting the setting preserves the historical effective behaviour (identity
+  for cosine and spectral entropy, hybrid for modified cosine). Explicit domains
+  score the declared domain exhaustively and skip the experimental Numba
+  prefilter.
+- **Inspectable peak assignments**: retained top results carry bounded,
+  verified `peak_assignments` with query/reference peak indices, m/z and
+  intensity values, direct versus precursor-shifted pairing, applied shift,
+  signed residuals, score contributions, explained intensity and unmatched
+  peaks. Assignments reproduce the reported score and match count or return an
+  explicit unavailable/not-generated state.
+- **Search-semantics provenance**: run-level and per-file provenance now record
+  the resolved candidate domain, effective tolerances, entropy preprocessing and
+  assignment bound.
+- **Query acquisition metadata export**: CSV rows (with `query_spectra`) carry
+  an additive `query_metadata` JSON column alongside `reference_metadata`, so
+  available query acquisition metadata (instrument, collision energy, ionmode,
+  source locators) is retained with the analytical result.
+
+### Changed
+
+- **Spectral-entropy exhaustive scoring** builds the 1:1 mixture with
+  vectorized NumPy indexing and computes the mixture entropy directly for
+  already-validated prepared spectra, instead of per-peak Python loops for
+  every candidate pair. Scores, matched-peak counts, mixtures, and
+  assignments are unchanged (confirmed against the frozen MassBank
+  identity/hybrid diagnostic outcomes).
+- **Default similarity algorithm is now `modified_cosine`** (owner decision,
+  2026-12-16). `SimilarityConfig`, the `massflow init` template and the
+  configuration wizard all default to it. Omitting `search_domain` keeps the
+  per-algorithm compatibility policy, so the default search is `hybrid`
+  (every reference is a candidate). This trades identification precision for
+  analogue recall: on the frozen MassBank diagnostic cohort, hybrid modified
+  cosine called an absent truth in 46/50 removed-truth queries versus 2/50 for
+  precursor-gated cosine. Configurations that set `algorithm` explicitly are
+  unchanged. To keep precursor-gated behaviour, set `algorithm: "cosine"` or
+  `search_domain: "identity"`. Spectral entropy remains opt-in.
+
 ### Fixed
 
 - `massflow db merge` now builds the merged SQLite database in a staging file
@@ -18,6 +65,47 @@ Unreleased section and current documentation take precedence.
   committed pages that still live in a write-ahead log are included, and the
   published file is a self-contained rollback-journal database. Zarr output
   keeps its previous direct-write behaviour.
+- **Merged and appended record identity:** `db merge`, `db build` append, and
+  `SpectralDatabase.add_spectra()` disambiguate only IDs affected by the current
+  input. A non-unique `spectra.original_id` index supports targeted duplicate
+  checks; IDs from unrelated records are not rewritten. Legacy stores are never
+  repaired on open. Identity lookup and spectrum iteration fail explicitly when
+  a legacy store contains duplicate non-empty IDs; empty or absent identifiers
+  are not identities and resolve to "not found" instead of an ambiguity error.
+  `disambiguate_record_ids()` remains an explicit operation.
+- **SQLite transaction ownership:** write methods reject an already-active
+  caller transaction before mutation and commit or roll back only their own
+  operation. For legacy records without a `massflow_original_id` key, explicit
+  repair preserves the pre-rewrite stored ID as the earliest available recorded
+  identifier; this is not an independently verified source-file identity.
+- **Hybrid storage boundary:** SQLite metadata/reference rows roll back on
+  failed appends, but previously appended Zarr arrays can remain unreachable.
+  Hybrid append is logically consistent, not physically atomic across SQLite and
+  Zarr; orphaned arrays are not automatically reclaimed.
+- **Managed library generations:** preparing a raw library from `annotate` now
+  publishes an immutable generation under `<output>/libraries/<generation id>/`
+  instead of overwriting `<stem>_library.db|.zarr`. The id binds the resolved
+  source path, the source content SHA-256, the processing fingerprint and the
+  backend, so two libraries with the same basename no longer collide and a
+  rebuilt source cannot change what an active run's workers read. A generation
+  is published only after it is validated and the source is re-hashed; a source
+  that changes mid-build is rejected, and superseded generations are retained.
+- A file in which processing drops only some query spectra now records a warning
+  in the result and report sidecar. The warning gives the processing-drop count
+  separately from input-validation rejections. Previously only the merged
+  `spectra_rejected` count showed the loss. A total drop remains a file failure.
+
+### Documentation
+
+- The getting-started tutorial now runs entirely against the installed package,
+  using self-contained synthetic files, and states the exploratory scope. It
+  replaces a source-checkout walkthrough with an invalid configuration key and
+  overstated FDR claims.
+- `RELEASE_PROCESS.md` adds the acceptance criteria of issue #109 that the
+  automated gates do not cover, and explains that publish mode uploads newly
+  built artifacts and why the sdist hash can vary.
+- `docs/release/1.0-readiness.md` is labelled as a historical record of
+  October 2026, separate from the current `0.1.0a1` qualification.
 
 ## [0.1.0a1] - 2026-11-17
 
@@ -220,6 +308,7 @@ Unreleased section and current documentation take precedence.
 - **Worker-owned library backends (multiprocessing redesign):** the annotation engine no longer serializes the full processed reference library (and its decoys) into every `ProcessPoolExecutor` worker. `MassFlow.library.prepare_library` normalizes raw-format libraries into a worker-openable store in the parent (store inputs such as `.db`/`.zarr` are used directly), and only a compact `LibrarySpec` (path/kind/backend, ~185 B pickled) crosses the process boundary. Workers open the store themselves and stream processed spectra in bounded 10k-spectrum chunks, so per-worker RSS is bounded by one chunk and parent RSS is flat regardless of library size or worker count. Measured on macOS/Python 3.13 (`spawn`): 8-worker spawn wall time drops from 33–54 s to ~0.02 s at 100k spectra, with byte-identical results locked by golden CSVs asserted in `tests/test_library.py` (decoy generation remains chunk-invariant). The memory model and reproduction steps are documented in `docs/multiprocessing.md` (`scripts/benchmark_multiprocessing.py`).
 
 ### Fixed
+- **Raw precursor rejection provenance (#132 follow-up):** retain distinct categories for missing, NaN, positive/negative infinity, non-positive, and non-numeric raw precursors. Query YAML reports now link category counts to a streamed SHA-256-linked JSONL rejection ledger with source path and loader ordinal; reference-build counters group by bounded categories rather than arbitrary source values. Raw eligibility, scoring, and confidence calculations do not change. This is a stacked proposal requiring combined-tree acceptance.
 - **Duplicate fragment rows could inflate matched-peak evidence:** exact duplicate fragment m/z rows are now quarantined at raw ingestion with the reason `Duplicate fragment m/z values`. Repeating one ion previously satisfied the row-based `min_matched_peaks` gate without adding distinct evidence. MassFlow does not merge rows or infer a centroiding tolerance; distinct masses (including one-ULP separation) remain accepted, and direct in-memory scoring and explicit native stores stay caller-managed. Managed raw-library caches rebuild under processing-semantics revision 6, and both `massflow annotate` and `massflow db build` report quarantined reference-spectrum counts in the log and in `library_builds.details`. See the [duplicate-fragment investigation](validation/duplicate-fragment-rows.md).
 - **Missing precursor values remain missing:** batch processing preserves absent, malformed, and non-finite precursor m/z as float64 NaN rather than a fabricated zero. The configured m/z filter applies to fragment peaks and does not make precursor availability an eligibility gate.
 - **Modified-cosine recall:** combine direct-fragment and neutral-loss prefilter counts so mixed-frame matches survive the default three-peak gate. Full matchms greedy scoring still enforces one-to-one peak use. See the [synthetic experiment](validation/mixed-frame-prefilter.md).
@@ -228,7 +317,7 @@ Unreleased section and current documentation take precedence.
 - **Worker pool no longer `fork`s (fixes a Linux hang in CI and a latent production risk):** `run_annotation_pipeline` built its `ProcessPoolExecutor` without an explicit start method, so Linux used `fork` while macOS already used `spawn`. Forking a multi-threaded process copies the other threads' lock state into the child while dropping the threads themselves, so a child that needs a lock held at fork time deadlocks forever. That is reachable in practice: under pytest the process accumulates threads (an asyncio event loop and thread-pool workers) from earlier tests — which hung the Ubuntu CI job in `tests/test_provenance.py` for hours — and the streaming server carries a live event loop by design. The pool now pins `multiprocessing.get_context("spawn")` explicitly (`MassFlow.workflow._WORKER_MP_CONTEXT`), matching the benchmarked configuration, with a regression test asserting the start method. See `docs/multiprocessing.md`.
 - **Ionisation-mode gate misread adduct notation (found reviewing #72):** the compatibility gate in `SimilarityEngine.search` classified a candidate pair as "opposite ionisation modes" whenever the two adduct strings each contained both a `+` and a `-` character, so `[M+HCOO]-` vs `[M-H]-` (both negative) and `[M+H-H2O]+` vs `[M+H]+` (both positive) were silently discarded before scoring. The #72 registry expansion grew the dual-sign population from 3 to 7 of 22 entries, making the latent defect substantially more reachable. Ionisation mode is now read from the resolved adduct charge via the new `MassFlow.cheminformatics.adduct_charge`; notation the registry cannot resolve falls back to its trailing charge token and otherwise still means "no opinion", so only genuinely opposite-mode pairs are dropped. Tests: `tests/test_similarity_internals.py`, `tests/test_adduct_registry.py`.
 - **Adduct-notation rejections at ingestion (issue #72) — a registry-coverage gap, not a mass error:** real `.msp`/`.mgf` libraries write the same ion in many ways, and every spelling the strict 5 ppm gate could not resolve flagged an otherwise correct spectrum `is_physically_valid = False`, quarantining it at ingestion. Canonical strings such as `[M+H]+` already resolved; `M+H`, `M+Na`, `[M+H]1+`, `[m+h]+`, and alias chemistry such as `[M+FA-H]-` / `M+OAc` did not, and adducts common in public libraries (`[M+2Na-H]+`, `[M+TFA-H]-`, `[M+H-H2O]+`, `[M-2H]2-`, …) were absent from the registry entirely. Notation is now canonicalised before lookup and the registry covers those adducts (the legacy `[M+FA-H]-` spelling resolves to its canonical `[M+HCOO]-` key). Gate semantics are unchanged: an unresolvable adduct still fails closed and the 5 ppm tolerance is untouched. Tests: `tests/test_adduct_registry.py`.
-- **Zero decoy hits on real-world runs (`fdr_uncalibrated`) — root cause, diagnostics, and honest labeling (issue #68):** an investigation on the MASSBANK benchmark store showed that the decoy null is empty by *geometry*, not because a decoy is lost: `generate_decoys` displaces every fragment by `±processing.decoy_mz_shift_da` (1.0 Da default), i.e. 50× the 0.02 Da MS2 scoring tolerance, so decoys can never satisfy the positional `min_matched_peaks`/`min_score` gates (measured: 0 decoy rows out of 195,737 scored decoy pairs vs 16,264 target rows in the recorded modified-cosine run). The 5 ppm/MS1 precursor gate is *not* involved — decoys preserve `precursor_mz` bit-for-bit and pass the same window as their targets (verified in Da and 5 ppm modes). Decoys are now **faithful null objects** (they keep their source's complete peak list — the baseline filter only selects which intensities are permuted — so a decoy is never systematically less matchable than the library spectrum it stands in for), and the empty-null state is diagnosable and honest: `SimilarityEngine.decoy_diagnostics` reports `n_decoy_pairs_scored`, `best_decoy_score`, `n_decoy_scores_above_min_score`/`above_gates`, `n_decoy_hits` and `decoy_null_empty` for the whole (chunk-aggregated) search; the engine flags `decoy_null_empty`, the workflow flags `fdr_uncalibrated` and its warning now carries the measured best decoy score; the engine warns when `decoy_mz_shift_da` is *below* the MS2 tolerance (near-copy decoys inflate the null and reject genuine annotations); and rows of an uncalibrated run are exported with `Annotation_Status: Uncalibrated` instead of `Matched`/`Putative`, so a score-filtered candidate list can never be read as an FDR-controlled result. No production threshold, precursor gate, or q-value formula was changed. Tests: `tests/test_decoy_competition_path.py`; docs: `docs/user-guide/scoring_logic.md` (§5.1), `docs/user-guide/results.md`.
+- **Zero decoy hits on real-world runs (`fdr_uncalibrated`) — root cause, diagnostics, and honest labeling (issue #68):** an investigation on the MASSBANK benchmark store showed that the decoy null is empty by *geometry*, not because a decoy is lost: `generate_decoys` displaces every fragment by `±processing.decoy_mz_shift_da` (1.0 Da default), i.e. 50× the 0.02 Da MS2 scoring tolerance, so decoys can never satisfy the positional `min_matched_peaks`/`min_score` gates (measured: 0 decoy rows out of 195,737 scored decoy pairs vs 16,264 target rows in the recorded modified-cosine run). The 5 ppm/MS1 precursor gate is *not* involved — decoys preserve `precursor_mz` bit-for-bit and pass the same window as their targets (verified in Da and 5 ppm modes). Decoys are now **faithful null objects** (they keep their source's complete peak list — the baseline filter only selects which intensities are permuted — so a decoy is never systematically less matchable than the library spectrum it stands in for), and the empty-null state is diagnosable and honest: `SimilarityEngine.decoy_diagnostics` reports `n_decoy_pairs_scored`, `best_decoy_score`, `n_decoy_scores_above_min_score`/`above_gates`, `n_decoy_hits` and `decoy_null_empty` for the whole (chunk-aggregated) search; the engine flags `decoy_null_empty`, the workflow flags `fdr_uncalibrated` and its warning now carries the measured best decoy score; the engine warns when `decoy_mz_shift_da` is *below* the MS2 tolerance (near-copy decoys inflate the null and reject genuine annotations); and rows of an uncalibrated run are exported with `Annotation_Status: Uncalibrated` instead of `Matched`/`Putative`, so a score-filtered candidate list can never be read as an FDR-controlled result. No production threshold, precursor gate, or q-value formula was changed. Tests: `tests/test_eligibility_states.py`, `tests/test_confidence_semantics.py`; docs: `docs/user-guide/scoring_logic.md` (§5.1), `docs/user-guide/results.md`.
 - **Unified storage backend interface (storage audit):** `MassFlow.storage.SpectralStore` is now the single backend interface consumed by every workflow — annotation workers, CLI database commands, and the streaming server. It supports everything the annotation engine needs: metadata lookup (`metadata_query`, now also implemented on the SQLite backend), precursor-range filtering (`get_precursor_mz_range`, `precursor_mz` metadata queries), sequential iteration (`get_spectra`/`iter_spectra`), batched access (`batch_get_arrays`, `iter_processed_chunks`), spectrum count, and `backend_provenance()`. The duplicate `LibraryBackend` protocol and `StoreLibraryBackend` wrapper were removed; `open_library` returns a `SpectralStore`; the raw-file fallback is now `RawFileLibraryStore`, a read-only `SpectralStore` adapter (writes rejected explicitly); the streaming server loads its reference library through the same interface. `storage_backend` now has one unambiguous meaning: `prepare_library` builds the library store in the configured backend (`<stem>_library.db` for sqlite/hybrid, `<stem>_library.zarr` for zarr), the store cache key includes the backend, and run provenance records the EFFECTIVE backend actually used. Contract tests (`tests/test_storage_contract.py`) run the same search against SQLite, Zarr, and hybrid libraries and assert identical spectrum IDs, precursor metadata, peak arrays, similarity scores, and ranking order.
 - **Pytest discovery & test groups (repo audit):** explicit discovery is configured (`testpaths = ["tests"]`) so scratch/exploratory tests under `scripts/experiments/` are never collected, and the default `pytest` selection runs exactly the release suite (unit + integration + scientific-validation) while excluding `benchmark`, `slow`, and `optional` tests unless requested. Markers are registered and `--strict-markers` is enforced; `tests/benchmarks/` is benchmark-marked via conftest; scientific-validation files carry a module-level `scientific` marker; optional-dependency tests (hnswlib-backed HNSW) are marked `optional` and properly skip when the extra is missing (the previously failing `test_hnsw_parameters_flow_to_index` no longer breaks local runs). CI now verifies formatting (`ruff format --check`), linting, type checking, the release suite with coverage, the scientific group explicitly, and the optional group explicitly, on the declared supported matrix (Python 3.13 × Linux/macOS, declared via trove classifiers). Benchmarks and slow tests never run in CI and cannot block ordinary runs. See `CONTRIBUTING.md` (Tests) and `.github/workflows/ci.yml`.
 - **Reproducible packaging (release audit):** `uv.lock` is now explicitly committed (it was tracked but listed in `.gitignore`). The supported Python version is explicit (`requires-python = ">=3.13,<3.14"`, `.python-version` = 3.13); the stale `[project.optional-dependencies] dev` extra was removed (the dev tooling lives in `[dependency-groups] dev`); CI installs strictly from the lockfile (`uv sync --frozen`) and fails when the lockfile is out of date (`uv lock --check`). Two people checking out the same commit can recreate the same environment with `uv sync --frozen`. See `docs/getting-started/installation.md` (Reproducible Environments).

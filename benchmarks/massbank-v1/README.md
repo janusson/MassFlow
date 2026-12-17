@@ -1,6 +1,10 @@
 # Frozen measured-spectrum diagnostic benchmark
 
-See [measured results and limitations](RESULTS.md) for the original clean baseline and [the integrated candidate rerun](INTEGRATION.md) for before/after results on the stabilization SHA.
+See [measured results and limitations](RESULTS.md) for the original clean baseline,
+[the integrated candidate rerun](INTEGRATION.md) for before/after results on the
+stabilization SHA, and [the 1.0 scoring comparison](SCORING-1.0.md) for the
+four-method identity/hybrid comparison and the greedy-versus-optimal assignment
+check.
 
 This is an executable, small **diagnostic**, not a validated identification method
 or FDR-control certificate. Production algorithms are unchanged on main

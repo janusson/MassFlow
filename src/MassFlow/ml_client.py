@@ -370,6 +370,14 @@ class RemoteMLEngine(MLEngineProtocol):
         import grpc
 
         target = self._endpoint[len("grpc://") :]
+        logger.warning(
+            "Opening an insecure (unauthenticated, unencrypted) gRPC channel to "
+            "%s. Remote ML engines are an experimental surface: spectra and "
+            "annotations cross the network in plaintext and the server is not "
+            "authenticated. Keep the endpoint on a trusted network or put it "
+            "behind an mTLS sidecar.",
+            target,
+        )
         self._grpc_channel = grpc.insecure_channel(target)
         self._grpc_stub = ml_pb_grpc.MLEngineServiceStub(self._grpc_channel)
         return self._grpc_stub

@@ -1161,6 +1161,24 @@ class ZarrSpectralStore(SpectralStore):
     # Metadata query (batch, cached) — cloud-optimized
     # ------------------------------------------------------------------
 
+    @staticmethod
+    def _empty_metadata_array(field: str) -> np.ndarray:
+        """Return an empty array with the contract dtype for *field*."""
+        if field == "precursor_mz":
+            return np.array([], dtype=np.float64)
+        if field == "charge":
+            return np.array([], dtype=np.int64)
+        return np.array([], dtype=object)
+
+    @classmethod
+    def _canonical_metadata_array(cls, field: str, data: np.ndarray) -> np.ndarray:
+        """Cast stored metadata to the unified SpectralStore dtypes."""
+        if field == "precursor_mz":
+            return np.asarray(data, dtype=np.float64)
+        if field == "charge":
+            return np.asarray(data, dtype=np.int64)
+        return np.asarray(data, dtype=object)
+
     def metadata_query(
         self,
         fields: list[str],
@@ -1174,14 +1192,21 @@ class ZarrSpectralStore(SpectralStore):
         at a time, the similarity engine can call this method once per
         batch to obtain flat numpy arrays of all required metadata.
 
+        Matches the unified :class:`MassFlow.storage.SpectralStore` contract:
+        ``category`` filters in store order, then positional ``indices``
+        select from that filtered sequence, preserving requested order and
+        duplicates. Unknown fields raise ``ValueError`` even for an empty
+        store, and outputs use canonical dtypes (``float64`` precursor m/z,
+        ``int64`` charge, ``object`` strings), including empty results.
+
         Parameters
         ----------
         fields : list of str
             Metadata field names to retrieve.  Must be a subset of
             ``_ALL_METADATA_FIELDS``.
         indices : np.ndarray or None
-            Spectrum indices to query (``int64``).  If ``None``, all
-            spectra are returned.
+            Positional spectrum indices (``int64``) after any category
+            filter.  If ``None``, all spectra are returned.
         category : str or None
             If provided, only return rows where the ``category`` field
             matches this value.
@@ -1189,7 +1214,8 @@ class ZarrSpectralStore(SpectralStore):
         Returns
         -------
         dict[str, np.ndarray]
-            Mapping of field name to a ``float64`` or ``str`` numpy array.
+            Mapping of field name to a numpy array with the field's
+            canonical dtype, aligned by index.
 
         Raises
         ------
@@ -1198,10 +1224,8 @@ class ZarrSpectralStore(SpectralStore):
         """
         mg = self._metadata_group_ro()
         n = self._n_spectra
-        if n == 0:
-            return {f: np.array([], dtype=np.float64) for f in fields}
 
-        # Validate fields.
+        # Validate fields before the empty-store short-circuit.
         for field in fields:
             if field not in mg:
                 raise ValueError(
@@ -1209,39 +1233,45 @@ class ZarrSpectralStore(SpectralStore):
                     f"Available: {list(mg.array_keys())}"
                 )
 
-        # Determine the index range to fetch.
-        if indices is None:
-            start, end = 0, n
-        else:
-            idx_arr = np.asarray(indices, dtype=np.int64)
+        if n == 0:
+            return {field: self._empty_metadata_array(field) for field in fields}
+
+        idx_arr: Optional[np.ndarray] = None
+        if indices is not None:
+            idx_arr = np.asarray(indices, dtype=np.int64).reshape(-1)
             if idx_arr.size == 0:
-                return {f: np.array([], dtype=np.float64) for f in fields}
-            start = int(np.min(idx_arr))
-            end = int(np.max(idx_arr)) + 1
+                return {field: self._empty_metadata_array(field) for field in fields}
 
-        # If a category filter is requested, pre-fetch the category column
-        # and build a boolean mask.
-        cat_mask: Optional[np.ndarray] = None
-        if category is not None:
+        selected_positions: Optional[np.ndarray] = None
+        start, end = 0, n
+        relative_indices: Optional[np.ndarray] = None
+
+        if category is None:
+            if idx_arr is not None:
+                normalized = np.where(idx_arr < 0, idx_arr + n, idx_arr)
+                if np.any((normalized < 0) | (normalized >= n)):
+                    raise IndexError("metadata index out of range")
+                start = int(np.min(normalized))
+                end = int(np.max(normalized)) + 1
+                relative_indices = normalized - start
+        else:
             cat_data = self._cached_slice(mg, "category", 0, n)
-            cat_mask = np.array([str(cat_data[i]) == category for i in range(n)])
-            if indices is not None:
-                # Combine the index-based filter with the category filter.
-                idx_set = set(int(i) for i in indices)
-                cat_mask = np.array([cat_mask[i] and (i in idx_set) for i in range(n)])
+            selected_positions = np.array(
+                [i for i in range(n) if str(cat_data[i]) == category],
+                dtype=np.int64,
+            )
+            if idx_arr is not None:
+                selected_positions = selected_positions[idx_arr]
 
-        # Fetch each requested field via the cache.
         result: dict[str, np.ndarray] = {}
         for field in fields:
-            data = self._cached_slice(mg, field, start, end)
-            if cat_mask is not None:
-                data = data[cat_mask[start:end]]
-            elif indices is not None:
-                # Map global indices to the [start:end) window.
-                idx_arr = np.asarray(indices, dtype=np.int64)
-                rel_indices = idx_arr - start
-                data = data[rel_indices]
-            result[field] = np.asarray(data)
+            if selected_positions is not None:
+                data = self._cached_slice(mg, field, 0, n)[selected_positions]
+            else:
+                data = self._cached_slice(mg, field, start, end)
+                if relative_indices is not None:
+                    data = data[relative_indices]
+            result[field] = self._canonical_metadata_array(field, data)
 
         return result
 
@@ -1753,8 +1783,10 @@ class ZarrSpectralStore(SpectralStore):
         """Batch-read m/z and intensity arrays for similarity matrix construction.
 
         When *spectrum_ids* is ``None``, all spectra are returned in store
-        order.  For the tensor layout, slices are read directly from the
-        3-D tensor with zero-copy views of the uncompressed chunks.
+        order. Requested IDs follow caller order, repeated IDs return repeated
+        arrays, and unknown or empty IDs are skipped. For the tensor layout,
+        slices are read directly from the 3-D tensor with zero-copy views of
+        the uncompressed chunks.
         """
         n = self._n_spectra
         if n == 0:
@@ -1775,7 +1807,9 @@ class ZarrSpectralStore(SpectralStore):
                 sid = str(id_arr[i])
                 if sid:
                     id_to_idx[sid] = i
-            indices = [id_to_idx[sid] for sid in spectrum_ids if sid in id_to_idx]
+            indices = [
+                id_to_idx[str(sid)] for sid in spectrum_ids if str(sid) in id_to_idx
+            ]
         else:
             indices = list(range(n))
 
@@ -1817,7 +1851,9 @@ class ZarrSpectralStore(SpectralStore):
                 sid = str(id_arr[i])
                 if sid:
                     id_to_idx[sid] = i
-            indices = [id_to_idx[sid] for sid in spectrum_ids if sid in id_to_idx]
+            indices = [
+                id_to_idx[str(sid)] for sid in spectrum_ids if str(sid) in id_to_idx
+            ]
         else:
             indices = list(range(n))
 

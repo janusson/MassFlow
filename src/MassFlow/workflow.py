@@ -33,7 +33,9 @@ from matchms import Spectrum
 from MassFlow import io, processing, similarity as similarity_module
 from MassFlow.diagnostics import (
     DiagnosticReason,
+    RejectionEvent,
     RejectionSummary,
+    raw_rejection_category,
 )
 from MassFlow.config import MassFlowConfig, SimilarityConfig
 from MassFlow.library import LibrarySpec, open_library, prepare_library
@@ -121,6 +123,7 @@ class FileExecutionResult:
     confidence_summary: dict[str, Any] | None = field(default=None, repr=False)
     library_provenance: dict[str, Any] | None = field(default=None, repr=False)
     retrieval_diagnostics: dict[str, Any] | None = field(default=None, repr=False)
+    raw_input_rejections: dict[str, Any] | None = field(default=None, repr=False)
 
 
 _worker_engine: SimilarityEngine | _MLEngineBase | MLEngineProtocol | None = None
@@ -360,7 +363,7 @@ def preflight_annotation_run(config: MassFlowConfig) -> list[str]:
                 f"Supported query formats: .mzML, .mzXML, .mgf, .msp (or "
                 f"MassFlow stores .db/.sqlite/.zarr)."
             )
-        return optional_extra_warnings(config)
+        return optional_extra_warnings(config) + retention_time_unit_warnings(config)
 
     query_inputs = _discover_query_inputs(input_path)
     if not query_inputs:
@@ -369,7 +372,7 @@ def preflight_annotation_run(config: MassFlowConfig) -> list[str]:
     # Vendor raw files in a directory keep the documented batch semantics
     # (explicit per-file failures) — but they are announced here instead of
     # appearing only after the library store has been built.
-    warnings = optional_extra_warnings(config)
+    warnings = optional_extra_warnings(config) + retention_time_unit_warnings(config)
     vendor_entries = [p for p in query_inputs if io.is_vendor_raw(p)]
     if vendor_entries:
         names = "".join(f"\n  - {p}" for p in vendor_entries[:5])
@@ -381,6 +384,47 @@ def preflight_annotation_run(config: MassFlowConfig) -> list[str]:
             f"`massflow convert`:{names}{extra}"
         )
     return warnings
+
+
+def retention_time_unit_warnings(config: MassFlowConfig) -> list[str]:
+    """Warn when an assumed RT unit can change which candidates survive.
+
+    ``retention.py`` follows a documented seconds contract for unlabelled
+    canonical/MSP fields (``retention_time``, ``retentiontime``, ``rt``) and
+    records the assumption as ``unit_origin: field_contract`` in
+    ``retention_time_source``. That assumption is inert until
+    ``rt_tolerance`` gates pairs, at which point a library that actually
+    stores minutes is read 60x shorter and valid pairs are silently dropped.
+    The run boundary is the only place this can be said once instead of per
+    spectrum.
+
+    Parameters
+    ----------
+    config : MassFlowConfig
+        The validated pipeline configuration.
+
+    Returns
+    -------
+    list of str
+        A single advisory when RT tolerance filtering is active, otherwise
+        an empty list.
+
+    Examples
+    --------
+    >>> retention_time_unit_warnings(config)  # doctest: +SKIP
+    ['Retention-time tolerance filtering is enabled: ...']
+    """
+    if config.similarity.rt_tolerance_seconds is None:
+        return []
+    return [
+        "Retention-time tolerance filtering is enabled. Unlabelled "
+        "retention_time/retentiontime/rt values are interpreted as seconds "
+        "(the documented contract) and marked "
+        "retention_time_source.unit_origin = 'field_contract'. A library "
+        "that stores minutes without a unit will be read 60x shorter and its "
+        "pairs will be filtered out: declare retention_time_unit or use "
+        "rtinminutes for those sources."
+    ]
 
 
 def experimental_surface_flags(config: MassFlowConfig) -> list[str]:
@@ -643,12 +687,23 @@ def _process_single_file(
         # collected so spectrum-level issues are observable and recorded in
         # provenance instead of vanishing into the quarantine log alone.
         rejection_collector = _RejectionCollector()
+        raw_rejection_counts: dict[str, int] = {}
+        raw_ledger = io.RawRejectionLedger(
+            config.output_directory / f"{query_file.stem}_raw_rejections.jsonl"
+        )
+
+        def _record_raw_rejection(event: RejectionEvent) -> None:
+            category = raw_rejection_category(event)
+            raw_rejection_counts[category] = raw_rejection_counts.get(category, 0) + 1
+            raw_ledger.record(event)
+            if diagnostic_reporter is not None:
+                diagnostic_reporter(event)
+
         load_kwargs: dict[str, Any] = {
             "file_format": config.input.format,
             "rejection_reporter": rejection_collector,
+            "diagnostic_reporter": _record_raw_rejection,
         }
-        if diagnostic_reporter is not None:
-            load_kwargs["diagnostic_reporter"] = diagnostic_reporter
         query_gen = io.load_spectra(query_file, **load_kwargs)
         validated_queries = _CountingIterator(query_gen)
         # Rejections from the strict 5 ppm physical-integrity gate in
@@ -661,13 +716,28 @@ def _process_single_file(
         }
         if diagnostic_reporter is not None:
             processing_kwargs["diagnostic_reporter"] = diagnostic_reporter
-        query_spectra = list(
-            processing.process_spectra(
-                validated_queries,
-                config.processing,
-                **processing_kwargs,
-            )
-        )
+        raw_input_scan_complete = False
+        try:
+            with raw_ledger:
+                query_spectra = list(
+                    processing.process_spectra(
+                        validated_queries,
+                        config.processing,
+                        **processing_kwargs,
+                    )
+                )
+                raw_input_scan_complete = True
+        finally:
+            # Include records for both successful mixed files and failed files.
+            if raw_ledger.count:
+                result.raw_input_rejections = {
+                    "schema_version": 1,
+                    "source_path": str(query_file),
+                    "total": raw_ledger.count,
+                    "input_scan_complete": raw_input_scan_complete,
+                    "reason_counts": dict(sorted(raw_rejection_counts.items())),
+                    "ledger_path": str(raw_ledger.path),
+                }
 
         n_validated = validated_queries.count
         n_processing_drops = max(n_validated - len(query_spectra), 0)
@@ -725,6 +795,20 @@ def _process_single_file(
             )
             logger.error("Failed to process %s: %s", query_file, result.fatal_errors[0])
             return result
+
+        # A partial processing drop must be as explicit as a total one: the
+        # report's spectra_rejected count alone does not say that configured
+        # filters, rather than input validation, removed searchable spectra.
+        if n_processing_drops:
+            processing_drop_warning = (
+                f"{n_processing_drops} of {n_validated} validated query spectra "
+                "were dropped by processing (configured peak filters, metadata "
+                "processing or the strict 5 ppm physical-integrity gate) and were "
+                "not searched; they are counted in spectra_rejected together with "
+                f"{rejection_collector.count} input-validation rejection(s)."
+            )
+            logger.warning(processing_drop_warning)
+            result.warnings.append(processing_drop_warning)
 
         # Empty spectra survive processing by documented policy, but a query
         # with no fragment peaks cannot produce spectral evidence. Make the
@@ -1235,6 +1319,7 @@ def _write_analysis_report(
         "num_matches": len(result.results),
         "processing": config.processing.model_dump(mode="json"),
         "similarity": config.similarity.model_dump(mode="json"),
+        "search_semantics": config.similarity.search_semantics(),
         "workflow": config.workflow.model_dump(mode="json"),
         "retention_time": {
             "unit": "seconds",
@@ -1246,6 +1331,17 @@ def _write_analysis_report(
         # config file, full effective config with resolved paths, digest).
         "config": config.normalized_config(),
     }
+
+    # Full raw-input rejection identities live in a streaming JSONL file.
+    # The sidecar retains exact category counts and hashes for auditability.
+    if result.raw_input_rejections is not None:
+        raw = dict(result.raw_input_rejections)
+        ledger_path = Path(raw["ledger_path"])
+        if ledger_path.is_file():
+            raw["ledger_sha256"] = _file_sha256(ledger_path)
+        if result.input_path.is_file():
+            raw["source_sha256"] = _file_sha256(result.input_path)
+        report_payload["raw_input_rejections"] = raw
 
     # FDR provenance: the competition-unit summary behind every exported
     # q-value.
@@ -1420,6 +1516,8 @@ def _build_run_provenance(
     config: MassFlowConfig,
     input_files: list[Path],
     backend: str,
+    library_spec: LibrarySpec | None = None,
+    library_size: int | None = None,
 ) -> dict[str, Any]:
     """Assemble the run-level provenance payload (static part).
 
@@ -1463,6 +1561,7 @@ def _build_run_provenance(
         "effective_config": json.loads(config.model_dump_json()),
         "config_digest_sha256": config.normalized_config()["config_digest_sha256"],
         "engine": json.loads(config.similarity.model_dump_json()),
+        "search_semantics": config.similarity.search_semantics(),
         "processing": json.loads(config.processing.model_dump_json()),
         "backend": backend,
         "decoy_seed": 42,  # generate_decoys() default; per-spectrum seeds are content-derived
@@ -1476,6 +1575,21 @@ def _build_run_provenance(
         ),
         "reference_library_sha256": library_digest,
         "reference_library_kind": library_kind,
+        # The exact prepared store every worker opens: a managed library
+        # generation is immutable, so this path keeps resolving to the data
+        # this run recorded even if the source is edited or rebuilt later.
+        "prepared_library": (
+            {
+                "path": str(library_spec.path),
+                "kind": library_spec.kind,
+                "storage_backend": library_spec.storage_backend or backend,
+                "managed_generation": library_spec.managed_generation,
+                "source_sha256": library_spec.managed_source_sha256,
+                "spectrum_count": library_size,
+            }
+            if library_spec is not None
+            else None
+        ),
         "run_started_at": datetime.now(timezone.utc).isoformat(),
     }
     return payload
@@ -1623,6 +1737,8 @@ def _build_library_provenance(
             "path": str(library_spec.path),
             "kind": library_spec.kind,
             "storage_backend": library_spec.storage_backend or "sqlite",
+            "managed_generation": library_spec.managed_generation,
+            "source_sha256": library_spec.managed_source_sha256,
             "spectrum_count": library_size,
         },
         "build": None,
@@ -1650,6 +1766,15 @@ def _build_library_provenance(
                     "processing_fingerprint": latest.get("processing_fingerprint"),
                     "massflow_version": latest.get("massflow_version"),
                 }
+                details = latest.get("details")
+                if isinstance(details, dict):
+                    raw_rejections = details.get("raw_ingestion_rejections")
+                    if isinstance(raw_rejections, dict):
+                        # Surface the exact accepted-library lineage counts in
+                        # ordinary per-file YAML provenance, not just db inspect.
+                        payload["build"]["raw_ingestion_rejections"] = dict(
+                            sorted(raw_rejections.items())
+                        )
     finally:
         backend.close()
     return payload
@@ -1784,7 +1909,11 @@ def run_annotation_pipeline(
     # the EFFECTIVE backend of the library store actually used (from the
     # prepared spec), not merely the configured one.
     provenance_payload = _build_run_provenance(
-        config, input_files, backend=library_spec.storage_backend or "sqlite"
+        config,
+        input_files,
+        backend=library_spec.storage_backend or "sqlite",
+        library_spec=library_spec,
+        library_size=library_size,
     )
     provenance_path = _write_run_provenance(config.output_directory, provenance_payload)
     logger.info("Run provenance written to %s", provenance_path)

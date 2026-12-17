@@ -430,6 +430,9 @@ class TestNumericalParityScaffolding:
             "confidence_scope",
             "confidence_limitations",
             "reference_metadata",
+            "search_domain",
+            "similarity_algorithm",
+            "peak_assignments",
         }
         required_keys = set(hints) - optional_keys
         expected_keys = {
