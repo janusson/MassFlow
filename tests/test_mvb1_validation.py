@@ -1257,6 +1257,77 @@ def test_entire_file_failure_still_has_one_terminal_state_per_query() -> None:
     }
 
 
+def test_sensitivity_challenge_query_is_retained_but_excluded_from_primary(
+    tmp_path: Path,
+) -> None:
+    from scripts.validation_benchmark import dataset, dataset_validation, runner
+
+    root = _build_dataset(tmp_path / "challenge")
+    records = _read_jsonl(root / "records.jsonl")
+    q_test = next(row for row in records if row["record_uid"] == "q-test")
+    q_test["selection"] = {
+        "disposition": "challenge",
+        "reasons": ["potential_spectral_leakage"],
+        "split": "test",
+        "roles": ["query"],
+    }
+    _write_jsonl(root / "records.jsonl", records)
+    selection = _read_jsonl(root / "selection.jsonl")
+    selection[0]["counts"].update(
+        {"eligible": 4, "excluded": 1, "challenge": 2, "imported": 7}
+    )
+    record_row = next(row for row in selection if row.get("record_uid") == "q-test")
+    record_row["exclusion_reason"] = "potential_spectral_leakage"
+    _write_jsonl(root / "selection.jsonl", selection)
+    _refresh_manifest(root)
+    report = dataset_validation.validate_dataset(root)
+    assert report["valid"], report["errors"]
+    assert report["counts"]["queries"] == 2
+    assert report["counts"]["challenge"] == 2
+
+    parameters = {
+        "schema_version": 2,
+        "arms": ["L0"],
+        "processing": {
+            "filter_by_mz": False,
+            "filter_min_peaks": True,
+            "min_peaks": 3,
+            "repair_inchi_inchikey_smiles": False,
+        },
+        "similarity": {
+            "enable_numba_prefilter": False,
+            "fdr_threshold": 1.0,
+            "min_matched_peaks": 3,
+            "min_score": 0.6,
+            "ms1_tolerance": 0.02,
+            "ms2_tolerance": 0.02,
+            "rt_tolerance": None,
+        },
+        "methods": [
+            {
+                "name": "cosine",
+                "algorithm": "cosine",
+                "overrides": {"search_domain": "identity"},
+            }
+        ],
+    }
+    summary = runner.run_frozen_dataset(
+        root,
+        parameters,
+        dataset.manifest_digest(parameters),
+        report["manifest_sha256"],
+        tmp_path / "run",
+    )
+    arm = summary["runs"]["L0-cosine"]
+    assert arm["metrics"]["counts"]["attempted"] == 2
+    assert arm["metrics"]["counts"]["eligible"] == 1
+    assert arm["metrics"]["counts"]["excluded"] == 1
+    assert sum(arm["metrics"]["counts"]["terminal_states"].values()) == 2
+    queries = {row["query_id"]: row for row in arm["queries"]}
+    assert queries["q-test"]["eligible"] is False
+    assert "potential_spectral_leakage" in queries["q-test"]["reasons"]
+
+
 def test_contradictory_or_duplicate_accounting_is_rejected() -> None:
     from scripts.validation_benchmark import metrics
 

@@ -295,6 +295,10 @@ def test_leakage_audit_flags_copies_and_repeated_chemical_identity() -> None:
     assert len(audit["exact_cross_pairs"]) == 2
     assert audit["repeated_library_identities"][record.inchikey] == 2
     assert audit["within_library_exact_groups"]
+    assert audit["exact_cross_pairs"][0]["independence"] == (
+        "same_declared_laboratory_requires_review"
+    )
+    assert audit["exact_cross_pairs"][0]["query_laboratory"] == "Eawag"
 
 
 def test_low_peak_real_query_is_not_hidden(tmp_path: Path) -> None:
