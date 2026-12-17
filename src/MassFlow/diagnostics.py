@@ -13,6 +13,10 @@ class DiagnosticReason(StrEnum):
     INPUT_INVALID = "input_invalid"
     POLARITY_CONFLICT = "polarity_conflict"
     PRECURSOR_MISSING = "precursor_missing"
+    # Retain stable codes for callers reading pre-consolidation diagnostics.
+    PRECURSOR_NONFINITE = "precursor_nonfinite"
+    PRECURSOR_NONPOSITIVE = "precursor_nonpositive"
+    PRECURSOR_NONNUMERIC = "precursor_nonnumeric"
     PRECURSOR_NAN = "precursor_nan"
     PRECURSOR_POSITIVE_INFINITY = "precursor_positive_infinity"
     PRECURSOR_NEGATIVE_INFINITY = "precursor_negative_infinity"

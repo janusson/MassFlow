@@ -34,6 +34,18 @@ from MassFlow.workflow import run_annotation_pipeline
 pytestmark = pytest.mark.core
 
 
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("PRECURSOR_NONFINITE", "precursor_nonfinite"),
+        ("PRECURSOR_NONPOSITIVE", "precursor_nonpositive"),
+        ("PRECURSOR_NONNUMERIC", "precursor_nonnumeric"),
+    ],
+)
+def test_legacy_precursor_codes_are_still_readable(name: str, value: str) -> None:
+    assert DiagnosticReason[name] is DiagnosticReason(value)
+
+
 def _spectrum(identifier: str, precursor_mz: object) -> Spectrum:
     return Spectrum(
         mz=np.array([100.0, 150.0, 200.0], dtype=np.float64),
