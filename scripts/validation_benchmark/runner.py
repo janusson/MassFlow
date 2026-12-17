@@ -171,6 +171,17 @@ def run_arm(
     output = output.resolve()
     if output.exists():
         raise ValueError(f"Refusing to overwrite benchmark run: {output}")
+    accessions = [record.accession for record in library]
+    if len(accessions) != len(set(accessions)):
+        raise ValueError("Reference library contains repeated accessions")
+    leaked_absent = sorted(
+        {record.connectivity for record in library if record.connectivity in absent}
+    )
+    if leaked_absent:
+        raise ValueError(
+            "Truth-absent connectivity groups remain in the library: "
+            + ", ".join(leaked_absent)
+        )
     output.mkdir(parents=True)
     query_spectra = [
         record.spectrum(f"query_{i:04d}", blind=True)
@@ -294,6 +305,9 @@ def run_arm(
     for row in captured:
         row["q_value"] = exported.get(row["query_id"])
     accounting = []
+    target_query_ids = {
+        str(row["query_id"]) for row in captured if not bool(row.get("is_decoy", False))
+    }
     for i, record in enumerate(queries):
         identifier = f"query_{i:04d}"
         why = list(reasons.get(identifier, []))
@@ -320,6 +334,36 @@ def run_arm(
                     if record.mz.size < 3
                     else "processing_drop_unclassified"
                 )
+        if state == "scored":
+            terminal_state = (
+                "searched_with_qualified_target"
+                if identifier in target_query_ids
+                else "searched_without_qualified_target"
+            )
+        else:
+            terminal_state = "processing_failed_or_rejected"
+        if terminal_state == "searched_with_qualified_target":
+            first_loss_stage = "not_applicable"
+        elif terminal_state == "searched_without_qualified_target":
+            first_loss_stage = "candidate_generation_or_gates_unresolved"
+        elif state == "pipeline_failed":
+            first_loss_stage = "pipeline_execution"
+        elif why:
+            first_reason = str(why[0])
+            if first_reason.startswith("physical_integrity:"):
+                first_loss_stage = "physical_integrity"
+            elif first_reason in {
+                "io_validation",
+                "metadata_processing",
+                "peak_processing",
+                "minimum_peak_count",
+                "processing_drop_unclassified",
+            }:
+                first_loss_stage = first_reason
+            else:
+                first_loss_stage = "processing_unclassified"
+        else:
+            first_loss_stage = "processing_unclassified"
         accounting.append(
             {
                 "query_id": identifier,
@@ -329,6 +373,8 @@ def run_arm(
                 "eligible": record.accession not in (excluded_accessions or set()),
                 "present": record.connectivity not in absent,
                 "state": state,
+                "terminal_state": terminal_state,
+                "first_loss_stage": first_loss_stage,
                 "reasons": why
                 + (
                     ["potential_spectral_leakage"]
@@ -531,6 +577,15 @@ def run_arm(
     return payload
 
 
+def _arm_absent_groups(arm: str, selection: dict[str, Any]) -> set[str]:
+    """Resolve frozen L0/L50 arm names without inferring labels from outcomes."""
+    if arm in {"present", "L0"}:
+        return set()
+    if arm in {"mixed", "L50"}:
+        return set(selection["absent_groups"])
+    raise ValueError(f"Unsupported frozen benchmark arm: {arm!r}")
+
+
 def _main() -> None:
     """Freeze a real-data cohort or execute its pinned selection through production."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -618,7 +673,7 @@ def _main() -> None:
     }
     summaries = {}
     for arm in parameters["arms"]:
-        absent = set() if arm == "present" else set(selection["absent_groups"])
+        absent = _arm_absent_groups(str(arm), selection)
         selected_library = [r for r in library if r.connectivity not in absent]
         if parameters["schema_version"] == 1:
             methods = [

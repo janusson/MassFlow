@@ -187,6 +187,56 @@ def test_real_record_pipeline_present_and_absent(tmp_path: Path) -> None:
     )
 
 
+@pytest.mark.parametrize("algorithm", ["cosine", "modified_cosine"])
+def test_offline_l0_l50_arms_account_for_both_classical_methods(
+    tmp_path: Path, algorithm: str
+) -> None:
+    """Exercise both classical engines and both truth variants without network."""
+    dataset, _, runner = _api()
+    query = dataset.read_record(FIXTURES / "MSBNK-Athens_Univ-AU111202.txt")
+    reference = dataset.read_record(FIXTURES / "MSBNK-Eawag-EA258301.txt")
+    other = dataset.read_record(FIXTURES / "MSBNK-Eawag-EA262601.txt")
+    settings = {
+        "algorithm": algorithm,
+        "search_domain": "identity",
+        "ms1_tolerance": 0.02,
+        "ms2_tolerance": 0.02,
+        "min_score": 0.6,
+        "min_matched_peaks": 3,
+        "fdr_threshold": 1.0,
+        "enable_numba_prefilter": False,
+    }
+    l0 = runner.run_arm(
+        [query],
+        [reference, other],
+        settings,
+        tmp_path / f"L0-{algorithm}",
+        absent=set(),
+    )
+    l50 = runner.run_arm(
+        [query],
+        [reference, other] if reference.connectivity != query.connectivity else [other],
+        settings,
+        tmp_path / f"L50-{algorithm}",
+        absent={query.connectivity},
+    )
+    for result in (l0, l50):
+        counts = result["metrics"]["counts"]
+        assert counts["attempted"] == 1
+        assert counts["eligible"] == 1
+        assert sum(counts["terminal_states"].values()) == 1
+        assert result["queries"][0]["terminal_state"] in {
+            "processing_failed_or_rejected",
+            "searched_without_qualified_target",
+            "searched_with_qualified_target",
+        }
+        similarity = result["provenance"]["effective_config"]["similarity"]
+        assert similarity["algorithm"] == algorithm
+        assert similarity["search_domain"] == "identity"
+    assert l0["queries"][0]["present"] is True
+    assert l50["queries"][0]["present"] is False
+
+
 def test_relative_output_path_is_resolved_before_truth_attribution(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

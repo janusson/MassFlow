@@ -8,6 +8,73 @@ from typing import Any
 import numpy as np
 
 REPORT_SCHEMA_VERSION = 1
+TERMINAL_STATES = (
+    "processing_failed_or_rejected",
+    "searched_without_qualified_target",
+    "searched_with_qualified_target",
+)
+SEARCHED_STATES = {
+    "scored",
+    "searched_without_qualified_target",
+    "searched_with_qualified_target",
+}
+
+
+def _terminal_state(query: dict[str, Any], has_target: bool) -> str:
+    """Return exactly one terminal accounting state per selected query."""
+    explicit = query.get("terminal_state")
+    state = query.get("state")
+    if not isinstance(state, str) or not state:
+        raise ValueError("Every selected query needs a non-empty state")
+    if explicit is not None:
+        if explicit not in TERMINAL_STATES:
+            raise ValueError(f"Unknown terminal accounting state: {explicit!r}")
+        if (
+            explicit
+            in {
+                "searched_without_qualified_target",
+                "searched_with_qualified_target",
+            }
+            and state not in SEARCHED_STATES
+        ):
+            raise ValueError("Terminal state contradicts query pipeline state")
+        if explicit == "processing_failed_or_rejected" and state in SEARCHED_STATES:
+            raise ValueError("Terminal state contradicts query pipeline state")
+        if explicit == "searched_with_qualified_target" and not has_target:
+            raise ValueError("Qualified terminal state requires a target candidate")
+        if explicit == "searched_without_qualified_target" and has_target:
+            raise ValueError("Empty terminal state disagrees with target candidate")
+        return explicit
+    if state in SEARCHED_STATES:
+        return (
+            "searched_with_qualified_target"
+            if has_target
+            else "searched_without_qualified_target"
+        )
+    return "processing_failed_or_rejected"
+
+
+def _first_loss_stage(query: dict[str, Any], terminal: str) -> str:
+    """Map only observed rejection reasons to an explicit loss stage."""
+    if terminal == "searched_with_qualified_target":
+        return "not_applicable"
+    if terminal == "searched_without_qualified_target":
+        return "candidate_generation_or_gates_unresolved"
+    reasons = [str(reason) for reason in query.get("reasons", [])]
+    for reason in reasons:
+        if reason.startswith("physical_integrity:"):
+            return "physical_integrity"
+        if reason in {
+            "io_validation",
+            "metadata_processing",
+            "peak_processing",
+            "minimum_peak_count",
+            "processing_drop_unclassified",
+        }:
+            return reason
+    if query.get("state") == "pipeline_failed":
+        return "pipeline_execution"
+    return "processing_unclassified"
 
 
 def _rate(numerator: int, denominator: int) -> dict[str, Any]:
@@ -46,32 +113,58 @@ def _summarize(
     if any(r.get("query_id") not in ids for r in rows):
         raise ValueError("Result contains unknown query")
     grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    for row in rows:
-        if not row.get("is_decoy", False):
-            grouped[row["query_id"]].append(row)
+    all_target_rows = [row for row in rows if not row.get("is_decoy", False)]
+    for row in all_target_rows:
+        grouped[row["query_id"]].append(row)
     eligible = [q for q in queries if q["eligible"]]
+    terminal_counts: Counter[str] = Counter()
+    eligible_terminal_counts: Counter[str] = Counter()
+    first_loss_counts: Counter[str] = Counter()
+    for query in queries:
+        has_target = bool(grouped.get(query["query_id"]))
+        terminal = _terminal_state(query, has_target)
+        terminal_counts[terminal] += 1
+        first_loss_counts[_first_loss_stage(query, terminal)] += 1
+        if query["eligible"]:
+            eligible_terminal_counts[terminal] += 1
+    if sum(terminal_counts.values()) != len(queries):
+        raise ValueError("Terminal accounting does not cover every selected query")
+    if sum(eligible_terminal_counts.values()) != len(eligible):
+        raise ValueError("Terminal accounting does not cover every eligible query")
     counts: Counter[str] = Counter()
     outcomes = []
     for query in eligible:
         candidates = grouped.get(query["query_id"], [])
         structures: dict[str, float] = {}
+        candidate_acquisitions: set[str] = set()
         for row in candidates:
             key = (
                 row["inchikey"]
                 if identity_field == "inchikey"
                 else row["inchikey"].split("-")[0]
             )
+            if not key:
+                raise ValueError("Candidate lacks a usable chemical identity")
             score = float(row["score"])
             if not np.isfinite(score):
                 raise ValueError("Nonfinite candidate score")
             structures[key] = max(score, structures.get(key, float("-inf")))
+            if row.get("reference_id") is not None:
+                candidate_acquisitions.add(str(row["reference_id"]))
         ranked = sorted(structures, key=lambda key: (-structures[key], key))
         truth = query[identity_field]
         rank = ranked.index(truth) + 1 if truth in ranked else None
         present = query["present"]
-        scored = query["state"] == "scored"
+        scored = query["state"] in SEARCHED_STATES
         called = bool(ranked) and scored
         correct = called and present and ranked[0] == truth
+        terminal = _terminal_state(query, bool(candidates))
+        best_score = structures[ranked[0]] if ranked else None
+        best_score_tie_count = (
+            sum(1 for value in structures.values() if value == best_score)
+            if best_score is not None
+            else 0
+        )
         counts["present" if present else "absent"] += 1
         counts["scored"] += scored
         counts["called"] += called
@@ -83,16 +176,22 @@ def _summarize(
         counts["absent_scored"] += not present and scored
         counts["absent_called"] += not present and called
         counts["absent_rejected"] += not present and scored and not called
+        counts["candidate_structures"] += len(structures)
+        counts["candidate_acquisitions"] += len(candidate_acquisitions)
         outcomes.append(
             {
                 "query_id": query["query_id"],
                 "present": present,
+                "terminal_state": terminal,
+                "first_loss_stage": _first_loss_stage(query, terminal),
                 "called": called,
                 "correct_top1": bool(correct),
                 "true_structure_rank": rank,
                 "distinct_candidate_structures": len(ranked),
+                "distinct_candidate_acquisitions": len(candidate_acquisitions),
+                "score_tie_at_best": best_score_tie_count > 1,
                 "top_structure": ranked[0] if ranked else None,
-                "best_score": structures[ranked[0]] if ranked else None,
+                "best_score": best_score,
             }
         )
     return {
@@ -107,6 +206,14 @@ def _summarize(
             "correct_top1": counts["correct"],
             "false_matches": counts["false_matches"],
             "missed_matches": counts["present"] - counts["correct"],
+            "candidate_rows": len(rows),
+            "target_candidate_rows": len(all_target_rows),
+            "decoy_candidate_rows": len(rows) - len(all_target_rows),
+            "distinct_candidate_structures": counts["candidate_structures"],
+            "distinct_candidate_acquisitions": counts["candidate_acquisitions"],
+            "terminal_states": dict(sorted(terminal_counts.items())),
+            "eligible_terminal_states": dict(sorted(eligible_terminal_counts.items())),
+            "first_loss_stages": dict(sorted(first_loss_counts.items())),
             "query_states": dict(Counter(q["state"] for q in queries)),
             "rejection_reasons": dict(
                 Counter(reason for q in queries for reason in q.get("reasons", []))
@@ -121,6 +228,9 @@ def _summarize(
         "open_set": {
             "false_assignment_rate": _rate(counts["absent_called"], counts["absent"]),
             "searched_rejection_rate": _rate(
+                counts["absent_rejected"], counts["absent_scored"]
+            ),
+            "searched_abstention_rate": _rate(
                 counts["absent_rejected"], counts["absent_scored"]
             ),
         },
