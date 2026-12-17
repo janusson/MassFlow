@@ -22,7 +22,7 @@ from unittest.mock import patch
 from MassFlow import io, processing, workflow
 from MassFlow.config import MassFlowConfig
 from MassFlow.similarity import SimilarityEngine
-from scripts.validation_benchmark import dataset, metrics
+from scripts.validation_benchmark import dataset, dataset_validation, metrics
 from scripts.benchmark_reporting import attribute_truth_candidates
 
 
@@ -143,6 +143,10 @@ def run_arm(
     absent: set[str],
     excluded_accessions: set[str] | None = None,
     processing_settings: dict[str, Any] | None = None,
+    query_identifiers: list[str] | None = None,
+    reference_identifiers: list[str] | None = None,
+    input_paths: tuple[Path, Path] | None = None,
+    input_provenance: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Run production ingestion, processing, matching, estimation and native export.
 
@@ -171,9 +175,20 @@ def run_arm(
     output = output.resolve()
     if output.exists():
         raise ValueError(f"Refusing to overwrite benchmark run: {output}")
-    accessions = [record.accession for record in library]
-    if len(accessions) != len(set(accessions)):
-        raise ValueError("Reference library contains repeated accessions")
+    if query_identifiers is None:
+        query_identifiers = [f"query_{i:04d}" for i in range(len(queries))]
+    if reference_identifiers is None:
+        reference_identifiers = [record.accession for record in library]
+    if len(query_identifiers) != len(queries) or len(set(query_identifiers)) != len(
+        queries
+    ):
+        raise ValueError("Query identifiers must be unique and match query records")
+    if len(reference_identifiers) != len(library) or len(
+        set(reference_identifiers)
+    ) != len(library):
+        raise ValueError(
+            "Reference identifiers must be unique and match library records"
+        )
     leaked_absent = sorted(
         {record.connectivity for record in library if record.connectivity in absent}
     )
@@ -183,19 +198,25 @@ def run_arm(
             + ", ".join(leaked_absent)
         )
     output.mkdir(parents=True)
-    query_spectra = [
-        record.spectrum(f"query_{i:04d}", blind=True)
-        for i, record in enumerate(queries)
-    ]
-    references = [record.spectrum(record.accession) for record in library]
-    io.save_spectra_to_mgf(query_spectra, output / "query.mgf")
-    io.save_spectra_to_msp(references, output / "library.msp")
+    if input_paths is None:
+        query_spectra = [
+            record.spectrum(identifier, blind=True)
+            for record, identifier in zip(queries, query_identifiers)
+        ]
+        references = [record.spectrum(record.accession) for record in library]
+        query_input_path = output / "query.mgf"
+        library_input_path = output / "library.msp"
+        io.save_spectra_to_mgf(query_spectra, query_input_path)
+        io.save_spectra_to_msp(references, library_input_path)
+    else:
+        query_input_path = Path(input_paths[0]).resolve()
+        library_input_path = Path(input_paths[1]).resolve()
     config = MassFlowConfig.model_validate(
         {
             "project": {"name": output.name, "output_directory": output / "native"},
             "input": {
-                "input_path": output / "query.mgf",
-                "library_path": output / "library.msp",
+                "input_path": query_input_path,
+                "library_path": library_input_path,
                 "format": "mgf",
             },
             "processing": processing_settings
@@ -287,7 +308,9 @@ def run_arm(
         if results and results[0].status != "failed"
         else set()
     )
-    reference_map = {r.accession: r for r in library}
+    reference_map = {
+        identifier: record for identifier, record in zip(reference_identifiers, library)
+    }
     for row in captured:
         reference_id = row["reference_id"]
         base = (
@@ -309,7 +332,7 @@ def run_arm(
         str(row["query_id"]) for row in captured if not bool(row.get("is_decoy", False))
     }
     for i, record in enumerate(queries):
-        identifier = f"query_{i:04d}"
+        identifier = query_identifiers[i]
         why = list(reasons.get(identifier, []))
         if identifier in scored_ids:
             state = "scored"
@@ -391,8 +414,8 @@ def run_arm(
             }
         )
     reference_ledger = []
-    for record in library:
-        identifier = record.accession
+    for record_index, record in enumerate(library):
+        identifier = reference_identifiers[record_index]
         why = list(reasons.get(identifier, []))
         if identifier in seen["processed"]:
             state = "processed"
@@ -409,7 +432,8 @@ def run_arm(
                 )
         reference_ledger.append(
             {
-                "accession": identifier,
+                "record_uid": identifier,
+                "accession": record.accession,
                 "inchikey": record.inchikey,
                 "source_path": record.source_path,
                 "source_sha256": record.source_sha256,
@@ -426,15 +450,18 @@ def run_arm(
             "peak_process_rss_bytes": resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
             * (1 if platform.system() == "Darwin" else 1024),
             "memory_scope": "whole_process_high_water_including_earlier_arms",
-            "query_sha256": hashlib.sha256(
-                (output / "query.mgf").read_bytes()
-            ).hexdigest(),
+            "query_sha256": hashlib.sha256(query_input_path.read_bytes()).hexdigest(),
             "library_sha256": hashlib.sha256(
-                (output / "library.msp").read_bytes()
+                library_input_path.read_bytes()
             ).hexdigest(),
+            "query_input_path": str(query_input_path),
+            "library_input_path": str(library_input_path),
             "effective_config": config.model_dump(mode="json"),
+            "input_mode": "frozen_dataset" if input_paths is not None else "generated",
         }
     )
+    if input_provenance:
+        provenance.update(input_provenance)
     fdr = results[0].fdr_summary if results else None
     calibration: dict[str, Any] = {
         "state": "estimated_uncalibrated"
@@ -453,17 +480,26 @@ def run_arm(
         ],
         "threshold_diagnostics": [],
     }
+    diagnostic_queries = [
+        {
+            key: value
+            for key, value in query.items()
+            if key not in {"terminal_state", "first_loss_stage"}
+        }
+        for query in accounting
+    ]
     for threshold in (0.01, 0.05, 0.1, 1.0):
         accepted = [
             r
             for r in captured
             if r.get("q_value") is not None and r["q_value"] <= threshold
         ]
+        diagnostic_metrics = metrics.evaluate(diagnostic_queries, accepted)
         calibration["threshold_diagnostics"].append(
             {
                 "legacy_q_threshold": threshold,
-                "counts": metrics.evaluate(accounting, accepted)["counts"],
-                "observed_fdp": metrics.evaluate(accounting, accepted)["observed_fdp"],
+                "counts": diagnostic_metrics["counts"],
+                "observed_fdp": diagnostic_metrics["observed_fdp"],
                 "interpretation": "descriptive_observed_FDP_only_not_error_control",
             }
         )
@@ -519,14 +555,14 @@ def run_arm(
         "reference_rejection_reasons": reference_rejection_reasons,
     }
     truth_labels = {
-        f"query_{query_index:04d}": {
+        query_identifiers[query_index]: {
             "inchikey": record.inchikey,
             "connectivity": record.connectivity,
             "source": str(record.metadata.get("instrument_type", "unknown")),
             "peak_count": int(record.mz.size),
             "true_lib_records": [
-                reference.accession
-                for reference in library
+                reference_identifiers[reference_index]
+                for reference_index, reference in enumerate(library)
                 if reference.inchikey == record.inchikey
             ],
         }
@@ -586,17 +622,208 @@ def _arm_absent_groups(arm: str, selection: dict[str, Any]) -> set[str]:
     raise ValueError(f"Unsupported frozen benchmark arm: {arm!r}")
 
 
+def _record_from_frozen(
+    record: dict[str, Any],
+    spectrum: Any,
+    source_asset: dict[str, Any],
+) -> dataset.Record:
+    """Create the accounting wrapper for one validated frozen spectrum."""
+    measurement = record["measurement"]
+    precursor = measurement["precursor_mz"]
+    collision_energy = measurement["collision_energy_original"] or (
+        f"{measurement['collision_energy_value']} {measurement['collision_energy_unit']}"
+        if measurement["collision_energy_value"] is not None
+        else ""
+    )
+    metadata = {
+        "name": spectrum.get("compound_name") or record["record_uid"],
+        "instrument_type": measurement["analyzer"] or "unknown",
+        "collision_energy": collision_energy,
+        "polarity": measurement["polarity"],
+        "adduct": measurement["adduct"],
+        "charge": measurement["charge"],
+    }
+    accession = record["source"]["accession"] or record["record_uid"]
+    return dataset.Record(
+        accession=str(accession),
+        inchikey=str(record["chemical_identity"]["standardized_inchikey"]),
+        precursor_mz=float(precursor) if precursor is not None else float("nan"),
+        mz=np.asarray(spectrum.peaks.mz, dtype=np.float64).copy(),
+        intensities=np.asarray(spectrum.peaks.intensities, dtype=np.float64).copy(),
+        metadata=metadata,
+        source_path=f"{record['source']['namespace']}/{accession}",
+        source_sha256=str(source_asset["sha256"]),
+    )
+
+
+def _methods_from_parameters(parameters: dict[str, Any]) -> list[dict[str, Any]]:
+    """Resolve schema 1/2 method definitions without altering frozen choices."""
+    if parameters["schema_version"] == 1:
+        return [
+            {"name": str(algorithm), "algorithm": str(algorithm)}
+            for algorithm in parameters["algorithms"]
+        ]
+    return list(parameters["methods"])
+
+
+def run_frozen_dataset(
+    dataset_directory: Path,
+    parameters: dict[str, Any],
+    expected_parameters_sha256: str,
+    expected_manifest_sha256: str,
+    output: Path,
+) -> dict[str, Any]:
+    """Run the approved MVB-1 arms only from a validated frozen dataset."""
+    output = output.resolve()
+    if output.exists():
+        raise ValueError(f"Refusing to overwrite benchmark output: {output}")
+    if not expected_manifest_sha256:
+        raise ValueError("Require an independent frozen manifest SHA-256 pin")
+    bundle = dataset_validation.load_validated_dataset_bundle(
+        dataset_directory,
+        expected_manifest_sha256=expected_manifest_sha256,
+    )
+    verify_parameters(parameters, expected_parameters_sha256)
+    arms = parameters.get("arms")
+    if (
+        not isinstance(arms, list)
+        or not arms
+        or any(arm not in {"L0", "L50"} for arm in arms)
+        or len(set(arms)) != len(arms)
+    ):
+        raise ValueError("Frozen MVB-1 parameters require unique L0/L50 arms")
+    if not isinstance(parameters.get("processing"), dict) or not isinstance(
+        parameters.get("similarity"), dict
+    ):
+        raise ValueError("Frozen MVB-1 parameters need processing and similarity")
+    methods = _methods_from_parameters(parameters)
+    records = bundle["records"]
+    assets_by_id = bundle["assets_by_id"]
+    labels = bundle["labels"]
+    query_spectra = bundle["query_spectra"]
+    query_ids = [str(spectrum.get("id")) for spectrum in query_spectra]
+    query_records = [
+        _record_from_frozen(
+            records[identifier],
+            spectrum,
+            assets_by_id[records[identifier]["source"]["asset_id"]],
+        )
+        for identifier, spectrum in zip(query_ids, query_spectra)
+    ]
+    dataset_provenance = {
+        "dataset_id": bundle["report"]["dataset_id"],
+        "dataset_manifest_sha256": bundle["report"]["manifest_sha256"],
+        "dataset_counts": bundle["report"]["counts"],
+        "dataset_status": bundle["report"]["status"],
+    }
+    output.mkdir(parents=True)
+    _dump(output / "dataset_validation_report.json", bundle["report"])
+    summaries: dict[str, Any] = {}
+    for arm in arms:
+        library_spectra = bundle["libraries"][arm]
+        reference_ids = [str(spectrum.get("id")) for spectrum in library_spectra]
+        reference_records = [
+            _record_from_frozen(
+                records[identifier],
+                spectrum,
+                assets_by_id[records[identifier]["source"]["asset_id"]],
+            )
+            for identifier, spectrum in zip(reference_ids, library_spectra)
+        ]
+        absent = {
+            str(query_record.connectivity)
+            for query_identifier, query_record in zip(query_ids, query_records)
+            if not labels[query_identifier]["truth_present_by_library"][arm]
+        }
+        for method in methods:
+            name = f"{arm}-{method['name']}"
+            settings = {
+                **parameters["similarity"],
+                "algorithm": method["algorithm"],
+                **method.get("overrides", {}),
+            }
+            summaries[name] = run_arm(
+                query_records,
+                reference_records,
+                settings,
+                output / name,
+                absent=absent,
+                processing_settings=parameters["processing"],
+                query_identifiers=query_ids,
+                reference_identifiers=reference_ids,
+                input_paths=(
+                    bundle["query_path"],
+                    bundle["library_paths"][arm],
+                ),
+                input_provenance=dataset_provenance,
+            )
+    summary = {
+        "schema_version": 1,
+        "dataset_manifest_sha256": expected_manifest_sha256,
+        "parameters_digest": expected_parameters_sha256,
+        "execution_status": "failed"
+        if any(value["file_status"] == "failed" for value in summaries.values())
+        else "completed",
+        "dataset": dataset_provenance,
+        "runs": summaries,
+    }
+    _dump(output / "summary.json", summary)
+    print(
+        json.dumps(
+            {key: value["metrics"]["counts"] for key, value in summaries.items()},
+            indent=2,
+        )
+    )
+    return summary
+
+
 def _main() -> None:
-    """Freeze a real-data cohort or execute its pinned selection through production."""
+    """Freeze/run legacy diagnostic or validate/run a validated frozen dataset."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=["freeze", "run"])
-    parser.add_argument("--cache", type=Path, required=True)
-    parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--manifest", type=Path, required=True)
+    parser.add_argument("command", choices=["freeze", "run", "validate", "run-frozen"])
+    parser.add_argument("--cache", type=Path)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--manifest", type=Path)
+    parser.add_argument("--dataset", type=Path)
     parser.add_argument("--manifest-sha256", required=False)
     parser.add_argument("--parameters", type=Path)
     parser.add_argument("--parameters-sha256")
     args = parser.parse_args()
+    if args.command == "validate":
+        if args.dataset is None:
+            raise ValueError("validate requires --dataset")
+        report = dataset_validation.validate_dataset(
+            args.dataset, expected_manifest_sha256=args.manifest_sha256
+        )
+        print(json.dumps(report, indent=2, sort_keys=True))
+        if not report["valid"]:
+            raise SystemExit(1)
+        return
+    if args.command == "run-frozen":
+        if (
+            args.dataset is None
+            or args.output is None
+            or args.parameters is None
+            or not args.parameters_sha256
+            or not args.manifest_sha256
+        ):
+            raise ValueError(
+                "run-frozen requires --dataset, --output, --manifest-sha256, "
+                "--parameters and --parameters-sha256"
+            )
+        parameters = json.loads(args.parameters.read_text())
+        summary = run_frozen_dataset(
+            args.dataset,
+            parameters,
+            args.parameters_sha256,
+            args.manifest_sha256,
+            args.output,
+        )
+        if summary["execution_status"] == "failed":
+            raise SystemExit(1)
+        return
+    if args.cache is None or args.output is None or args.manifest is None:
+        raise ValueError("freeze/run require --cache, --output and --manifest")
     records, inventory = dataset._load_archive(dataset._fetch(args.cache))
     queries, library, selection = dataset._select(records, 20, 100)
     if args.command == "freeze":
@@ -675,13 +902,7 @@ def _main() -> None:
     for arm in parameters["arms"]:
         absent = _arm_absent_groups(str(arm), selection)
         selected_library = [r for r in library if r.connectivity not in absent]
-        if parameters["schema_version"] == 1:
-            methods = [
-                {"name": algorithm, "algorithm": algorithm}
-                for algorithm in parameters["algorithms"]
-            ]
-        else:
-            methods = parameters["methods"]
+        methods = _methods_from_parameters(parameters)
         for method in methods:
             name = f"{arm}-{method['name']}"
             settings = {

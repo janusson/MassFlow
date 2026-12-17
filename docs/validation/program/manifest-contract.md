@@ -118,6 +118,25 @@ raw-file hash or duplicate component. Library variants come from the
 `included_in_libraries` union; `L0` (truth present) and `L50` (connectivity
 truth removed for the assigned test groups) are the proposed MVB-1 variants.
 
+Primary query/reference records must also satisfy the frozen MVB-1 measurement
+domain: experimental positive ESI MS2, centroid peak list, `[M+H]+` singly
+protonated charge, positive finite precursor, known analyzer/instrument and
+collision-energy unit, and valid full/connectivity keys. The manifest must
+declare derivative assets named `queries.mgf` and `library-<variant>.msp` for
+every library variant. Their exact parsed record IDs must match the labelled
+eligible queries and the `included_in_libraries` reference membership;
+reference spectra retain source accession and InChIKey metadata, query spectra
+must not expose answer-bearing chemical fields, and reopened peaks must match
+declared float64 peak count and raw SHA-256 under the
+`sorted-float64-mz-intensity-le-v1` policy. Measurement fields are bound to the
+record ledger.
+
+The execution command for a frozen MVB-1 dataset validates the entire directory
+(including search inputs) and hands only those pinned files to production
+(`runner run-frozen`, which also verifies independent manifest and parameter
+digests). The legacy `runner run` path remains the separate MassBank diagnostic
+and does not accept the new frozen-dataset contract.
+
 Run the offline validator before any scoring:
 
 ```sh
@@ -128,7 +147,16 @@ uv run python -m scripts.validation_benchmark.dataset_validation \
 
 It exits nonzero and emits structured errors on any failure. Passing this
 validator establishes dataset integrity mechanics, not scientific validity,
-label truth or adjudication quality.
+label truth or adjudication quality. Approved MVB-1 scoring is executed with:
+
+```sh
+uv run python -m scripts.validation_benchmark.runner run-frozen \
+  --dataset /path/to/frozen-mvb1 \
+  --manifest-sha256 <frozen-manifest-digest> \
+  --parameters /path/to/parameters.json \
+  --parameters-sha256 <frozen-parameters-digest> \
+  --output <new-run-directory>
+```
 
 ## Per-run artifacts and query accounting
 

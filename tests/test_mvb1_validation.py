@@ -13,10 +13,17 @@ import json
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pytest
+from matchms import Spectrum
 
 pytestmark = pytest.mark.core
 
+SYNTHETIC_MZ = np.array([100.0, 120.0, 140.0, 160.0], dtype=np.float64)
+SYNTHETIC_INTENSITIES = np.array([10.0, 20.0, 30.0, 40.0], dtype=np.float64)
+SYNTHETIC_PEAK_HASH = hashlib.sha256(
+    SYNTHETIC_MZ.astype("<f8").tobytes() + SYNTHETIC_INTENSITIES.astype("<f8").tobytes()
+).hexdigest()
 DEV_FULL = "DEVAAAAAAAAAAA-BBBBBBBBBB-N"
 DEV_CONNECTIVITY = "DEVAAAAAAAAAAA"
 TEST_FULL = "TSTAAAAAAAAAAA-CCCCCCCCCC-N"
@@ -126,10 +133,10 @@ def _record(
             "redistribute": rights_redistribute,
         },
         "spectral_content": {
-            "raw_peak_sha256": hashlib.sha256(f"peaks:{uid}".encode()).hexdigest(),
+            "raw_peak_sha256": SYNTHETIC_PEAK_HASH,
             "normalized_peak_sha256": None,
             "peak_count": 4,
-            "hash_policy_id": "synthetic-peak-hash-v1",
+            "hash_policy_id": "sorted-float64-mz-intensity-le-v1",
         },
         "selection": {
             "disposition": disposition,
@@ -399,7 +406,7 @@ def _asset(
 ) -> dict[str, Any]:
     path = root / filename
     return {
-        "asset_id": asset_id or f"asset-{kind}",
+        "asset_id": asset_id or f"asset-{kind}-{Path(filename).stem}",
         "kind": kind,
         "url": f"https://example.invalid/{filename}",
         "version": "synthetic-v1",
@@ -425,6 +432,8 @@ def _write_manifest(
         ("labels", "labels.private.jsonl"),
     ):
         assets.append(_asset(kind, filename, root))
+    for filename in ("queries.mgf", "library-L0.msp", "library-L50.msp"):
+        assets.append(_asset("derivative", filename, root))
     ledger_path = root / "records.jsonl"
     ledger_lines = ledger_path.read_text(encoding="utf-8").splitlines()
     manifest = {
@@ -458,6 +467,51 @@ def _write_manifest(
     )
 
 
+def _search_spectrum(record: dict[str, Any], *, query: bool) -> Spectrum:
+    metadata: dict[str, Any] = {
+        "id": record["record_uid"],
+        "precursor_mz": 100.0,
+        "adduct": "[M+H]+",
+        "charge": 1,
+        "ionmode": "positive",
+        "instrument": "SYNTHETIC-QTOF",
+        "collision_energy": "20 eV",
+    }
+    if query:
+        metadata["compound_name"] = record["record_uid"]
+    else:
+        metadata["compound_name"] = f"Synthetic {record['record_uid']}"
+        metadata["source_accession"] = record["source"]["accession"]
+        metadata["inchikey"] = record["chemical_identity"]["standardized_inchikey"]
+    return Spectrum(
+        SYNTHETIC_MZ.copy(),
+        SYNTHETIC_INTENSITIES.copy(),
+        metadata=metadata,
+        metadata_harmonization=False,
+    )
+
+
+def _write_search_inputs(root: Path, records: list[dict[str, Any]]) -> None:
+    from MassFlow import io
+
+    by_uid = {record["record_uid"]: record for record in records}
+    query_ids = ["q-dev", "q-test"]
+    l0_ids = ["r-dev", "r-test", "r-bg"]
+    l50_ids = ["r-dev", "r-bg"]
+    io.save_spectra_to_mgf(
+        [_search_spectrum(by_uid[uid], query=True) for uid in query_ids],
+        root / "queries.mgf",
+    )
+    io.save_spectra_to_msp(
+        [_search_spectrum(by_uid[uid], query=False) for uid in l0_ids],
+        root / "library-L0.msp",
+    )
+    io.save_spectra_to_msp(
+        [_search_spectrum(by_uid[uid], query=False) for uid in l50_ids],
+        root / "library-L50.msp",
+    )
+
+
 def _build_dataset(root: Path) -> Path:
     root.mkdir(parents=True)
     (root / "source.txt").write_text(
@@ -472,6 +526,7 @@ def _build_dataset(root: Path) -> Path:
     _write_jsonl(root / "selection.jsonl", sidecars["selection"])
     _write_jsonl(root / "licenses.jsonl", sidecars["licenses"])
     _write_jsonl(root / "labels.private.jsonl", sidecars["labels"])
+    _write_search_inputs(root, records)
     _write_manifest(root)
     return root
 
@@ -519,6 +574,9 @@ def test_valid_synthetic_manifest_passes_semantic_validation(tmp_path: Path) -> 
         "queries": 2,
         "reference_records": 3,
         "labels": 2,
+        "search_queries": 2,
+        "search_library_L0": 3,
+        "search_library_L50": 2,
     }
     assert len(report["manifest_sha256"]) == 64
     validation.require_valid_dataset(
@@ -548,6 +606,75 @@ def test_source_asset_integrity_is_verified(tmp_path: Path, change: str) -> None
     assert expected in _codes(report)
     with pytest.raises(validation.DatasetValidationError):
         validation.require_valid_dataset(root)
+
+
+def test_frozen_search_inputs_enforce_membership_blinding_and_peak_hashes(
+    tmp_path: Path,
+) -> None:
+    validation = _api()
+    root = _build_dataset(tmp_path / "extra-library")
+    from MassFlow import io
+
+    records = {row["record_uid"]: row for row in _read_jsonl(root / "records.jsonl")}
+    (root / "library-L50.msp").unlink()
+    io.save_spectra_to_msp(
+        [
+            _search_spectrum(records["r-dev"], query=False),
+            _search_spectrum(records["r-test"], query=False),
+            _search_spectrum(records["r-bg"], query=False),
+        ],
+        root / "library-L50.msp",
+    )
+    _refresh_manifest(root)
+    codes = _codes(validation.validate_dataset(root))
+    assert "unexpected_library_search_record" in codes
+
+    root_query = _build_dataset(tmp_path / "query-leak")
+    metadata_leak = _search_spectrum(records["q-dev"], query=True)
+    metadata_leak.set("inchikey", DEV_FULL)
+    (root_query / "queries.mgf").unlink()
+    io.save_spectra_to_mgf(
+        [metadata_leak, _search_spectrum(records["q-test"], query=True)],
+        root_query / "queries.mgf",
+    )
+    _refresh_manifest(root_query)
+    assert "query_search_answer_leakage" in _codes(
+        validation.validate_dataset(root_query)
+    )
+
+    root_peak = _build_dataset(tmp_path / "peak-mismatch")
+    changed = _search_spectrum(records["r-dev"], query=False)
+    changed = Spectrum(
+        changed.peaks.mz.copy(),
+        changed.peaks.intensities * 2,
+        metadata=dict(changed.metadata),
+        metadata_harmonization=False,
+    )
+    (root_peak / "library-L0.msp").unlink()
+    io.save_spectra_to_msp(
+        [
+            changed,
+            _search_spectrum(records["r-test"], query=False),
+            _search_spectrum(records["r-bg"], query=False),
+        ],
+        root_peak / "library-L0.msp",
+    )
+    _refresh_manifest(root_peak)
+    assert "search_input_peak_hash_mismatch" in _codes(
+        validation.validate_dataset(root_peak)
+    )
+
+    root_missing = _build_dataset(tmp_path / "missing-search")
+    (root_missing / "library-L50.msp").unlink()
+    manifest = json.loads((root_missing / "manifest.json").read_text())
+    manifest["assets"] = [
+        asset
+        for asset in manifest["assets"]
+        if asset["local_path"] != "library-L50.msp"
+    ]
+    (root_missing / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    _refresh_manifest(root_missing)
+    assert "missing_search_input" in _codes(validation.validate_dataset(root_missing))
 
 
 def test_duplicate_uid_and_unresolved_reference_are_rejected(tmp_path: Path) -> None:
@@ -1142,6 +1269,104 @@ def test_contradictory_or_duplicate_accounting_is_rejected() -> None:
     duplicated = queries + [copy.deepcopy(queries[0])]
     with pytest.raises(ValueError, match="Repeated query identity"):
         metrics.evaluate(duplicated, rows)
+
+
+def test_frozen_execution_enforces_validated_dataset_and_pins_provenance(
+    tmp_path: Path,
+) -> None:
+    from scripts.validation_benchmark import dataset, dataset_validation, runner
+
+    root = _build_dataset(tmp_path / "frozen")
+    report = dataset_validation.require_valid_dataset(root)
+    parameters = {
+        "schema_version": 2,
+        "arms": ["L0", "L50"],
+        "processing": {
+            "filter_by_mz": False,
+            "filter_min_peaks": True,
+            "min_peaks": 3,
+            "repair_inchi_inchikey_smiles": False,
+        },
+        "similarity": {
+            "enable_numba_prefilter": False,
+            "fdr_threshold": 1.0,
+            "min_matched_peaks": 3,
+            "min_score": 0.6,
+            "ms1_tolerance": 0.02,
+            "ms2_tolerance": 0.02,
+            "rt_tolerance": None,
+        },
+        "methods": [
+            {
+                "name": "cosine",
+                "algorithm": "cosine",
+                "overrides": {"search_domain": "identity"},
+            },
+            {
+                "name": "modified_cosine",
+                "algorithm": "modified_cosine",
+                "overrides": {"search_domain": "identity"},
+            },
+        ],
+    }
+    parameters_digest = dataset.manifest_digest(parameters)
+    output = tmp_path / "run"
+    summary = runner.run_frozen_dataset(
+        root,
+        parameters,
+        parameters_digest,
+        report["manifest_sha256"],
+        output,
+    )
+    assert summary["execution_status"] == "completed"
+    assert set(summary["runs"]) == {
+        "L0-cosine",
+        "L0-modified_cosine",
+        "L50-cosine",
+        "L50-modified_cosine",
+    }
+    for name, arm_result in summary["runs"].items():
+        assert arm_result["metrics"]["counts"]["attempted"] == 2
+        assert sum(arm_result["metrics"]["counts"]["terminal_states"].values()) == 2
+        provenance = arm_result["provenance"]
+        assert provenance["input_mode"] == "frozen_dataset"
+        assert provenance["dataset_manifest_sha256"] == report["manifest_sha256"]
+        assert provenance["query_input_path"] == str((root / "queries.mgf").resolve())
+        arm = name.split("-", 1)[0]
+        assert provenance["library_input_path"] == str(
+            (root / f"library-{arm}.msp").resolve()
+        )
+        assert provenance["query_sha256"] == _sha256(root / "queries.mgf")
+    l0_queries = {
+        row["query_id"]: row for row in summary["runs"]["L0-cosine"]["queries"]
+    }
+    l50_queries = {
+        row["query_id"]: row for row in summary["runs"]["L50-cosine"]["queries"]
+    }
+    assert l0_queries["q-test"]["present"] is True
+    assert l50_queries["q-test"]["present"] is False
+    assert (output / "dataset_validation_report.json").exists()
+    assert (
+        json.loads((output / "summary.json").read_text())["dataset"][
+            "dataset_manifest_sha256"
+        ]
+        == report["manifest_sha256"]
+    )
+
+    tampered = _build_dataset(tmp_path / "tampered")
+    (tampered / "queries.mgf").write_text(
+        (tampered / "queries.mgf").read_text() + "\n", encoding="utf-8"
+    )
+    rejected_output = tmp_path / "rejected-run"
+    with pytest.raises(dataset_validation.DatasetValidationError):
+        runner.run_frozen_dataset(
+            tampered,
+            parameters,
+            parameters_digest,
+            report["manifest_sha256"],
+            rejected_output,
+        )
+    assert not rejected_output.exists()
 
 
 def test_runner_arm_names_and_absent_library_guard() -> None:

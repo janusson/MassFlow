@@ -18,6 +18,8 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 from scripts.validation_benchmark import dataset
 
 SCHEMA_DIRECTORY = (
@@ -30,6 +32,32 @@ REQUIRED_SIDECAR_KINDS = {
     "selection": "selection.jsonl",
     "licenses": "licenses.jsonl",
     "labels": "labels.private.jsonl",
+}
+SEARCH_INPUT_FILENAMES = (
+    "queries.mgf",
+    "library-L0.msp",
+    "library-L50.msp",
+)
+PEAK_HASH_POLICY_ID = "sorted-float64-mz-intensity-le-v1"
+QUERY_FORBIDDEN_METADATA_KEYS = {
+    "accession",
+    "cas",
+    "formula",
+    "hmdb",
+    "inchikey",
+    "inchi",
+    "iupac_name",
+    "kegg",
+    "library",
+    "name",
+    "original_inchikey",
+    "pubchem",
+    "smiles",
+    "source_accession",
+    "standardized_inchikey",
+    "synonym",
+    "synonyms",
+    "title",
 }
 FULL_INCHIKEY = re.compile(r"^[A-Z]{14}-[A-Z]{10}-[A-Z]$")
 CONNECTIVITY_KEY = re.compile(r"^[A-Z]{14}$")
@@ -289,6 +317,21 @@ def _assets_by_id(
     return by_id, by_kind
 
 
+def canonical_peak_sha256(
+    mz: np.ndarray, intensities: np.ndarray, policy_id: str
+) -> str:
+    """Hash raw float64 peaks with the declared MVB-1 peak-hash policy."""
+    if policy_id != PEAK_HASH_POLICY_ID:
+        raise ValueError(f"Unsupported peak hash policy: {policy_id!r}")
+    mz_array = np.asarray(mz, dtype="<f8")
+    intensity_array = np.asarray(intensities, dtype="<f8")
+    if mz_array.ndim != 1 or intensity_array.ndim != 1:
+        raise ValueError("Peak arrays must be one-dimensional")
+    if mz_array.size != intensity_array.size:
+        raise ValueError("Peak arrays must have equal length")
+    return hashlib.sha256(mz_array.tobytes() + intensity_array.tobytes()).hexdigest()
+
+
 def _required_asset_path(
     root: Path,
     by_kind: dict[str, list[dict[str, Any]]],
@@ -469,6 +512,20 @@ def _check_structures_and_adjudication(
                 _issue(
                     "unresolved_adjudication",
                     f"Primary/verified record {uid} has unresolved structure adjudication",
+                    record_uid=uid,
+                )
+            )
+        if primary and (
+            not isinstance(standardized, str)
+            or FULL_INCHIKEY.fullmatch(standardized) is None
+            or not isinstance(connectivity, str)
+            or CONNECTIVITY_KEY.fullmatch(connectivity) is None
+            or standardized.split("-")[0] != connectivity
+        ):
+            errors.append(
+                _issue(
+                    "invalid_primary_structure_identity",
+                    f"Primary record {uid} needs valid full and connectivity keys",
                     record_uid=uid,
                 )
             )
@@ -965,6 +1022,17 @@ def _check_selection(
                         record_uid=uid,
                     )
                 )
+        if included and (
+            selection["disposition"] != "eligible"
+            or "reference" not in selection["roles"]
+        ):
+            errors.append(
+                _issue(
+                    "noneligible_record_in_library",
+                    f"Record {uid} in included_in_libraries is not an eligible reference",
+                    record_uid=uid,
+                )
+            )
         if "reference" in selection["roles"] and selection["disposition"] == "eligible":
             if selection["split"] != "reference_only":
                 errors.append(
@@ -1045,6 +1113,7 @@ def _check_leakage(
         ("standardized_inchikey", "development_test_structure_leakage"),
         ("connectivity_key", "development_test_connectivity_leakage"),
         ("acquisition_group_id", "development_test_acquisition_leakage"),
+        ("raw_file_sha256", "development_test_acquisition_leakage"),
         ("duplicate_component_id", "development_test_duplicate_leakage"),
     ):
         dev_set = {
@@ -1215,6 +1284,63 @@ def _check_rights(
                 record_uid=uid,
             )
         )
+
+
+def _check_primary_measurements(
+    records: dict[str, dict[str, Any]],
+    errors: list[dict[str, Any]],
+) -> None:
+    """Verify the frozen MVB-1 physical/measurement eligibility domain."""
+    for uid, record in records.items():
+        selection = record["selection"]
+        if selection["disposition"] != "eligible" or not any(
+            role in selection["roles"] for role in ("query", "reference")
+        ):
+            continue
+        measurement = record["measurement"]
+        precursor = measurement["precursor_mz"]
+        problems: list[str] = []
+        if measurement["spectrum_kind"] != "experimental_ms2":
+            problems.append("not_experimental_ms2")
+        if measurement["ms_level"] != 2:
+            problems.append("ms_level_not_2")
+        if (
+            not isinstance(precursor, (int, float))
+            or isinstance(precursor, bool)
+            or not np.isfinite(precursor)
+            or precursor <= 0
+        ):
+            problems.append("invalid_precursor_mz")
+        if measurement["spectrum_representation"] != "centroid":
+            problems.append("not_centroid")
+        if measurement["ionization_method"] != "ESI":
+            problems.append("not_ESI")
+        if measurement["polarity"] != "positive":
+            problems.append("not_positive")
+        if measurement["adduct"] != "[M+H]+":
+            problems.append("not_protonated_adduct")
+        if measurement["charge"] != 1:
+            problems.append("not_singly_charged")
+        if not measurement["instrument_model"]:
+            problems.append("missing_instrument_model")
+        if not measurement["analyzer"]:
+            problems.append("missing_analyzer")
+        if measurement["collision_energy_unit"] == "unknown":
+            problems.append("unknown_collision_energy_unit")
+        if (
+            measurement["collision_energy_value"] is None
+            and not measurement["collision_energy_original"]
+        ):
+            problems.append("missing_collision_energy")
+        if problems:
+            errors.append(
+                _issue(
+                    "ineligible_primary_measurement",
+                    f"Primary record {uid} fails MVB-1 measurement domain: "
+                    + ", ".join(problems),
+                    record_uid=uid,
+                )
+            )
 
 
 def _check_truth_labels(
@@ -1475,10 +1601,443 @@ def _check_truth_labels(
     return len(eligible_queries)
 
 
+def _scalar_value(value: Any) -> Any:
+    """Unwrap matchms list-valued metadata or return None for ambiguity."""
+    if isinstance(value, list):
+        return value[0] if len(value) == 1 else None
+    return value
+
+
+def _parse_int(value: Any) -> int | None:
+    """Convert scalar/list/charge-string metadata values to an integer."""
+    scalar = _scalar_value(value)
+    if scalar is None or isinstance(scalar, bool):
+        return None
+    if isinstance(scalar, (int, float)):
+        return int(scalar)
+    text = str(scalar).strip()
+    sign = 1
+    if text.endswith("+"):
+        text = text[:-1]
+    elif text.endswith("-"):
+        text = text[:-1]
+        sign = -1
+    elif text.startswith("+"):
+        text = text[1:]
+    elif text.startswith("-"):
+        text = text[1:]
+        sign = -1
+    try:
+        return int(float(text)) * sign
+    except (TypeError, ValueError):
+        return None
+
+
+def _parse_float(value: Any) -> float | None:
+    """Convert scalar/list metadata numeric values to a finite float."""
+    scalar = _scalar_value(value)
+    if scalar is None or isinstance(scalar, bool):
+        return None
+    try:
+        parsed = float(str(scalar))
+    except (TypeError, ValueError):
+        return None
+    return parsed if np.isfinite(parsed) else None
+
+
+def _check_search_spectrum_metadata(
+    spectrum: Any,
+    record: dict[str, Any],
+    *,
+    query: bool,
+    errors: list[dict[str, Any]],
+) -> None:
+    """Bind one parsed search spectrum to its frozen record metadata and peaks."""
+    uid = str(record["record_uid"])
+    metadata = {str(key).lower(): value for key, value in spectrum.metadata.items()}
+    if str(spectrum.get("id") or "") != uid:
+        errors.append(
+            _issue(
+                "search_input_record_id_mismatch",
+                f"Search spectrum ID does not match record {uid}",
+                record_uid=uid,
+            )
+        )
+    peak_arrays = (spectrum.peaks.mz, spectrum.peaks.intensities)
+    if any(np.asarray(array).dtype != np.float64 for array in peak_arrays):
+        errors.append(
+            _issue(
+                "search_input_peak_dtype",
+                f"Search spectrum for {uid} does not use float64 peaks",
+                record_uid=uid,
+            )
+        )
+    spectral_content = record["spectral_content"]
+    if spectral_content["hash_policy_id"] != PEAK_HASH_POLICY_ID:
+        errors.append(
+            _issue(
+                "unsupported_peak_hash_policy",
+                f"Record {uid} uses unsupported peak hash policy "
+                f"{spectral_content['hash_policy_id']!r}",
+                record_uid=uid,
+            )
+        )
+    else:
+        computed = canonical_peak_sha256(
+            spectrum.peaks.mz,
+            spectrum.peaks.intensities,
+            PEAK_HASH_POLICY_ID,
+        )
+        if computed != spectral_content["raw_peak_sha256"]:
+            errors.append(
+                _issue(
+                    "search_input_peak_hash_mismatch",
+                    f"Search peaks for {uid} do not match raw_peak_sha256",
+                    record_uid=uid,
+                )
+            )
+    if int(len(spectrum.peaks.mz)) != int(spectral_content["peak_count"]):
+        errors.append(
+            _issue(
+                "search_input_peak_count_mismatch",
+                f"Search spectrum for {uid} peak count differs from record",
+                record_uid=uid,
+            )
+        )
+    measurement = record["measurement"]
+    expected_precursor = measurement["precursor_mz"]
+    loaded_precursor = _parse_float(metadata.get("precursor_mz"))
+    if (
+        expected_precursor is None
+        or loaded_precursor is None
+        or float(loaded_precursor) != float(expected_precursor)
+    ):
+        errors.append(
+            _issue(
+                "search_input_measurement_mismatch",
+                f"Search precursor m/z for {uid} differs from record",
+                record_uid=uid,
+            )
+        )
+    expected_adduct = measurement["adduct"]
+    loaded_adduct = _scalar_value(metadata.get("adduct"))
+    if expected_adduct is None:
+        if loaded_adduct not in (None, ""):
+            errors.append(
+                _issue(
+                    "search_input_measurement_mismatch",
+                    f"Search metadata invents an adduct for {uid}",
+                    record_uid=uid,
+                )
+            )
+    elif str(loaded_adduct) != str(expected_adduct):
+        errors.append(
+            _issue(
+                "search_input_measurement_mismatch",
+                f"Search adduct for {uid} differs from record",
+                record_uid=uid,
+            )
+        )
+    expected_charge = measurement["charge"]
+    loaded_charge = _parse_int(metadata.get("charge"))
+    if expected_charge is None:
+        if loaded_charge is not None:
+            errors.append(
+                _issue(
+                    "search_input_measurement_mismatch",
+                    f"Search metadata invents a charge for {uid}",
+                    record_uid=uid,
+                )
+            )
+    elif loaded_charge != expected_charge:
+        errors.append(
+            _issue(
+                "search_input_measurement_mismatch",
+                f"Search charge for {uid} differs from record",
+                record_uid=uid,
+            )
+        )
+    expected_polarity = measurement["polarity"]
+    loaded_polarity = _scalar_value(metadata.get("ionmode"))
+    if expected_polarity == "unknown":
+        if str(loaded_polarity or "").lower() not in ("", "unknown"):
+            errors.append(
+                _issue(
+                    "search_input_measurement_mismatch",
+                    f"Search metadata invents polarity for {uid}",
+                    record_uid=uid,
+                )
+            )
+    elif str(loaded_polarity or "").lower() != expected_polarity:
+        errors.append(
+            _issue(
+                "search_input_measurement_mismatch",
+                f"Search polarity for {uid} differs from record",
+                record_uid=uid,
+            )
+        )
+    for record_field, metadata_key in (
+        ("instrument_model", "instrument"),
+        ("collision_energy_original", "collision_energy"),
+    ):
+        expected_text = measurement[record_field]
+        loaded_text = _scalar_value(metadata.get(metadata_key))
+        if expected_text is None:
+            if loaded_text not in (None, ""):
+                errors.append(
+                    _issue(
+                        "search_input_measurement_mismatch",
+                        f"Search metadata invents {metadata_key} for {uid}",
+                        record_uid=uid,
+                    )
+                )
+        elif str(loaded_text) != str(expected_text):
+            errors.append(
+                _issue(
+                    "search_input_measurement_mismatch",
+                    f"Search {metadata_key} for {uid} differs from record",
+                    record_uid=uid,
+                )
+            )
+    source_accession = record["source"]["accession"]
+    loaded_accession = _scalar_value(metadata.get("source_accession"))
+    if query:
+        if loaded_accession not in (None, ""):
+            errors.append(
+                _issue(
+                    "query_search_answer_leakage",
+                    f"Query search spectrum {uid} contains source_accession",
+                    record_uid=uid,
+                )
+            )
+        for key in sorted(QUERY_FORBIDDEN_METADATA_KEYS):
+            if key in metadata:
+                errors.append(
+                    _issue(
+                        "query_search_answer_leakage",
+                        f"Query search spectrum {uid} contains forbidden field {key!r}",
+                        record_uid=uid,
+                    )
+                )
+        compound_name = metadata.get("compound_name")
+        if compound_name not in (None, uid):
+            errors.append(
+                _issue(
+                    "query_search_answer_leakage",
+                    f"Query search spectrum {uid} exposes compound_name",
+                    record_uid=uid,
+                )
+            )
+        identity = record["chemical_identity"]
+        answer_tokens = {
+            str(value)
+            for value in (
+                source_accession,
+                identity["structure_key"],
+                identity["original_inchikey"],
+                identity["standardized_inchikey"],
+                identity["connectivity_key"],
+            )
+            if value not in (None, "") and str(value) != uid
+        }
+        for key, value in metadata.items():
+            for token in answer_tokens:
+                if token in str(value):
+                    errors.append(
+                        _issue(
+                            "query_search_answer_leakage",
+                            f"Query search spectrum {uid} field {key!r} contains "
+                            "an answer-bearing identity token",
+                            record_uid=uid,
+                        )
+                    )
+    else:
+        if source_accession is not None and str(loaded_accession) != str(
+            source_accession
+        ):
+            errors.append(
+                _issue(
+                    "reference_search_provenance_missing",
+                    f"Reference search spectrum {uid} does not retain source accession",
+                    record_uid=uid,
+                )
+            )
+        standardized = record["chemical_identity"]["standardized_inchikey"]
+        loaded_inchikey = _scalar_value(metadata.get("inchikey"))
+        if standardized is not None and str(loaded_inchikey) != str(standardized):
+            errors.append(
+                _issue(
+                    "reference_search_provenance_missing",
+                    f"Reference search spectrum {uid} does not retain InChIKey",
+                    record_uid=uid,
+                )
+            )
+
+
+def _load_search_spectra(
+    path: Path, label: str, errors: list[dict[str, Any]]
+) -> list[Any]:
+    """Parse a frozen search input using the production raw loader."""
+    from MassFlow import io
+
+    try:
+        spectra = list(io.load_spectra(path))
+    except Exception as error:  # invalid search inputs are validation failures
+        errors.append(
+            _issue(
+                "search_input_parse_error",
+                f"Cannot parse {label} search input {path.name}: {error}",
+            )
+        )
+        return []
+    if not spectra:
+        errors.append(
+            _issue(
+                "search_input_empty",
+                f"Frozen search input {path.name} contains no spectra",
+            )
+        )
+    return spectra
+
+
+def _check_search_inputs(
+    root: Path,
+    by_kind: dict[str, list[dict[str, Any]]],
+    records: dict[str, dict[str, Any]],
+    membership: dict[str, set[str]],
+    variants: set[str],
+    errors: list[dict[str, Any]],
+) -> dict[str, int]:
+    """Verify frozen query/library files, IDs, metadata and variant membership."""
+    derivative_assets = by_kind.get("derivative", [])
+    paths: dict[str, Path] = {}
+    for filename in (
+        "queries.mgf",
+        *(f"library-{variant}.msp" for variant in sorted(variants)),
+    ):
+        matches = [
+            asset
+            for asset in derivative_assets
+            if Path(str(asset["local_path"])).name == filename
+        ]
+        if not matches:
+            errors.append(
+                _issue(
+                    "missing_search_input",
+                    f"Frozen manifest needs derivative asset {filename}",
+                )
+            )
+            continue
+        if len(matches) != 1:
+            errors.append(
+                _issue(
+                    "ambiguous_search_input",
+                    f"Frozen manifest repeats derivative asset {filename}",
+                )
+            )
+        resolved = _resolve_inside(root, str(matches[0]["local_path"]))
+        if resolved is None or not resolved.is_file():
+            errors.append(
+                _issue(
+                    "missing_search_input",
+                    f"Frozen search input file is missing: {filename}",
+                )
+            )
+            continue
+        paths[filename] = resolved
+    expected_queries = {
+        uid
+        for uid, record in records.items()
+        if record["selection"]["disposition"] == "eligible"
+        and "query" in record["selection"]["roles"]
+    }
+    counts: dict[str, int] = {}
+    if "queries.mgf" in paths:
+        spectra = _load_search_spectra(paths["queries.mgf"], "query", errors)
+        seen: set[str] = set()
+        for spectrum in spectra:
+            identifier = str(spectrum.get("id") or "")
+            if identifier in seen:
+                errors.append(
+                    _issue(
+                        "duplicate_search_input_id",
+                        f"Query search input repeats id {identifier!r}",
+                    )
+                )
+                continue
+            seen.add(identifier)
+            record = records.get(identifier)
+            if record is None or identifier not in expected_queries:
+                errors.append(
+                    _issue(
+                        "unexpected_query_search_record",
+                        f"Query search input contains unexpected id {identifier!r}",
+                    )
+                )
+                continue
+            _check_search_spectrum_metadata(spectrum, record, query=True, errors=errors)
+        for missing in sorted(expected_queries - seen):
+            errors.append(
+                _issue(
+                    "missing_query_search_record",
+                    f"Query search input omits eligible query {missing}",
+                    record_uid=missing,
+                )
+            )
+        counts["queries"] = len(spectra)
+    for variant in sorted(variants):
+        filename = f"library-{variant}.msp"
+        if filename not in paths:
+            continue
+        expected_references = {
+            uid
+            for uid, record in records.items()
+            if record["selection"]["disposition"] == "eligible"
+            and "reference" in record["selection"]["roles"]
+            and variant in membership.get(uid, set())
+        }
+        spectra = _load_search_spectra(paths[filename], f"library {variant}", errors)
+        seen = set()
+        for spectrum in spectra:
+            identifier = str(spectrum.get("id") or "")
+            if identifier in seen:
+                errors.append(
+                    _issue(
+                        "duplicate_search_input_id",
+                        f"Library {variant} search input repeats id {identifier!r}",
+                    )
+                )
+                continue
+            seen.add(identifier)
+            record = records.get(identifier)
+            if record is None or identifier not in expected_references:
+                errors.append(
+                    _issue(
+                        "unexpected_library_search_record",
+                        f"Library {variant} contains unexpected record id {identifier!r}",
+                    )
+                )
+                continue
+            _check_search_spectrum_metadata(
+                spectrum, record, query=False, errors=errors
+            )
+        for missing in sorted(expected_references - seen):
+            errors.append(
+                _issue(
+                    "missing_library_search_record",
+                    f"Library {variant} omits frozen reference {missing}",
+                    record_uid=missing,
+                )
+            )
+        counts[f"library_{variant}"] = len(spectra)
+    return counts
+
+
 def validate_dataset(
     dataset_directory: Path,
     *,
     expected_manifest_sha256: str | None = None,
+    require_search_inputs: bool = True,
 ) -> dict[str, Any]:
     """Validate a frozen dataset directory against schema and semantic contracts.
 
@@ -1489,6 +2048,8 @@ def validate_dataset(
         sidecar ledgers.
     expected_manifest_sha256 : str or None
         Optional independently recorded canonical manifest digest.
+    require_search_inputs : bool, default True
+        Also parse and bind the frozen query/library search files to the ledger.
 
     Returns
     -------
@@ -1638,8 +2199,10 @@ def validate_dataset(
             if path is not None
             else []
         )
+    search_counts: dict[str, int] = {}
     if records:
         _check_record_references(records, assets_by_id, errors)
+        _check_primary_measurements(records, errors)
         _check_structures_and_adjudication(records, sidecar_rows["structures"], errors)
         _check_acquisitions(records, sidecar_rows["acquisitions"], errors)
         _check_duplicates(records, sidecar_rows["duplicates"], errors)
@@ -1658,6 +2221,15 @@ def validate_dataset(
                     f"Private labels cover {label_count} queries, selection has "
                     f"{eligible_query_count}",
                 )
+            )
+        if require_search_inputs:
+            search_counts = _check_search_inputs(
+                root,
+                by_kind,
+                records,
+                membership,
+                variants,
+                errors,
             )
     counts = {
         "records": len(records),
@@ -1689,6 +2261,7 @@ def validate_dataset(
             and "reference" in record.get("selection", {}).get("roles", [])
         ),
         "labels": len(sidecar_rows["labels"]),
+        **{f"search_{key}": value for key, value in search_counts.items()},
     }
     return {
         "valid": not errors,
@@ -1704,14 +2277,117 @@ def require_valid_dataset(
     dataset_directory: Path,
     *,
     expected_manifest_sha256: str | None = None,
+    require_search_inputs: bool = True,
 ) -> dict[str, Any]:
     """Validate a frozen dataset and raise :class:`DatasetValidationError` if invalid."""
     report = validate_dataset(
-        dataset_directory, expected_manifest_sha256=expected_manifest_sha256
+        dataset_directory,
+        expected_manifest_sha256=expected_manifest_sha256,
+        require_search_inputs=require_search_inputs,
     )
     if not report["valid"]:
         raise DatasetValidationError(report)
     return report
+
+
+def load_validated_dataset_bundle(
+    dataset_directory: Path,
+    *,
+    expected_manifest_sha256: str | None = None,
+) -> dict[str, Any]:
+    """Validate and return the frozen ledger, sidecars and parsed search inputs."""
+    report = require_valid_dataset(
+        dataset_directory,
+        expected_manifest_sha256=expected_manifest_sha256,
+        require_search_inputs=True,
+    )
+    root = dataset_directory.resolve()
+    errors: list[dict[str, Any]] = []
+    manifest = _strict_json_loads(
+        (root / "manifest.json").read_text(encoding="utf-8"),
+        source=str(root / "manifest.json"),
+    )
+    assets_by_id, by_kind = _assets_by_id(manifest["assets"], root, errors)
+    ledger_path = _resolve_inside(root, str(manifest["record_ledger"]["path"]))
+    if ledger_path is None:
+        raise DatasetValidationError(
+            {"errors": [_issue("missing_record_ledger_file", "Ledger escape")]}
+        )
+    records = {
+        str(row["record_uid"]): row
+        for row in _load_jsonl(ledger_path, errors, "invalid_record_jsonl")
+    }
+    selection_path = _required_asset_path(
+        root, by_kind, "selection", "selection.jsonl", errors
+    )
+    labels_path = _required_asset_path(
+        root, by_kind, "labels", "labels.private.jsonl", errors
+    )
+    if selection_path is None or labels_path is None:
+        raise DatasetValidationError({"errors": errors})
+    selection_rows = _load_jsonl(selection_path, errors, "invalid_selection_jsonl")
+    membership: dict[str, set[str]] = {}
+    variants: set[str] = set()
+    for row in selection_rows:
+        if row.get("kind") != "record":
+            continue
+        included = {str(item) for item in row.get("included_in_libraries", [])}
+        membership[str(row["record_uid"])] = included
+        variants.update(included)
+    label_rows = _load_jsonl(labels_path, errors, "invalid_labels_jsonl")
+    labels = {str(row["query_uid"]): row for row in label_rows}
+    derivative_assets = by_kind.get("derivative", [])
+
+    def _search_path(filename: str) -> Path:
+        matches = [
+            asset
+            for asset in derivative_assets
+            if Path(str(asset["local_path"])).name == filename
+        ]
+        if len(matches) != 1:
+            errors.append(
+                _issue(
+                    "missing_search_input",
+                    f"Cannot locate validated frozen input {filename}",
+                )
+            )
+            return root / filename
+        resolved = _resolve_inside(root, str(matches[0]["local_path"]))
+        if resolved is None:
+            errors.append(
+                _issue(
+                    "missing_search_input",
+                    f"Frozen input escapes dataset root: {filename}",
+                )
+            )
+            return root / filename
+        return resolved
+
+    query_path = _search_path("queries.mgf")
+    query_spectra = _load_search_spectra(query_path, "query", errors)
+    libraries: dict[str, list[Any]] = {}
+    library_paths: dict[str, Path] = {}
+    for variant in sorted(variants):
+        path = _search_path(f"library-{variant}.msp")
+        library_paths[variant] = path
+        libraries[variant] = _load_search_spectra(path, f"library {variant}", errors)
+    if errors:
+        report["errors"] = errors
+        report["valid"] = False
+        raise DatasetValidationError(report)
+    return {
+        "report": report,
+        "manifest": manifest,
+        "assets_by_id": assets_by_id,
+        "records": records,
+        "membership": membership,
+        "variants": variants,
+        "labels": labels,
+        "query_path": query_path,
+        "library_paths": library_paths,
+        "query_spectra": query_spectra,
+        "libraries": libraries,
+    }
 
 
 def main() -> None:
