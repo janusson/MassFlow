@@ -97,7 +97,7 @@ uv run massflow init --output my_config.yaml
 uv run massflow config-wizard
 ```
 
-Open `my_config.yaml` in your favorite text editor. It is pre-populated with standard `matchms` processing filters and the classical `cosine` similarity algorithm.
+Open `my_config.yaml` in your favorite text editor. It is pre-populated with standard `matchms` processing filters and the default `modified_cosine` similarity algorithm. The example below sets `algorithm: "cosine"` explicitly when precursor-gated identity search is preferred.
 
 Update the `input` block to point to your files:
 
