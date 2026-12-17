@@ -24,10 +24,11 @@ it deliberately cannot qualify as a frozen benchmark.
 | `conversions.jsonl` | Parent/derivative hashes, converter/version/options, field mapping, units, rounding and rejected records |
 
 The dataset schema checks types and local constraints; it does not establish rights,
-truth, independence or referential integrity. A future manifest validator must
-implement the semantic checks below. A schema-valid freeze alone is not scientific
-validation. The entire selection population and excluded records must be auditable,
-not just the successful final inputs.
+truth, independence or referential integrity. The offline semantic validator
+(`scripts/validation_benchmark/dataset_validation.py`) implements the mechanical
+checks below; a schema-valid freeze alone is not scientific validation. The entire
+selection population and excluded records must be auditable, not just the
+successful final inputs.
 
 ## Record row fields
 
@@ -84,6 +85,78 @@ Hash equality is sufficient to flag duplication, not to prove chemical identity.
    verify peak arrays, record identity, adduct/charge, CE and instrument/source fields.
 8. Freeze requires completed protocol/identity-policy/split-policy hashes, immutable
    source versions and a clean harness version. An empty draft must fail promotion.
+
+## Semantic validator sidecar contract
+
+`scripts/validation_benchmark/dataset_validation.py` validates an already
+frozen dataset directory offline. It checks the existing manifest and record
+JSON schemas, then verifies assets, references, reconciled counts, leakage,
+truth presence/absence and explicit rights/adjudication states. A schema-valid
+file is not accepted as scientific evidence by itself, and a non-frozen draft
+cannot pass.
+
+The manifest must reference one asset of each kind `structures`,
+`acquisitions`, `duplicates`, `selection`, `licenses` and `labels`, each with
+the matching fixed filename below. Every asset, including the source asset,
+must exist inside the dataset directory with the declared byte length and
+SHA-256. `record_ledger.path` must contain `records.jsonl` (rows conform to
+[the record schema](record.schema.json)) and match its recorded hash/count.
+
+| Sidecar | Row contract |
+| --- | --- |
+| `structures.jsonl` | One row per record with the record's chemical-identity fields plus `adjudication` (`status` `adjudicated`/`unresolved`, `adjudicator`, `method`, `evidence`). Primary query/reference and verified-standard rows require an explicit adjudicated state; a full key or populated metadata cannot satisfy it. |
+| `acquisitions.jsonl` | One row per `acquisition_group_id` with `record_uids`, `raw_file_sha256`, laboratory/instrument/method and `independence_evidence`; members and record lineage must agree. Primary records require a group and lineage evidence. |
+| `duplicates.jsonl` | One row per `duplicate_component_id` with `record_uids`, `rule_id`, `rule_version`, `evidence`, `decision` (`retained`/`excluded`) and adjudication; component membership must match records and an excluded component cannot contain an eligible record. |
+| `selection.jsonl` | One `kind: "inventory"` row with `counts` (`imported`, `eligible`, `excluded`, `challenge`, `queries_selected`) and `recorded_at`, plus one `kind: "record"` row per record with unique `selection_rank`, matching `split`, `recorded_at`, `exclusion_reason` and `included_in_libraries`. Counts must reconcile with dispositions and labelled queries. |
+| `licenses.jsonl` | One row per record with authors, license identifier/text locator, attribution, evidence URLs, `access` and `redistribute`; values must agree with the record's rights block. A frozen redistributable dataset requires `allowed`/`available` with evidence. |
+| `labels.private.jsonl` | One row per eligible query with `full_inchikey`, `connectivity_key`, `truth_present_by_library` (boolean for every library variant), `independent_reference_record_uids` and adjudication (`adjudicated`, explicit adjudicator and evidence). Present variants require a matching reference with verified independent acquisition/lineage; absent variants must contain no connectivity-equivalent reference. |
+
+Development/test query records must not share structure, connectivity,
+acquisition group, raw-file hash or duplicate-component identity. Reference
+records entering any library variant must not share a query acquisition group,
+raw-file hash or duplicate component. Library variants come from the
+`included_in_libraries` union; `L0` (truth present) and `L50` (connectivity
+truth removed for the assigned test groups) are the proposed MVB-1 variants.
+
+Primary query/reference records must also satisfy the frozen MVB-1 measurement
+domain: experimental positive ESI MS2, centroid peak list, `[M+H]+` singly
+protonated charge, positive finite precursor, known analyzer/instrument and
+collision-energy unit, and valid full/connectivity keys. The manifest must
+declare derivative assets named `queries.mgf` and `library-<variant>.msp` for
+every library variant. Their exact parsed record IDs must match the labelled
+eligible queries and the `included_in_libraries` reference membership;
+reference spectra retain source accession and InChIKey metadata, query spectra
+must not expose answer-bearing chemical fields, and reopened peaks must match
+declared float64 peak count and raw SHA-256 under the
+`sorted-float64-mz-intensity-le-v1` policy. Measurement fields are bound to the
+record ledger.
+
+The execution command for a frozen MVB-1 dataset validates the entire directory
+(including search inputs) and hands only those pinned files to production
+(`runner run-frozen`, which also verifies independent manifest and parameter
+digests). The legacy `runner run` path remains the separate MassBank diagnostic
+and does not accept the new frozen-dataset contract.
+
+Run the offline validator before any scoring:
+
+```sh
+uv run python -m scripts.validation_benchmark.dataset_validation \
+  --dataset /path/to/frozen-mvb1 \
+  --manifest-sha256 <independently-pinned-canonical-manifest-digest>
+```
+
+It exits nonzero and emits structured errors on any failure. Passing this
+validator establishes dataset integrity mechanics, not scientific validity,
+label truth or adjudication quality. Approved MVB-1 scoring is executed with:
+
+```sh
+uv run python -m scripts.validation_benchmark.runner run-frozen \
+  --dataset /path/to/frozen-mvb1 \
+  --manifest-sha256 <frozen-manifest-digest> \
+  --parameters /path/to/parameters.json \
+  --parameters-sha256 <frozen-parameters-digest> \
+  --output <new-run-directory>
+```
 
 ## Per-run artifacts and query accounting
 

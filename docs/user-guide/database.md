@@ -139,7 +139,7 @@ Details of the contract:
     ```
 
     Repair is idempotent. It may change duplicate internal IDs; preserve a copy of the store and review source provenance before repair.
-*   **Hybrid storage limitation.** The SQLite metadata rows and their Zarr references roll back together, so existing and retried records remain logically readable. Peak arrays appended before a failure are not transactionally removed; they remain unreachable trailing storage and later valid appends use later indices. This is not physical atomicity, and storage is not reclaimed automatically. Pure Zarr is not covered.
+*   **Hybrid storage limitation.** The SQLite metadata rows and their Zarr references roll back together, so existing and retried records remain logically readable. Peak arrays appended before a failure are not transactionally removed; they remain unreachable trailing storage and later valid appends use later indices. This is not physical atomicity, and storage is not reclaimed automatically. Pure Zarr is not covered in the qualified stable contract. For `db merge` to experimental Zarr or hybrid output, there is no staged publication: records may be appended directly to the destination before a later failure, and an existing experimental destination can be partially modified. SQLite output is the qualified staged/atomic merge path; do not infer its failure semantics for experimental backends.
 
 ---
 

@@ -428,10 +428,25 @@ def audit_leakage(queries: list[Record], library: list[Record]) -> dict[str, Any
     scorer = CosineGreedy(tolerance=0.005)
     masses = np.asarray([r.precursor_mz for r in library], dtype=np.float64)
     for query in queries:
-        exact.extend(
-            {"query_accession": query.accession, "reference_accession": accession}
-            for accession in hashes.get(peak_hash(query), [])
-        )
+        for accession in hashes.get(peak_hash(query), []):
+            reference = next(
+                candidate for candidate in library if candidate.accession == accession
+            )
+            query_lab = query.metadata.get("laboratory")
+            reference_lab = reference.metadata.get("laboratory")
+            exact.append(
+                {
+                    "query_accession": query.accession,
+                    "reference_accession": accession,
+                    "query_laboratory": query_lab,
+                    "reference_laboratory": reference_lab,
+                    "independence": (
+                        "different_declared_laboratories_no_raw_scan_link"
+                        if query_lab != reference_lab
+                        else "same_declared_laboratory_requires_review"
+                    ),
+                }
+            )
         # Vectorized precursor screening limits this audit to plausible copied spectra.
         positions = np.flatnonzero(
             np.abs(masses - query.precursor_mz) / masses * 1e6 <= 5.0
@@ -445,13 +460,21 @@ def audit_leakage(queries: list[Record], library: list[Record]) -> dict[str, Any
                 and int(value["matches"]) >= 0.9 * len(query.mz)
                 and int(value["matches"]) >= 0.9 * len(reference.mz)
             ):
+                query_lab = query.metadata.get("laboratory")
+                reference_lab = reference.metadata.get("laboratory")
                 near.append(
                     {
                         "query_accession": query.accession,
                         "reference_accession": reference.accession,
+                        "query_laboratory": query_lab,
+                        "reference_laboratory": reference_lab,
                         "score": float(value["score"]),
                         "matched_peaks": int(value["matches"]),
-                        "independence": "different_declared_laboratories_no_raw_scan_link",
+                        "independence": (
+                            "different_declared_laboratories_no_raw_scan_link"
+                            if query_lab != reference_lab
+                            else "same_declared_laboratory_requires_review"
+                        ),
                     }
                 )
     return {
