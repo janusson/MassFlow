@@ -277,6 +277,10 @@ class RawFileLibraryStore(SpectralStore):
                     ],
                     dtype=object,
                 )
+            elif field == "category":
+                result[field] = np.asarray(
+                    [str(s.get("category", "raw")) for s in spectra], dtype=object
+                )
             else:
                 result[field] = np.asarray(
                     [str(s.get(field) or "") for s in spectra], dtype=object

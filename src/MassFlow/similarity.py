@@ -310,6 +310,13 @@ def _combine_scoring_failure_summaries(
     return merged
 
 
+def _extend_degraded_flags(target: list[str], engine: Any) -> None:
+    """Copy unique degradation flags reported by a wrapped engine."""
+    for flag in getattr(engine, "degraded_mode_flags", []) or []:
+        if flag not in target:
+            target.append(str(flag))
+
+
 _SCORE_HISTOGRAM_EDGES = np.linspace(0.0, 1.0, 11, dtype=np.float64)
 
 
@@ -618,6 +625,18 @@ def _handle_lazy_reference_spectra(func):
             undefined_query_keys: set[int] = set()
             if hasattr(self, "_retrieval_diagnostics"):
                 self._retrieval_diagnostics = {}
+            if hasattr(self, "_degraded_flags"):
+                self._degraded_flags = []
+            if hasattr(self, "_decoy_diagnostics"):
+                self._decoy_diagnostics = {}
+            if hasattr(self, "_scoring_failures"):
+                self._scoring_failures = {}
+            if hasattr(self, "_scoring_candidate_pairs"):
+                self._scoring_candidate_pairs = 0
+            if hasattr(self, "_undefined_scoring_reference_keys"):
+                self._undefined_scoring_reference_keys = set()
+            if hasattr(self, "_undefined_scoring_query_keys"):
+                self._undefined_scoring_query_keys = set()
 
             # When chunking, pre-computed ref_precursor_mzs / ref_is_decoy
             # arrays are aligned with the *full* library, not individual chunks.
@@ -3040,7 +3059,19 @@ class SimilarityEngine:
                 f"query_spectra and reference_spectra must have the same length; "
                 f"got {len(query_spectra)} vs {len(reference_spectra)}"
             )
+        self._degraded_flags = []
+        self._decoy_diagnostics = {}
+        self._retrieval_diagnostics = {}
+        self._scoring_failures = {}
+        self._scoring_candidate_pairs = 0
+        self._undefined_scoring_reference_keys = set()
+        self._undefined_scoring_query_keys = set()
         scores = np.full(len(query_spectra), np.nan, dtype=np.float64)
+        combined_flags: list[str] = []
+        failure_records: list[dict[str, Any]] = []
+        total_candidate_pairs = 0
+        undefined_reference_keys: set[int] = set()
+        undefined_query_keys: set[int] = set()
         for i, (q, r) in enumerate(zip(query_spectra, reference_spectra)):
             results = self.search(
                 query_spectra=[q],
@@ -3051,6 +3082,37 @@ class SimilarityEngine:
             )
             if results:
                 scores[i] = float(results[0]["score"])
+            total_candidate_pairs += int(getattr(self, "_scoring_candidate_pairs", 0))
+            for flag in self.degraded_mode_flags:
+                if flag not in combined_flags:
+                    combined_flags.append(flag)
+            scoring_failures = dict(getattr(self, "_scoring_failures", {}) or {})
+            if scoring_failures:
+                failure_records.append(scoring_failures)
+                undefined_reference_keys.update(
+                    getattr(self, "_undefined_scoring_reference_keys", set()) or set()
+                )
+                undefined_query_keys.update(
+                    getattr(self, "_undefined_scoring_query_keys", set()) or set()
+                )
+        self._degraded_flags = combined_flags
+        merged_failures: dict[str, Any] = {}
+        if failure_records:
+            merged_failures = _combine_scoring_failure_summaries(
+                failure_records,
+                candidate_pairs=total_candidate_pairs,
+                undefined_reference_spectra=len(undefined_reference_keys),
+                undefined_query_spectra=len(undefined_query_keys),
+            )
+            self._scoring_failures = merged_failures
+            self._undefined_scoring_reference_keys = undefined_reference_keys
+            self._undefined_scoring_query_keys = undefined_query_keys
+        else:
+            self._scoring_failures = {}
+            self._undefined_scoring_reference_keys = set()
+            self._undefined_scoring_query_keys = set()
+        if self.config.collect_retrieval_diagnostics and merged_failures:
+            self._retrieval_diagnostics["scoring_failures"] = dict(merged_failures)
         return scores
 
     def load_model(self, model_path: str | Path) -> None:
@@ -3184,6 +3246,9 @@ class _MLEngineBase(MLEngineProtocol):
                 f"got {len(query_spectra)} vs {len(reference_spectra)}"
             )
         scores = np.full(len(query_spectra), np.nan, dtype=np.float64)
+        combined_flags: list[str] = []
+        if hasattr(self, "_degraded_flags"):
+            self._degraded_flags = []
         for i, (q, r) in enumerate(zip(query_spectra, reference_spectra)):
             results = self.search(
                 query_spectra=[q],
@@ -3194,6 +3259,9 @@ class _MLEngineBase(MLEngineProtocol):
             )
             if results:
                 scores[i] = float(results[0]["score"])
+            _extend_degraded_flags(combined_flags, self)
+        if hasattr(self, "_degraded_flags"):
+            self._degraded_flags = combined_flags
         return scores
 
     def load_model(self, model_path: str | Path) -> None:
@@ -3421,7 +3489,9 @@ class ConsensusEngine(_MLEngineBase):
         Values: ``consensus_subengine_failed:<algo>`` for each sub-engine
         that raised during the last search, and
         ``consensus_all_subengines_failed`` when every sub-engine failed and
-        the engine fell back to modified_cosine.
+        the engine fell back to modified_cosine. Degradation flags reported
+        by participating sub-engines and any fallback engine (for example
+        ``cosine_undefined_pairs``) are propagated unchanged.
         """
         return list(self._degraded_flags)
 
@@ -3497,6 +3567,9 @@ class ConsensusEngine(_MLEngineBase):
         List[SearchResult]
             Aggregated and weighted consensus results.
         """
+        # Reset before the empty-input short-circuit so failed searches never
+        # leak their degradation state into a later call.
+        self._degraded_flags = []
         if not query_spectra or not reference_spectra:
             return []
 
@@ -3505,15 +3578,13 @@ class ConsensusEngine(_MLEngineBase):
         cutoff = min_score if min_score is not None else self.config.min_score
         min_engines = self.config.consensus_min_engines
 
-        # Reset the per-search degradation record.
-        self._degraded_flags = []
-
         if not self._sub_engines:
             logger.warning(
                 "Consensus has no sub-engines; falling back to modified_cosine."
             )
             self._degraded_flags.append("consensus_all_subengines_failed")
-            return self._get_fallback_engine().search(
+            fallback = self._get_fallback_engine()
+            fallback_results = fallback.search(
                 query_spectra=query_spectra,
                 reference_spectra=ref_list,
                 min_score=cutoff,
@@ -3524,6 +3595,8 @@ class ConsensusEngine(_MLEngineBase):
                 decoy_min_relative_intensity=decoy_min_relative_intensity,
                 decoy_mz_shift_da=decoy_mz_shift_da,
             )
+            _extend_degraded_flags(self._degraded_flags, fallback)
+            return fallback_results
 
         # ------------------------------------------------------------------
         # Phase 1: run every available sub-engine and collect raw results
@@ -3546,6 +3619,7 @@ class ConsensusEngine(_MLEngineBase):
                     decoy_min_relative_intensity=decoy_min_relative_intensity,
                     decoy_mz_shift_da=decoy_mz_shift_da,
                 )
+                _extend_degraded_flags(self._degraded_flags, engine)
                 engine_results.append((algo, weight, raw))
                 logger.debug("Sub-engine '%s' returned %d raw results.", algo, len(raw))
             except Exception as exc:
@@ -3565,7 +3639,8 @@ class ConsensusEngine(_MLEngineBase):
                     ", ".join(failed_algos),
                 )
                 self._degraded_flags.append("consensus_all_subengines_failed")
-                return self._get_fallback_engine().search(
+                fallback = self._get_fallback_engine()
+                fallback_results = fallback.search(
                     query_spectra=query_spectra,
                     reference_spectra=ref_list,
                     min_score=cutoff,
@@ -3576,6 +3651,8 @@ class ConsensusEngine(_MLEngineBase):
                     decoy_min_relative_intensity=decoy_min_relative_intensity,
                     decoy_mz_shift_da=decoy_mz_shift_da,
                 )
+                _extend_degraded_flags(self._degraded_flags, fallback)
+                return fallback_results
             return []
 
         # ------------------------------------------------------------------
@@ -3783,7 +3860,9 @@ class CascadeEngine(_MLEngineBase):
         Values: ``cascade_stage_failed:<algo>`` per stage that raised,
         ``cascade_hnsw_failed`` when HNSW candidate retrieval failed, and
         ``cascade_fallback`` when the engine fell back to classical
-        modified_cosine scoring.
+        modified_cosine scoring. Degradation flags reported by stages and
+        any fallback engine (for example ``cosine_undefined_pairs``) are
+        propagated unchanged.
         """
         return list(self._degraded_flags)
 
@@ -3831,7 +3910,8 @@ class CascadeEngine(_MLEngineBase):
         # Decoys (when requested) are already part of ``ref_list``: they were
         # appended before the cascade stages, so the fallback must not
         # generate a second decoy set.
-        results = self._get_fallback_engine().search(
+        fallback = self._get_fallback_engine()
+        results = fallback.search(
             query_spectra=query_spectra,
             reference_spectra=ref_list,
             min_score=threshold,
@@ -3842,6 +3922,7 @@ class CascadeEngine(_MLEngineBase):
             decoy_min_relative_intensity=decoy_min_relative_intensity,
             decoy_mz_shift_da=decoy_mz_shift_da,
         )
+        _extend_degraded_flags(self._degraded_flags, fallback)
         return results
 
     # ------------------------------------------------------------------
@@ -4013,6 +4094,9 @@ class CascadeEngine(_MLEngineBase):
         List[SearchResult]
             Final-stage results after cascaded filtering.
         """
+        # Reset before the empty-input short-circuit so failed searches never
+        # leak their degradation state into a later call.
+        self._degraded_flags = []
         if not query_spectra or not reference_spectra:
             return []
 
@@ -4022,9 +4106,6 @@ class CascadeEngine(_MLEngineBase):
         upper_bound = (
             min_score if min_score is not None else self.config.cascade_upper_bound
         )
-
-        # Reset the per-search degradation record.
-        self._degraded_flags = []
 
         # Decoys participate in the cascade exactly like targets: they are
         # generated ONCE here and then winnowed by the same stages. The
@@ -4163,6 +4244,7 @@ class CascadeEngine(_MLEngineBase):
                     algo,
                     exc,
                 )
+                _extend_degraded_flags(self._degraded_flags, engine)
                 self._degraded_flags.append(f"cascade_stage_failed:{algo}")
                 # A failed stage means the cascade cannot continue filtering.
                 # Fall back to classical modified_cosine scoring over the
@@ -4181,6 +4263,7 @@ class CascadeEngine(_MLEngineBase):
                     decoy_mz_shift_da,
                 )
 
+            _extend_degraded_flags(self._degraded_flags, engine)
             if is_last:
                 # Final stage: these are the results to return (after
                 # applying top_n), restricted to pairs every earlier stage
@@ -4265,10 +4348,13 @@ class CascadeEngine(_MLEngineBase):
 
         Uses the last cascade stage for batch scoring.
         """
+        self._degraded_flags = []
         if not self._stages:
             return np.full(len(query_spectra), np.nan, dtype=np.float64)
         _, last_engine = self._stages[-1]
-        return last_engine.batch_score(query_spectra, reference_spectra)
+        scores = last_engine.batch_score(query_spectra, reference_spectra)
+        _extend_degraded_flags(self._degraded_flags, last_engine)
+        return scores
 
     def load_model(self, model_path: str | Path) -> None:
         """Load model weights for all cascade stages.
@@ -4327,7 +4413,8 @@ class MLRouter:
 
         Value: ``routing_hard_fallback:<engine>`` when the hard (ML) engine
         failed or timed out and the batch was re-run with the configured
-        classical fallback engine.
+        classical fallback engine. Degradation flags reported by the easy,
+        hard, and fallback engines are propagated unchanged.
         """
         return list(self._degraded_flags)
 
@@ -4542,6 +4629,7 @@ class MLRouter:
                 decoy_min_relative_intensity=decoy_min_relative_intensity,
                 decoy_mz_shift_da=decoy_mz_shift_da,
             )
+            _extend_degraded_flags(self._degraded_flags, easy_engine)
             # Tag results with routing information
             for res in easy_results:
                 breakdown: dict[str, float | str] = dict(
@@ -4617,6 +4705,7 @@ class MLRouter:
             with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
                 future = executor.submit(_hard_search)
                 results = future.result(timeout=timeout)
+            _extend_degraded_flags(self._degraded_flags, hard_engine)
             logger.info(
                 "Hard engine completed successfully (%d results).", len(results)
             )
@@ -4655,6 +4744,7 @@ class MLRouter:
             decoy_min_relative_intensity=decoy_min_relative_intensity,
             decoy_mz_shift_da=decoy_mz_shift_da,
         )
+        _extend_degraded_flags(self._degraded_flags, fallback)
         for res in fb_results:
             res["_fallback"] = True  # type: ignore[typeddict-unknown-key]
         logger.info(

@@ -618,6 +618,10 @@ def test_raw_file_batch_and_metadata_preserve_requested_order_and_duplicates(
         assert metadata["name"].dtype == object
         assert list(metadata["id"]) == [ids[2], ids[0], ids[2]]
 
+        categories = backend.metadata_query(["id", "category"], category=category)
+        assert categories["category"].dtype == object
+        assert list(categories["category"]) == [category] * len(ids)
+
         with pytest.raises(ValueError, match="Unknown metadata field"):
             backend.metadata_query(["nonexistent_field"])
     finally:

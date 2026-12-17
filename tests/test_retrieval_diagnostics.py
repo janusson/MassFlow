@@ -308,6 +308,144 @@ def test_lazy_library_merges_scoring_failures_and_flags(
     )
 
 
+@pytest.mark.parametrize("algorithm", ["cosine", "modified_cosine", "spectral_entropy"])
+def test_empty_reference_stream_clears_previous_search_diagnostics(
+    algorithm: str,
+) -> None:
+    query = _spectrum("query", 200.0)
+    good = _spectrum("good-ref", 200.0)
+    zero = Spectrum(
+        mz=np.asarray([100.0], dtype=np.float64),
+        intensities=np.asarray([0.0], dtype=np.float64),
+        metadata={"id": "zero", "precursor_mz": 200.0, "charge": 1},
+    )
+    engine = SimilarityEngine(
+        SimilarityConfig(
+            algorithm=algorithm,
+            min_score=0.0,
+            min_matched_peaks=0,
+            collect_retrieval_diagnostics=True,
+        )
+    )
+    engine.search([query], [good, zero], include_decoys=False)
+    assert f"{algorithm}_undefined_pairs" in engine.degraded_mode_flags
+
+    assert engine.search([query], iter([]), include_decoys=False) == []
+    assert engine.degraded_mode_flags == []
+    assert engine.retrieval_diagnostics == {}
+    assert engine.decoy_diagnostics == {}
+
+
+@pytest.mark.parametrize("algorithm", ["cosine", "modified_cosine"])
+def test_meta_engines_propagate_subengine_undefined_diagnostics(
+    algorithm: str,
+) -> None:
+    from MassFlow.similarity import CascadeEngine, ConsensusEngine
+
+    query = _spectrum("query", 200.0)
+    good = _spectrum("good-ref", 200.0)
+    zero = Spectrum(
+        mz=np.asarray([100.0], dtype=np.float64),
+        intensities=np.asarray([0.0], dtype=np.float64),
+        metadata={"id": "zero", "precursor_mz": 200.0, "charge": 1},
+    )
+    flag = f"{algorithm}_undefined_pairs"
+
+    consensus = ConsensusEngine(
+        SimilarityConfig(
+            algorithm="consensus",
+            min_score=0.0,
+            min_matched_peaks=0,
+            ms1_tolerance=1.0,
+            consensus_weights={algorithm: 1.0},
+        )
+    )
+    consensus_results = consensus.search([query], [good, zero], include_decoys=False)
+    assert [row["reference_id"] for row in consensus_results] == ["good-ref"]
+    assert flag in consensus.degraded_mode_flags
+    assert consensus.search([], []) == []
+    assert consensus.degraded_mode_flags == []
+
+    cascade = CascadeEngine(
+        SimilarityConfig(
+            algorithm="cascade",
+            min_score=0.0,
+            min_matched_peaks=0,
+            ms1_tolerance=1.0,
+            cascade_stages=[algorithm],
+            cascade_lower_bound=0.0,
+            cascade_upper_bound=0.0,
+        )
+    )
+    cascade_results = cascade.search([query], [good, zero], include_decoys=False)
+    assert [row["reference_id"] for row in cascade_results] == ["good-ref"]
+    assert flag in cascade.degraded_mode_flags
+    assert cascade.search([], []) == []
+    assert cascade.degraded_mode_flags == []
+
+
+def test_router_propagates_easy_engine_undefined_diagnostics() -> None:
+    from MassFlow.similarity import MLRouter
+
+    query = _spectrum("query", 200.0)
+    good = _spectrum("good-ref", 200.0)
+    zero = Spectrum(
+        mz=np.asarray([100.0], dtype=np.float64),
+        intensities=np.asarray([0.0], dtype=np.float64),
+        metadata={"id": "zero", "precursor_mz": 200.0, "charge": 1},
+    )
+    router = MLRouter(
+        SimilarityConfig(
+            algorithm="cosine",
+            min_score=0.0,
+            min_matched_peaks=0,
+            ms1_tolerance=1.0,
+            enable_routing=True,
+            routing_easy_engine="cosine",
+        )
+    )
+    results = router.route_and_search([query], [good, zero], include_decoys=False)
+    assert [row["reference_id"] for row in results] == ["good-ref"]
+    assert "cosine_undefined_pairs" in router.degraded_mode_flags
+    assert router.route_and_search([], [], include_decoys=False) == []
+    assert router.degraded_mode_flags == []
+
+
+@pytest.mark.parametrize("algorithm", ["cosine", "modified_cosine"])
+def test_batch_score_diagnostics_are_order_independent(algorithm: str) -> None:
+    query = _spectrum("query", 200.0)
+    good = _spectrum("good-ref", 200.0)
+    zero = Spectrum(
+        mz=np.asarray([100.0], dtype=np.float64),
+        intensities=np.asarray([0.0], dtype=np.float64),
+        metadata={"id": "zero", "precursor_mz": 200.0, "charge": 1},
+    )
+    config = SimilarityConfig(
+        algorithm=algorithm,
+        min_score=0.0,
+        min_matched_peaks=0,
+        ms1_tolerance=1.0,
+        collect_retrieval_diagnostics=True,
+    )
+    flag = f"{algorithm}_undefined_pairs"
+
+    forward_engine = SimilarityEngine(config)
+    forward_scores = forward_engine.batch_score([query, query], [good, zero])
+    assert forward_scores[0] > 0.0
+    assert np.isnan(forward_scores[1])
+    assert flag in forward_engine.degraded_mode_flags
+    forward_failures = forward_engine.retrieval_diagnostics["scoring_failures"]
+    assert forward_failures["candidate_pairs"] == 2
+    assert forward_failures["undefined_pairs"] == 1
+
+    reverse_engine = SimilarityEngine(config)
+    reverse_scores = reverse_engine.batch_score([query, query], [zero, good])
+    assert np.isnan(reverse_scores[0])
+    assert reverse_scores[1] > 0.0
+    assert reverse_engine.degraded_mode_flags == forward_engine.degraded_mode_flags
+    assert reverse_engine.retrieval_diagnostics["scoring_failures"] == forward_failures
+
+
 def test_typed_rejection_events_are_bounded_and_preserve_details(
     tmp_path: Path,
 ) -> None:
