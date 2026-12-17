@@ -177,6 +177,122 @@ def test_nonfinite_spectrum_is_counted_not_reported_as_zero_similarity():
         assert "spectral_entropy_undefined_pairs" in searched.degraded_mode_flags
 
 
+@pytest.mark.parametrize("algorithm", ["cosine", "modified_cosine"])
+@pytest.mark.parametrize("search_domain", ["identity", "hybrid"])
+def test_classical_undefined_reference_pairs_are_unscored_with_diagnostics(
+    algorithm, search_domain
+):
+    query = spectrum([100.0], [1.0], identifier="q", precursor_mz=300)
+    good = spectrum([100.0], [2.0], identifier="good", precursor_mz=300)
+    zero = spectrum([100.0], [0.0], identifier="zero", precursor_mz=300)
+    nonfinite = spectrum(
+        [100.0, np.inf], [1.0, 1.0], identifier="nonfinite", precursor_mz=300
+    )
+    searched = engine(
+        algorithm,
+        search_domain=search_domain,
+        min_score=0.0,
+        min_matched_peaks=0,
+        collect_retrieval_diagnostics=True,
+    )
+    results = searched.search([query], [good, zero, nonfinite], include_decoys=False)
+    assert [(row["reference_id"], row["score"]) for row in results] == [("good", 1.0)]
+    flag = f"{algorithm}_undefined_pairs"
+    assert flag in searched.degraded_mode_flags
+    failures = searched.retrieval_diagnostics["scoring_failures"]
+    assert failures["algorithm"] == algorithm
+    assert failures["candidate_pairs"] == 3
+    assert failures["undefined_pairs"] == 2
+    assert failures["undefined_reference_spectra"] == 2
+    assert failures["undefined_query_spectra"] == 0
+    assert failures["reasons"] == {
+        "no positive intensity": 1,
+        "non-finite m/z or intensity": 1,
+    }
+    assert failures["tolerance_da"] == pytest.approx(0.02)
+    target = searched.retrieval_diagnostics["queries"]["q"]["target"]
+    assert target["reference_pairs_total"] == 3
+    assert target["prefilter_pairs"] == 3
+    assert target["scored_pairs"] == 1
+    assert target["score_threshold_pass_pairs"] == 1
+    assert sum(target["score_distribution"]["counts"]) == 1
+
+
+@pytest.mark.parametrize("algorithm", ["cosine", "modified_cosine"])
+@pytest.mark.parametrize("search_domain", ["identity", "hybrid"])
+def test_classical_undefined_query_is_not_returned_as_zero(algorithm, search_domain):
+    query = spectrum([100.0], [0.0], identifier="q", precursor_mz=300)
+    reference = spectrum([100.0], [1.0], identifier="r", precursor_mz=300)
+    searched = engine(
+        algorithm,
+        search_domain=search_domain,
+        min_score=0.0,
+        min_matched_peaks=0,
+        collect_retrieval_diagnostics=True,
+    )
+    assert searched.search([query], [reference], include_decoys=False) == []
+    assert f"{algorithm}_undefined_pairs" in searched.degraded_mode_flags
+    failures = searched.retrieval_diagnostics["scoring_failures"]
+    assert failures["undefined_pairs"] == 1
+    assert failures["undefined_query_spectra"] == 1
+    assert failures["undefined_reference_spectra"] == 0
+
+
+@pytest.mark.parametrize("algorithm", ["cosine", "modified_cosine"])
+@pytest.mark.parametrize("search_domain", ["identity", "hybrid"])
+def test_empty_spectra_keep_classical_zero_score_behaviour(algorithm, search_domain):
+    query = spectrum([100.0], [1.0], identifier="q", precursor_mz=300)
+    empty = spectrum([], [], identifier="empty", precursor_mz=300)
+    reference = spectrum([100.0], [1.0], identifier="r", precursor_mz=300)
+    searched = engine(
+        algorithm, search_domain=search_domain, min_score=0.0, min_matched_peaks=0
+    )
+    empty_reference_results = searched.search([query], [empty], include_decoys=False)
+    assert len(empty_reference_results) == 1
+    assert empty_reference_results[0]["reference_id"] == "empty"
+    assert empty_reference_results[0]["score"] == 0.0
+    assert empty_reference_results[0]["matched_peaks"] == 0
+    assert f"{algorithm}_undefined_pairs" not in searched.degraded_mode_flags
+
+    empty_query_results = searched.search([empty], [reference], include_decoys=False)
+    assert len(empty_query_results) == 1
+    assert empty_query_results[0]["reference_id"] == "r"
+    assert empty_query_results[0]["score"] == 0.0
+    assert empty_query_results[0]["matched_peaks"] == 0
+    assert f"{algorithm}_undefined_pairs" not in searched.degraded_mode_flags
+
+
+@pytest.mark.parametrize("algorithm", ["cosine", "modified_cosine"])
+def test_classical_zero_intensity_peak_alongside_positive_peak_is_defined(algorithm):
+    query = spectrum([100.0], [1.0], identifier="q", precursor_mz=300)
+    reference = spectrum([100.0, 200.0], [2.0, 0.0], identifier="r", precursor_mz=300)
+    searched = engine(
+        algorithm, min_score=0.0, min_matched_peaks=0, search_domain="identity"
+    )
+    results = searched.search([query], [reference], include_decoys=False)
+    assert len(results) == 1
+    assert results[0]["score"] == pytest.approx(1.0)
+    assert results[0]["matched_peaks"] == 1
+    assert f"{algorithm}_undefined_pairs" not in searched.degraded_mode_flags
+
+
+@pytest.mark.parametrize("algorithm", ["cosine", "modified_cosine"])
+def test_classical_batch_score_maps_undefined_to_nan_and_empty_to_zero(algorithm):
+    query = spectrum([100.0], [1.0], identifier="q", precursor_mz=300)
+    good = spectrum([100.0], [2.0], identifier="good", precursor_mz=300)
+    zero = spectrum([100.0], [0.0], identifier="zero", precursor_mz=300)
+    nonfinite = spectrum([100.0], [np.inf], identifier="nonfinite", precursor_mz=300)
+    empty = spectrum([], [], identifier="empty", precursor_mz=300)
+    searched = engine(algorithm, min_score=0.0, min_matched_peaks=0)
+    scores = searched.batch_score(
+        [query, query, query, query], [good, zero, nonfinite, empty]
+    )
+    assert scores[0] == pytest.approx(1.0)
+    assert np.isnan(scores[1])
+    assert np.isnan(scores[2])
+    assert scores[3] == 0.0
+
+
 def test_assignment_contributions_reproduce_the_reported_score():
     query = spectrum(
         [100.0, 150.0, 200.0], [3.0, 1.0, 2.0], identifier="q", precursor_mz=300

@@ -263,6 +263,51 @@ def test_lazy_library_diagnostics_merge_chunk_counts(monkeypatch) -> None:
     assert sum(aggregate_target["score_distribution"]["counts"]) == 1
 
 
+@pytest.mark.parametrize("algorithm", ["cosine", "spectral_entropy"])
+def test_lazy_library_merges_scoring_failures_and_flags(
+    monkeypatch, algorithm: str
+) -> None:
+    import MassFlow.similarity as similarity_module
+
+    def one_spectrum_per_chunk(spectra, chunk_size):
+        iterator = iter(spectra)
+        while True:
+            chunk = list(__import__("itertools").islice(iterator, 1))
+            if not chunk:
+                break
+            yield chunk
+
+    monkeypatch.setattr(similarity_module, "yield_fixed_chunks", one_spectrum_per_chunk)
+    query = _spectrum("query", 200.0)
+    good = _spectrum("good-ref", 200.0)
+    zero = Spectrum(
+        mz=np.asarray([100.0], dtype=np.float64),
+        intensities=np.asarray([0.0], dtype=np.float64),
+        metadata={"id": "zero", "precursor_mz": 200.0, "charge": 1},
+    )
+    config_values = {
+        "algorithm": algorithm,
+        "min_score": 0.0,
+        "min_matched_peaks": 0,
+        "collect_retrieval_diagnostics": True,
+    }
+    list_engine = SimilarityEngine(SimilarityConfig(**config_values))
+    list_results = list_engine.search([query], [good, zero], include_decoys=False)
+    stream_engine = SimilarityEngine(SimilarityConfig(**config_values))
+    stream_results = stream_engine.search(
+        [query], iter([good, zero]), include_decoys=False
+    )
+
+    assert stream_results == list_results
+    flag = f"{algorithm}_undefined_pairs"
+    assert stream_engine.degraded_mode_flags == list_engine.degraded_mode_flags
+    assert flag in stream_engine.degraded_mode_flags
+    assert (
+        stream_engine.retrieval_diagnostics["scoring_failures"]
+        == list_engine.retrieval_diagnostics["scoring_failures"]
+    )
+
+
 def test_typed_rejection_events_are_bounded_and_preserve_details(
     tmp_path: Path,
 ) -> None:

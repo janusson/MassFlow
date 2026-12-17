@@ -181,8 +181,16 @@ class RawFileLibraryStore(SpectralStore):
     ) -> tuple[list[np.ndarray], list[np.ndarray]]:
         spectra = list(self._iter_processed())
         if spectrum_ids is not None:
-            wanted = set(spectrum_ids)
-            spectra = [s for s in spectra if str(s.get("id", "")) in wanted]
+            spectra_by_id: dict[str, Spectrum] = {}
+            for spectrum in spectra:
+                spectrum_id = str(spectrum.get("id", ""))
+                if spectrum_id and spectrum_id not in spectra_by_id:
+                    spectra_by_id[spectrum_id] = spectrum
+            spectra = [
+                spectra_by_id[str(spectrum_id)]
+                for spectrum_id in spectrum_ids
+                if str(spectrum_id) in spectra_by_id
+            ]
         mz_arrays = [np.asarray(s.peaks.mz, dtype=np.float64) for s in spectra]
         intensity_arrays = [
             np.asarray(s.peaks.intensities, dtype=np.float64) for s in spectra
@@ -227,7 +235,22 @@ class RawFileLibraryStore(SpectralStore):
                     f"Unknown metadata field: '{field}'. "
                     f"Available: {self._RAW_METADATA_FIELDS}"
                 )
-        spectra = list(self._iter_processed())
+        all_spectra = list(self._iter_processed())
+        if not all_spectra:
+            return {
+                field: np.asarray(
+                    [],
+                    dtype=(
+                        np.float64
+                        if field == "precursor_mz"
+                        else np.int64
+                        if field == "charge"
+                        else object
+                    ),
+                )
+                for field in fields
+            }
+        spectra = all_spectra
         if category is not None:
             spectra = [s for s in spectra if str(s.get("category", "raw")) == category]
         result: dict[str, np.ndarray] = {}

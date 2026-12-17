@@ -161,6 +161,17 @@ def test_cleaning_applies_only_stated_filters():
         clean_peaks([1.0], [1.0], remove_within_da_of_precursor=1.6)
 
 
+@pytest.mark.parametrize("window", [float("nan"), float("inf"), float("-inf"), -0.1])
+def test_clean_peaks_rejects_invalid_precursor_removal_window(window):
+    with pytest.raises(ValueError, match="remove_within_da_of_precursor"):
+        clean_peaks(
+            [50.0, 100.0],
+            [1.0, 2.0],
+            precursor_mz=150.0,
+            remove_within_da_of_precursor=window,
+        )
+
+
 @pytest.mark.parametrize("weighted", [False, True])
 def test_rescaling_peak_permutation_and_symmetry_invariance(weighted):
     ma, ia = [100.0, 150.0, 200.0], [3.0, 1.0, 2.0]

@@ -463,6 +463,167 @@ def test_raw_file_store_read_only_interface(tmp_path: Path) -> None:
         backend.close()
 
 
+def _make_categorized_backends(tmp_path: Path) -> dict[str, SpectralStore]:
+    """Build one mixed-category store per backend with a shared record order."""
+    records = [
+        ("rec_a", "cat1", 200.0, 1, "Alpha"),
+        ("rec_b", "cat2", 210.0, 2, "Bravo"),
+        ("rec_c", "cat1", 202.0, -1, "Charlie"),
+        ("rec_d", "cat2", 220.0, 3, "Delta"),
+    ]
+    stores: dict[str, SpectralStore] = {}
+    for backend, suffix in (
+        ("sqlite", "categorized.db"),
+        ("zarr", "categorized.zarr"),
+        ("hybrid", "categorized_hybrid.db"),
+    ):
+        store = create_spectral_store(tmp_path / f"{backend}_{suffix}", backend=backend)
+        for spectrum_id, category, precursor_mz, charge, name in records:
+            spectrum = Spectrum(
+                mz=np.array([100.0, 200.0], dtype=np.float64),
+                intensities=np.array([10.0, 5.0], dtype=np.float64),
+                metadata={
+                    "id": spectrum_id,
+                    "compound_name": name,
+                    "precursor_mz": precursor_mz,
+                    "charge": charge,
+                    "ionmode": "positive",
+                    "adduct": "[M+H]+",
+                },
+            )
+            store.add_spectra(iter([spectrum]), category=category)
+        stores[backend] = store
+    return stores
+
+
+@pytest.mark.parametrize("backend", ["sqlite", "zarr", "hybrid"])
+def test_batch_get_arrays_preserves_requested_order_duplicates_and_skips_unknown(
+    tmp_path: Path, backend: str
+) -> None:
+    stores = _make_backends(tmp_path)
+    store = stores[backend]
+    try:
+        mz_arrays, intensity_arrays = store.batch_get_arrays(
+            ["ref_3", "ref_1", "ref_3", "missing", ""]
+        )
+        assert len(mz_arrays) == len(intensity_arrays) == 3
+        assert all(array.dtype == np.float64 for array in mz_arrays)
+        assert all(array.dtype == np.float64 for array in intensity_arrays)
+        assert np.array_equal(mz_arrays[0], np.array([100.0, 300.0]))
+        assert np.array_equal(mz_arrays[1], np.array([100.0, 200.0, 300.0]))
+        assert np.array_equal(mz_arrays[2], mz_arrays[0])
+        assert np.array_equal(intensity_arrays[1], np.array([999.0, 500.0, 100.0]))
+
+        all_mz, all_intensity = store.batch_get_arrays(None)
+        assert len(all_mz) == len(all_intensity) == 3
+        assert np.array_equal(all_mz[0], np.array([100.0, 200.0, 300.0]))
+        assert np.array_equal(all_mz[1], np.array([150.0, 250.0]))
+        assert np.array_equal(all_mz[2], np.array([100.0, 300.0]))
+    finally:
+        for each_store in stores.values():
+            each_store.close()
+
+
+@pytest.mark.parametrize("backend", ["sqlite", "zarr", "hybrid"])
+def test_metadata_query_filters_category_then_applies_positional_indices(
+    tmp_path: Path, backend: str
+) -> None:
+    stores = _make_categorized_backends(tmp_path)
+    store = stores[backend]
+    try:
+        fields = ["id", "precursor_mz", "charge", "name"]
+        indices = np.array([1, 0, 1], dtype=np.int64)
+        result = store.metadata_query(fields, indices=indices, category="cat1")
+        assert result["id"].dtype == object
+        assert result["precursor_mz"].dtype == np.float64
+        assert result["charge"].dtype == np.int64
+        assert result["name"].dtype == object
+        assert list(result["id"]) == ["rec_c", "rec_a", "rec_c"]
+        assert result["precursor_mz"].tolist() == [202.0, 200.0, 202.0]
+        assert result["charge"].tolist() == [-1, 1, -1]
+        assert list(result["name"]) == ["Charlie", "Alpha", "Charlie"]
+
+        unfiltered = store.metadata_query(
+            ["id"], indices=np.array([3, 0, 3, 0], dtype=np.int64)
+        )
+        assert list(unfiltered["id"]) == ["rec_d", "rec_a", "rec_d", "rec_a"]
+
+        empty = store.metadata_query(fields, category="missing")
+        assert empty["id"].dtype == object
+        assert empty["precursor_mz"].dtype == np.float64
+        assert empty["charge"].dtype == np.int64
+        assert empty["name"].dtype == object
+        assert all(array.size == 0 for array in empty.values())
+
+        empty_indices = store.metadata_query(
+            fields, indices=np.array([], dtype=np.int64), category="cat2"
+        )
+        assert empty_indices["charge"].dtype == np.int64
+        assert all(array.size == 0 for array in empty_indices.values())
+    finally:
+        for each_store in stores.values():
+            each_store.close()
+
+
+@pytest.mark.parametrize("backend", ["sqlite", "zarr", "hybrid"])
+def test_empty_store_metadata_query_validates_fields_and_keeps_dtypes(
+    tmp_path: Path, backend: str
+) -> None:
+    store = create_spectral_store(tmp_path / f"empty_{backend}", backend=backend)
+    try:
+        result = store.metadata_query(["precursor_mz", "charge", "id"])
+        assert result["precursor_mz"].dtype == np.float64
+        assert result["charge"].dtype == np.int64
+        assert result["id"].dtype == object
+        assert all(array.size == 0 for array in result.values())
+        with pytest.raises(ValueError, match="Unknown metadata field"):
+            store.metadata_query(["nonexistent_field"])
+        with pytest.raises(ValueError, match="Unknown metadata field"):
+            store.metadata_query(["nonexistent_field"], category="missing")
+    finally:
+        store.close()
+
+
+def test_raw_file_batch_and_metadata_preserve_requested_order_and_duplicates(
+    tmp_path: Path,
+) -> None:
+    library = _write_library(tmp_path)
+    backend = open_library(
+        LibrarySpec(path=library, kind="file"), ProcessingConfig(min_peaks=1)
+    )
+    try:
+        spectra = list(backend.iter_spectra())
+        ids = [str(spectrum.get("id")) for spectrum in spectra]
+        assert len(ids) == 4
+
+        all_mz, all_intensity = backend.batch_get_arrays()
+        requested = [ids[2], ids[0], ids[2], "missing", ""]
+        mz_arrays, intensity_arrays = backend.batch_get_arrays(requested)
+        assert len(mz_arrays) == len(intensity_arrays) == 3
+        assert all(array.dtype == np.float64 for array in mz_arrays)
+        assert np.array_equal(mz_arrays[0], all_mz[2])
+        assert np.array_equal(mz_arrays[1], all_mz[0])
+        assert np.array_equal(mz_arrays[2], all_mz[2])
+        assert np.array_equal(intensity_arrays[1], all_intensity[0])
+
+        category = str(spectra[0].get("category", "raw"))
+        metadata = backend.metadata_query(
+            ["id", "precursor_mz", "charge", "name"],
+            indices=np.array([2, 0, 2], dtype=np.int64),
+            category=category,
+        )
+        assert metadata["id"].dtype == object
+        assert metadata["precursor_mz"].dtype == np.float64
+        assert metadata["charge"].dtype == np.int64
+        assert metadata["name"].dtype == object
+        assert list(metadata["id"]) == [ids[2], ids[0], ids[2]]
+
+        with pytest.raises(ValueError, match="Unknown metadata field"):
+            backend.metadata_query(["nonexistent_field"])
+    finally:
+        backend.close()
+
+
 def test_open_library_returns_spectral_store_for_store_inputs(
     tmp_path: Path,
 ) -> None:

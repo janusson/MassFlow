@@ -326,6 +326,13 @@ def clean_peaks(
             keep = i >= noise_threshold * float(i.max())
             m, i = m[keep], i[keep]
     if remove_within_da_of_precursor is not None:
+        if not (
+            math.isfinite(remove_within_da_of_precursor)
+            and remove_within_da_of_precursor >= 0.0
+        ):
+            raise ValueError(
+                "remove_within_da_of_precursor must be finite and non-negative"
+            )
         if precursor_mz is None or not math.isfinite(precursor_mz):
             raise ValueError("precursor removal needs a finite precursor m/z")
         keep = m <= precursor_mz - remove_within_da_of_precursor

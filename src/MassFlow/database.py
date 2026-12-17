@@ -2331,16 +2331,20 @@ class SpectralDatabase(SpectralStore):
         """Batch-read metadata fields as flat numpy arrays.
 
         Implements the unified :class:`MassFlow.storage.SpectralStore`
-        metadata-lookup contract (identical semantics to the Zarr backend):
-        ``indices`` are positional spectrum indices in iteration order
-        (``ORDER BY id``), and unknown fields raise ``ValueError``.
+        metadata-lookup contract: ``category`` filters the store in iteration
+        order (``ORDER BY id``), then ``indices`` select positions from that
+        result, preserving requested order and duplicates. Unknown fields
+        raise ``ValueError`` even for an empty store, and empty results keep
+        the field's canonical dtype (``float64`` precursor m/z, ``int64``
+        charge, ``object`` strings).
 
         Parameters
         ----------
         fields : list of str
             Metadata field names to retrieve.
         indices : np.ndarray or None
-            Positional spectrum indices (``int64``).  ``None`` means all.
+            Positional spectrum indices (``int64``) after any category filter.
+            ``None`` means all.
         category : str or None
             If provided, only return rows whose ``category`` matches.
 
@@ -2364,7 +2368,19 @@ class SpectralDatabase(SpectralStore):
                 )
 
         if self.get_total_spectra_count() == 0:
-            return {f: np.array([], dtype=np.float64) for f in fields}
+            return {
+                field: np.array(
+                    [],
+                    dtype=(
+                        np.float64
+                        if field == "precursor_mz"
+                        else np.int64
+                        if field == "charge"
+                        else object
+                    ),
+                )
+                for field in fields
+            }
 
         columns = [self._METADATA_FIELD_TO_COLUMN[f] for f in fields]
         sql = "SELECT " + ", ".join(columns) + " FROM spectra"
@@ -3017,8 +3033,11 @@ class SpectralDatabase(SpectralStore):
         ----------
         spectrum_ids : list of str or None
             Specific spectrum IDs to retrieve. If ``None``, all spectra are
-            returned. Empty or missing identifiers are not record identities
-            and are dropped from the request.
+            returned in deterministic store order (``ORDER BY id``). When
+            provided, results follow the requested order, repeated IDs return
+            repeated arrays, and unknown or empty IDs are skipped. Empty or
+            missing identifiers are not record identities and are dropped from
+            the request.
 
         Returns
         -------
@@ -3048,15 +3067,24 @@ class SpectralDatabase(SpectralStore):
 
         cursor = self.conn.cursor()
         if requested_ids is not None:
-            placeholders = ",".join(["?"] * len(requested_ids))
+            unique_ids = list(dict.fromkeys(requested_ids))
+            placeholders = ",".join(["?"] * len(unique_ids))
             cursor.execute(
-                f"SELECT mz_array, intensity_array FROM spectra WHERE original_id IN ({placeholders})",
-                requested_ids,
+                f"SELECT original_id, mz_array, intensity_array FROM spectra "
+                f"WHERE original_id IN ({placeholders}) ORDER BY id",
+                unique_ids,
             )
+            rows_by_id = {str(row["original_id"]): row for row in cursor.fetchall()}
+            ordered_rows = [
+                rows_by_id[str(spectrum_id)]
+                for spectrum_id in requested_ids
+                if str(spectrum_id) in rows_by_id
+            ]
         else:
-            cursor.execute("SELECT mz_array, intensity_array FROM spectra")
+            cursor.execute("SELECT mz_array, intensity_array FROM spectra ORDER BY id")
+            ordered_rows = cursor.fetchall()
 
-        for row in cursor.fetchall():
+        for row in ordered_rows:
             mz_arrays.append(np.frombuffer(row["mz_array"], dtype=np.float64).copy())
             intensity_arrays.append(
                 np.frombuffer(row["intensity_array"], dtype=np.float64).copy()
@@ -3073,8 +3101,9 @@ class SpectralDatabase(SpectralStore):
 
         Zarr-referenced rows are read in one bulk call against the array
         store; any remaining pre-migration BLOB rows are deserialized
-        individually. The returned lists follow the database row order
-        (``ORDER BY id``).
+        individually. With ``spectrum_ids=None`` the returned lists follow the
+        database row order (``ORDER BY id``); requested IDs follow caller
+        order, repeated IDs repeat their arrays, and unknown IDs are skipped.
 
         Parameters
         ----------
@@ -3110,9 +3139,9 @@ class SpectralDatabase(SpectralStore):
             # Preserve the requested order and skip unknown ids, matching
             # ZarrSpectralStore.batch_get_arrays semantics.
             ordered_rows = [
-                rows_by_id[spectrum_id]
+                rows_by_id[str(spectrum_id)]
                 for spectrum_id in spectrum_ids
-                if spectrum_id in rows_by_id
+                if str(spectrum_id) in rows_by_id
             ]
         else:
             cursor.execute("SELECT * FROM spectra ORDER BY id")

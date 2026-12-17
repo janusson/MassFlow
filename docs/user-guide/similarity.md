@@ -43,6 +43,18 @@ metadata and does not define candidate eligibility or instrument tolerance.
 
 ## Supported classical engines
 
+**Undefined spectra.** Empty spectra retain the historical matchms zero-score,
+zero-match result. A non-empty spectrum with no positive finite intensity, or
+with non-finite m/z or intensity, makes classical similarity undefined. Those
+candidate pairs are counted, logged, recorded under retrieval diagnostics
+`scoring_failures`, and marked with the `<algorithm>_undefined_pairs`
+degradation flag (`cosine_undefined_pairs` / `modified_cosine_undefined_pairs`).
+They are left unscored rather than reported as a computed `0.0` result, and
+`batch_score` returns `NaN` for an undefined pair. In opt-in retrieval
+diagnostics, pair-stage `scored_pairs` and score distributions include only
+pairs that were actually scored; undefined candidate pairs are accounted for
+in `scoring_failures`.
+
 ### `cosine`
 Greedy cosine similarity from `matchms`: align fragment peaks within
 `ms2_tolerance` (Da), order candidate pairs by descending intensity product,
