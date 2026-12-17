@@ -134,5 +134,9 @@ nav:
       - Server: api/server.md
   - 1.0 Scope (historical, Oct 2026): release/1.0-readiness.md
   - 1.0 Preparation Checklist: release/1.0-preparation.md
+  - Qualified Computational Contract: release/qualified-computational-contract.md
+  - Convergence Readiness (2026-12-17): release/2026-12-17-convergence-readiness.md
+  - Owner-Review Validation Protocol: validation/owner-review-validation-protocol.md
+  - Downstream Interoperability: integration/downstream-interoperability.md
   - Roadmap: post-v0.1-roadmap.md
   - Changelog: CHANGELOG.md
