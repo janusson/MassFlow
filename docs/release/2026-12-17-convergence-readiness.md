@@ -134,11 +134,14 @@ experimental mzTab-shaped export.
 5. Update downstream pins/handoffs (MSMCP 1.0.4 after publication, MassPilot
    `peaks_*` payload migration and pin refresh, future ChromaMCP M1 contract).
 
-**Recommended next release:** keep the package at `0.1.0a1` exploratory alpha
-until the owner approves a release version. For the next publication, a
-bounded `0.2.0` or `1.0.0` decision should cover **only** the stable core
-candidate-retrieval scope (local ingestion/processing, modified cosine default,
-cosine baseline, opt-in entropy with explicit limitations, SQLite, CSV/YAML/
-provenance, diagnostic states). Do not include experimental ML/streaming/TUI/
-HNSW/Zarr work in that release scope, and do not publish or tag without further
-authorization.
+**Recommended next release:** keep `0.1.0a1` (exploratory alpha pre-release)
+for the next owner-authorized publication, scoped exclusively to the stable core
+candidate-retrieval surface: local open-format ingestion/processing,
+`modified_cosine` default with explicit domain, `cosine` baseline, opt-in
+`spectral_entropy` with stated limitations, SQLite libraries, CSV/YAML/run
+provenance, diagnostic/degradation states and failure accounting. Do not
+escalate to a stable `1.0.0` version or include experimental ML/meta/routing/
+HNSW/Zarr/streaming/TUI/watch/convert/mzTab-shaped surfaces in that release;
+independent scientific validation/adjudication, empirical calibration and
+explicit release approval remain prerequisites for a stronger 1.0 release. Do
+not publish or tag without further authorization.
