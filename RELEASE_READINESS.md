@@ -20,6 +20,13 @@
 > [§13](#13-consolidated-1-0-convergence-candidate-2026-12-14). No section
 > changes the production default or confidence semantics; no merge, tag or
 > publication has been performed.
+>
+> **Update (2026-12-17):** PR #168 merged the consolidated baseline to `main` at
+> `cd1bbc81cfedfcd39a4da714faf499f6c8004303` (tree identical to qualified
+> candidate `82c31ca`). Keep this file as historical evidence; the current
+> software-baseline assessment and remaining release blockers are in
+> [`docs/release/2026-12-17-convergence-readiness.md`](docs/release/2026-12-17-convergence-readiness.md).
+> No tag or package publication is authorized.
 
 ---
 
