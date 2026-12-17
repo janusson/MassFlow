@@ -132,7 +132,7 @@ archive of MassPilot `origin/main` in scratch (no MassPilot modification),
 `test_delegated_adduct_charge.py`, `test_theoretical_mz_reference.py`,
 `test_spectra_scorer_contract.py`, `test_reconciled_rt.py`, and `test_spectral.py`.
 Nine selected scan tests failed for one concrete contract change:
-`MassPilot/msn_similarity.py` reads `weighted["peaks_a"]`/`weighted["peaks_b"]`,
+`src/masspilot/msn_similarity.py` reads `weighted["peaks_a"]`/`weighted["peaks_b"]`,
 but merged MassFlow's `entropy_similarity` payload exposes
 `peaks_reference`/`peaks_query` (the old `peaks_a`/`peaks_b` aliases were not
 retained in the consolidated module). This affects
