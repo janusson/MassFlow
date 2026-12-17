@@ -2793,6 +2793,9 @@ class SpectralDatabase(SpectralStore):
             if not common_cols:
                 return 0
 
+            # Take the write lock before reading target IDs, so another
+            # connection cannot insert a colliding record before the copy.
+            cursor.execute("BEGIN IMMEDIATE")
             affected_record_ids: set[str] = set()
             if "original_id" in common_cols:
                 cursor.execute(

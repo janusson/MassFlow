@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
@@ -241,6 +242,39 @@ def _store_with_spectra(path, spectra) -> None:
     db = SpectralDatabase(path)
     db.add_spectra(iter(spectra), category="library")
     db.close()
+
+
+def test_sqlite_merge_locks_destination_before_identity_check(tmp_path: Path) -> None:
+    """A second connection cannot insert an ID between collision check and copy."""
+    source = tmp_path / "source.db"
+    destination = tmp_path / "destination.db"
+    incoming = _identity_spectrum("shared", 150.0, "Incoming")
+    _store_with_spectra(source, [incoming])
+    merged = SpectralDatabase(destination)
+    concurrent_writer = SpectralDatabase(destination)
+    blocked: list[bool] = []
+    try:
+        assert merged.conn is not None
+        assert concurrent_writer.conn is not None
+        concurrent_writer.conn.execute("PRAGMA busy_timeout = 0")
+
+        def attempt_concurrent_insert(statement: str) -> None:
+            if not statement.startswith("INSERT INTO spectra"):
+                return
+            try:
+                concurrent_writer.add_spectra(iter([incoming]), category="library")
+            except sqlite3.OperationalError as error:
+                blocked.append("locked" in str(error))
+            else:
+                blocked.append(False)
+
+        merged.conn.set_trace_callback(attempt_concurrent_insert)
+        assert merged.merge_from_sqlite(source) == 1
+        assert blocked == [True]
+        assert [spectrum.get("id") for spectrum in merged.get_spectra()] == ["shared"]
+    finally:
+        concurrent_writer.close()
+        merged.close()
 
 
 def test_merge_disambiguates_colliding_record_ids(tmp_path):
