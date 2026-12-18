@@ -574,9 +574,9 @@ class TestSpectralBinning:
             spectrum, bin_width=1.0, mz_min=0.0, mz_max=4.0
         )
         assert vector.shape == (8,)  # 2 channels × 4 bins
-        assert vector.dtype == np.float32
+        assert vector.dtype == np.float64
         # Channel 0 (exact m/z): bin 0 → 2.0; bin 1 → 3.0 + 1.0 = 4.0.
-        expected_mz_channel = np.array([2.0, 4.0, 0.0, 0.0], dtype=np.float32)
+        expected_mz_channel = np.array([2.0, 4.0, 0.0, 0.0], dtype=np.float64)
         normalized = expected_mz_channel / np.linalg.norm(expected_mz_channel)
         assert np.allclose(vector[:4], normalized)
         # Channel 1 (neutral losses): zero — no precursor information.
@@ -597,20 +597,20 @@ class TestSpectralBinning:
         assert vector.shape == (10,)  # 2 channels × 5 bins
 
         # Channel 0: m/z 100 → bin 1, 200 → bin 2, 300 → bin 3.
-        exact_channel = np.zeros(5, dtype=np.float32)
+        exact_channel = np.zeros(5, dtype=np.float64)
         exact_channel[1] = 1.0
         exact_channel[2] = 2.0
         exact_channel[3] = 3.0
         exact_channel /= np.linalg.norm(exact_channel)
-        assert np.allclose(vector[:5], exact_channel / np.sqrt(2.0), atol=1e-6)
+        assert np.allclose(vector[:5], exact_channel / np.sqrt(2.0), atol=1e-12)
 
         # Channel 1: neutral losses 400 → bin 4, 300 → bin 3, 200 → bin 2.
-        nl_channel = np.zeros(5, dtype=np.float32)
+        nl_channel = np.zeros(5, dtype=np.float64)
         nl_channel[2] = 3.0
         nl_channel[3] = 2.0
         nl_channel[4] = 1.0
         nl_channel /= np.linalg.norm(nl_channel)
-        assert np.allclose(vector[5:], nl_channel / np.sqrt(2.0), atol=1e-6)
+        assert np.allclose(vector[5:], nl_channel / np.sqrt(2.0), atol=1e-12)
 
     def test_out_of_range_peaks_ignored(self) -> None:
         """Peaks outside [mz_min, mz_max) do not contribute."""
@@ -640,13 +640,59 @@ class TestSpectralBinning:
         assert np.count_nonzero(vector) == 0
 
     def test_bin_spectra_matrix(self) -> None:
-        """bin_spectra returns a normalized (n, 2*dim) float32 matrix."""
+        """bin_spectra returns a normalized (n, 2*dim) float64 matrix."""
         spectra = make_random_library(6)
         matrix = bin_spectra(spectra, bin_width=10.0, mz_min=0.0, mz_max=1000.0)
         assert matrix.shape == (6, 200)  # 2 channels × 100 bins
-        assert matrix.dtype == np.float32
+        assert matrix.dtype == np.float64
         norms = np.linalg.norm(matrix, axis=1)
         assert np.allclose(norms[norms > 0], 1.0)
+
+    def test_empty_bin_spectra_keeps_two_channel_width(self) -> None:
+        """The empty matrix matches the documented (0, 2*dim) shape."""
+        matrix = bin_spectra([], bin_width=10.0, mz_min=0.0, mz_max=1000.0)
+        assert matrix.shape == (0, 200)
+        assert matrix.dtype == np.float64
+
+    def test_binning_accumulates_in_float64(self) -> None:
+        """Intensity accumulation is float64 until the hnswlib boundary."""
+        # 0.1 and 0.2 are not exact in binary floating point; a float32
+        # accumulation would differ from the float64 sum in the bins.
+        spectrum = Spectrum(
+            mz=np.array([0.1, 0.2, 1.1], dtype=np.float64),
+            intensities=np.array([0.1, 0.2, 0.7], dtype=np.float64),
+            metadata={"id": "precision"},
+        )
+        vector = spectrum_to_binned_vector(
+            spectrum, bin_width=1.0, mz_min=0.0, mz_max=2.0
+        )
+        assert vector.dtype == np.float64
+        channel = np.array(
+            [np.float64(0.1) + np.float64(0.2), np.float64(0.7)],
+            dtype=np.float64,
+        )
+        channel /= np.linalg.norm(channel)
+        expected = np.concatenate([channel, np.zeros(2, dtype=np.float64)])
+        expected /= np.linalg.norm(expected)
+        assert np.array_equal(vector, expected)
+
+    def test_float32_boundary_error_is_bounded(self) -> None:
+        """The only lossy step is hnswlib's float32 cast, within 2**-23."""
+        rng = np.random.default_rng(3)
+        matrix = rng.uniform(0.0, 1.0, size=(8, 4000)).astype(np.float64)
+        matrix /= np.linalg.norm(matrix, axis=1, keepdims=True)
+        converted = hnsw_module._to_hnswlib_float32(matrix)
+        assert converted.dtype == np.float32
+        # Elementwise relative rounding bound, scaled by each component.
+        relative_error = np.abs(converted.astype(np.float64) - matrix) / np.maximum(
+            np.abs(matrix), np.finfo(np.float64).tiny
+        )
+        assert np.all(relative_error <= hnsw_module.FLOAT32_RELATIVE_ROUNDING * 1.001)
+        # Euclidean perturbation of each unit vector, hence cosine error.
+        norms = np.linalg.norm(converted.astype(np.float64) - matrix, axis=1)
+        assert np.all(norms <= hnsw_module.MAX_COSINE_PERTURBATION)
+        cosines = np.einsum("ij,ij->i", matrix, converted.astype(np.float64))
+        assert np.all(np.abs(cosines - 1.0) <= hnsw_module.MAX_COSINE_PERTURBATION)
 
 
 # ---------------------------------------------------------------------------
@@ -972,6 +1018,50 @@ class TestCascadeHNSWIntegration:
         assert hnsw_summary.issubset(full_summary)
         assert len(hnsw_summary) > 0
 
+    def test_hnsw_index_rebuilds_when_peak_content_changes(self) -> None:
+        """Stable ids with swapped peak arrays must not reuse the old graph."""
+        refs = make_random_library(40, seed=91)
+        config = self._cascade_config(
+            hnsw_enabled=True,
+            hnsw_m=8,
+            hnsw_ef_construction=64,
+            hnsw_ef_search=40,
+            hnsw_candidates_per_query=40,
+            hnsw_bin_width=2.0,
+            hnsw_mz_max=1000.0,
+        )
+        engine = CascadeEngine(config)
+        first_index = engine._get_hnsw_index(refs)
+        assert first_index is not None
+
+        # Same ordered store-local ids, different actual peak content.
+        swapped = []
+        for position, reference in enumerate(refs):
+            donor = refs[(position + 1) % len(refs)]
+            swapped.append(
+                Spectrum(
+                    mz=donor.peaks.mz.copy(),
+                    intensities=donor.peaks.intensities.copy(),
+                    metadata={
+                        "id": reference.get("id"),
+                        "precursor_mz": donor.get("precursor_mz"),
+                    },
+                )
+            )
+
+        rebuilt_index = engine._get_hnsw_index(swapped)
+        assert rebuilt_index is not None
+        assert rebuilt_index is not first_index
+
+        # The graph now answers with the swapped content: querying with the
+        # new first reference's own vector must find its stable id.
+        vectors = bin_spectra(swapped[:1], bin_width=2.0, mz_min=0.0, mz_max=1000.0)
+        candidate_ids, _ = rebuilt_index.query(vectors, k=1, ef_search=64)
+        assert candidate_ids[0][0] == str(swapped[0].get("id"))
+
+        # And unchanged content still reuses the rebuilt index.
+        assert engine._get_hnsw_index(swapped) is rebuilt_index
+
     def test_hnsw_index_cached_across_searches(self) -> None:
         """Repeated searches against the same library reuse one index."""
         refs = make_random_library(40, seed=51)
@@ -1061,6 +1151,34 @@ class TestHNSWConfig:
         assert config.hnsw_ef_search == 200
         assert config.hnsw_candidates_per_query == 200
         assert config.enable_numba_prefilter is False
+
+    def test_search_semantics_declare_approximate_retrieval_scope(self) -> None:
+        """Provenance says exact rescoring applies only to retrieved pairs."""
+        exhaustive = SimilarityConfig(
+            algorithm="cascade",
+            cascade_stages=["cosine", "modified_cosine"],
+        ).search_semantics()
+        assert exhaustive["candidate_retrieval"]["method"] == "exhaustive"
+        assert (
+            exhaustive["candidate_retrieval"]["exact_rescoring_scope"]
+            == "all_eligible_references"
+        )
+
+        approximate = SimilarityConfig(
+            algorithm="cascade",
+            cascade_stages=["cosine", "modified_cosine"],
+            hnsw_enabled=True,
+        ).search_semantics()["candidate_retrieval"]
+        assert approximate["method"] == "hnsw_approximate"
+        assert approximate["exact_rescoring_scope"] == "retrieved_candidates_only"
+        assert approximate["recall_guarantee"].startswith("none")
+        assert approximate["vector_precision"] == {
+            "source": "float64",
+            "hnswlib_boundary": "float32",
+            "max_relative_rounding_error": 2.0**-24,
+            "max_cosine_perturbation": 2.0**-23,
+        }
+        assert approximate["hnsw_parameters"]["candidates_per_query"] == 200
 
     def test_ef_construction_below_m_rejected(self) -> None:
         """ef_construction < M is rejected (unstable graph construction)."""

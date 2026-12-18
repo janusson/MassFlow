@@ -38,7 +38,20 @@ in ``SimilarityConfig`` and default to generous values:
 Users tuning these parameters should set ``ef_construction >= 2 * M`` and
 ``ef_search >= 4 * candidates_per_query`` for near-exhaustive recall on
 non-metric spectral data, and validate recall against exact scoring on a
-representative sample (see ``tests/test_acceleration.py``).
+representative sample (see ``scripts/validation_benchmark/hnsw_recall.py``).
+
+Precision boundary
+------------------
+Source m/z and intensity values stay ``float64`` through binning and
+normalization. ``hnswlib`` requires a ``float32`` vector matrix at its API
+boundary, so the only conversion happens in
+:meth:`HNSWSpectralIndex.add_items` and :meth:`HNSWSpectralIndex.query` (via
+:func:`_to_hnswlib_float32`). For an L2-normalized vector, elementwise
+rounding to ``float32`` has relative error at most ``2**-24`` per component,
+which bounds the Euclidean perturbation of the whole unit vector by
+``2**-24`` and the cosine-similarity perturbation by ``2**-23`` (~1.2e-7).
+This is a bound on representation error, not a recall guarantee: approximate
+retrieval can still omit exact-scoring candidates.
 """
 
 from __future__ import annotations
@@ -82,8 +95,32 @@ DEFAULT_HNSW_MZ_MAX = 2000.0
 
 DEFAULT_HNSW_MAX_ELEMENTS = 1_000_000
 
+# hnswlib accepts only float32 vectors. This is the single documented
+# interface exception to MassFlow's float64 spectral precision policy.
+HNSWLIB_VECTOR_DTYPE = np.float32
+FLOAT32_RELATIVE_ROUNDING = 2.0**-24
+MAX_COSINE_PERTURBATION = 2.0**-23
+
 # Sidecar filename for the label (id) mapping persisted next to the index.
 _IDS_SIDECAR_SUFFIX = ".ids.json"
+
+
+def _to_hnswlib_float32(vectors: np.ndarray) -> np.ndarray:
+    """Return a contiguous ``float32`` copy for the hnswlib API boundary.
+
+    Parameters
+    ----------
+    vectors : np.ndarray
+        Binned vectors in any real dtype (MassFlow produces ``float64``).
+
+    Returns
+    -------
+    np.ndarray
+        Contiguous ``float32`` array. For unit-normalized inputs the
+        elementwise relative rounding error is at most ``2**-24`` and the
+        resulting cosine-similarity perturbation is bounded by ``2**-23``.
+    """
+    return np.ascontiguousarray(vectors, dtype=HNSWLIB_VECTOR_DTYPE)
 
 
 # ---------------------------------------------------------------------------
@@ -132,8 +169,10 @@ def spectrum_to_binned_vector(
     Returns
     -------
     np.ndarray
-        ``float32`` vector of shape ``(2 * dim,)`` — the first half is the
-        exact-m/z channel, the second half the neutral-loss channel.
+        ``float64`` vector of shape ``(2 * dim,)`` — the first half is the
+        exact-m/z channel, the second half the neutral-loss channel. Binning
+        and normalization stay in ``float64``; conversion to ``float32`` is
+        isolated at the hnswlib boundary in :class:`HNSWSpectralIndex`.
     """
     dimension = int(np.ceil((mz_max - mz_min) / bin_width))
 
@@ -142,15 +181,11 @@ def spectrum_to_binned_vector(
 
     def _bin_channel(values: np.ndarray) -> np.ndarray:
         """Bin *values* (m/z or neutral losses) into a normalized channel."""
-        channel = np.zeros(dimension, dtype=np.float32)
+        channel = np.zeros(dimension, dtype=np.float64)
         in_range = (values >= mz_min) & (values < mz_max)
         if np.any(in_range):
             bin_indices = ((values[in_range] - mz_min) / bin_width).astype(np.int64)
-            np.add.at(
-                channel,
-                bin_indices,
-                intensity_array[in_range].astype(np.float32),
-            )
+            np.add.at(channel, bin_indices, intensity_array[in_range])
             norm = float(np.linalg.norm(channel))
             if norm > 0.0:
                 channel /= norm
@@ -161,7 +196,7 @@ def spectrum_to_binned_vector(
     # Neutral-loss channel: precursor_mz - fragment_mz. Spectra without a
     # usable precursor get a zero channel (no neutral-loss information).
     precursor_mz = spectrum.get("precursor_mz")
-    neutral_loss_channel = np.zeros(dimension, dtype=np.float32)
+    neutral_loss_channel = np.zeros(dimension, dtype=np.float64)
     if precursor_mz is not None:
         try:
             precursor_value = float(precursor_mz)
@@ -183,7 +218,7 @@ def bin_spectra(
     mz_min: float = DEFAULT_HNSW_MZ_MIN,
     mz_max: float = DEFAULT_HNSW_MZ_MAX,
 ) -> np.ndarray:
-    """Vectorize a sequence of spectra into a 2-D ``float32`` matrix.
+    """Vectorize a sequence of spectra into a 2-D ``float64`` matrix.
 
     Parameters
     ----------
@@ -199,14 +234,15 @@ def bin_spectra(
     Returns
     -------
     np.ndarray
-        ``float32`` matrix of shape ``(n_spectra, 2 * dim)`` — per row the
+        ``float64`` matrix of shape ``(n_spectra, 2 * dim)`` — per row the
         exact-m/z channel followed by the neutral-loss channel (see
         :func:`spectrum_to_binned_vector`). Rows are unit-normalized;
-        empty spectra map to zero rows.
+        empty spectra map to zero rows. The hnswlib ``float32`` conversion
+        happens only inside :class:`HNSWSpectralIndex`.
     """
     if not spectra:
         dimension = int(np.ceil((mz_max - mz_min) / bin_width))
-        return np.empty((0, dimension), dtype=np.float32)
+        return np.empty((0, 2 * dimension), dtype=np.float64)
     return np.stack(
         [
             spectrum_to_binned_vector(
@@ -217,7 +253,7 @@ def bin_spectra(
             )
             for spectrum in spectra
         ]
-    ).astype(np.float32, copy=False)
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -351,14 +387,6 @@ class HNSWSpectralIndex:
             Populated index over ``2 * dim``-dimensional two-channel
             vectors (exact m/z + neutral loss).
         """
-        dimension = 2 * int(np.ceil((mz_max - mz_min) / bin_width))
-        index = cls(
-            dim=dimension,
-            m=m,
-            ef_construction=ef_construction,
-            random_seed=random_seed,
-            max_elements=max(1, int(max_elements or len(spectra))),
-        )
         vectors = bin_spectra(
             spectra, bin_width=bin_width, mz_min=mz_min, mz_max=mz_max
         )
@@ -366,7 +394,61 @@ class HNSWSpectralIndex:
             str(spectrum.get("id", position))
             for position, spectrum in enumerate(spectra)
         ]
-        index.add_items(vectors, ids)
+        return cls.from_vectors(
+            vectors,
+            ids,
+            m=m,
+            ef_construction=ef_construction,
+            random_seed=random_seed,
+            max_elements=max_elements,
+        )
+
+    @classmethod
+    def from_vectors(
+        cls,
+        vectors: np.ndarray,
+        ids: Sequence[str],
+        m: int = DEFAULT_HNSW_M,
+        ef_construction: int = DEFAULT_HNSW_EF_CONSTRUCTION,
+        random_seed: int = 42,
+        max_elements: Optional[int] = None,
+    ) -> "HNSWSpectralIndex":
+        """Build an index from precomputed binned vectors.
+
+        This lets callers reuse the exact ``float64`` vectors they measured
+        (for a content digest, for example) and keeps hnswlib's ``float32``
+        interface conversion inside :meth:`add_items`.
+
+        Parameters
+        ----------
+        vectors : np.ndarray
+            Matrix of shape ``(n, 2 * dim)`` in any real dtype.
+        ids : sequence of str
+            One identifier per row.
+        m, ef_construction, random_seed : optional
+            Graph construction parameters (see class docstring).
+        max_elements : int or None, optional
+            Upper bound on indexed items; defaults to ``max(len(ids), 1)``.
+
+        Returns
+        -------
+        HNSWSpectralIndex
+            Populated index.
+        """
+        matrix = np.asarray(vectors)
+        if matrix.ndim != 2 or matrix.shape[1] % 2 != 0:
+            raise ValueError(
+                "vectors must be a 2-D matrix with an even number of columns "
+                f"(two-channel layout); got shape {matrix.shape}."
+            )
+        index = cls(
+            dim=int(matrix.shape[1]),
+            m=m,
+            ef_construction=ef_construction,
+            random_seed=random_seed,
+            max_elements=max(1, int(max_elements or len(ids))),
+        )
+        index.add_items(matrix, ids)
         return index
 
     def add_items(
@@ -379,16 +461,17 @@ class HNSWSpectralIndex:
         Parameters
         ----------
         vectors : np.ndarray
-            ``float32`` matrix of shape ``(n, dim)``.
+            Matrix of shape ``(n, dim)`` in any real dtype. The hnswlib
+            ``float32`` conversion happens here and nowhere else.
         ids : sequence of str
-            One identifier per row. Identifiers should be unique within the
+            One identifier per row. Identifiers must be unique within the
             index; later duplicates overwrite the earlier label mapping.
 
         Returns
         -------
         None
         """
-        vectors_float32 = np.ascontiguousarray(vectors, dtype=np.float32)
+        vectors_float32 = _to_hnswlib_float32(vectors)
         if vectors_float32.ndim != 2 or vectors_float32.shape[1] != self._dim:
             raise ValueError(
                 f"vectors must have shape (n, {self._dim}); "
@@ -426,7 +509,8 @@ class HNSWSpectralIndex:
         Parameters
         ----------
         vectors : np.ndarray
-            ``float32`` matrix of query vectors of shape ``(n, dim)``.
+            Matrix of query vectors of shape ``(n, dim)`` in any real dtype.
+            The hnswlib ``float32`` conversion happens here and nowhere else.
         k : int
             Number of candidates to retrieve per query. Must not exceed the
             number of indexed items.
@@ -458,7 +542,7 @@ class HNSWSpectralIndex:
                 f"got ef_search={ef_search} < k={k}."
             )
 
-        vectors_float32 = np.ascontiguousarray(vectors, dtype=np.float32)
+        vectors_float32 = _to_hnswlib_float32(vectors)
         if vectors_float32.ndim != 2 or vectors_float32.shape[1] != self._dim:
             raise ValueError(
                 f"vectors must have shape (n, {self._dim}); "
@@ -578,7 +662,11 @@ class HNSWSpectralIndex:
 
 
 __all__ = [
+    "FLOAT32_RELATIVE_ROUNDING",
+    "HNSWLIB_VECTOR_DTYPE",
+    "MAX_COSINE_PERTURBATION",
     "_HAS_HNSWLIB",
+    "_to_hnswlib_float32",
     "HNSWSpectralIndex",
     "bin_spectra",
     "spectrum_to_binned_vector",
