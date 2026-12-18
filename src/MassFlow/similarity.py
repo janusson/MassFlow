@@ -54,6 +54,7 @@ from MassFlow.retention import get_retention_time_seconds
 from MassFlow.protocols import MLEngineProtocol
 from MassFlow.spectral_entropy import (
     SpectralEntropyUndefined,
+    _entropy_score_prepared,
     entropy_similarity_prepared,
     prepare_spectrum,
 )
@@ -2712,11 +2713,10 @@ class SimilarityEngine:
                     int(query_index),
                     query_spectra[int(query_index)],
                 )
-                result = entropy_similarity_prepared(
+                similarity, matched_peaks = _entropy_score_prepared(
                     reference,
                     query,
                     tolerance_da=scorer.tolerance,
-                    with_assignments=False,
                 )
             except SpectralEntropyUndefined as exc:
                 failures += 1
@@ -2724,8 +2724,8 @@ class SimilarityEngine:
                 reasons[reason] = reasons.get(reason, 0) + 1
                 continue
             scores[int(reference_index), int(query_index)] = (
-                result["similarity"],
-                result["matched_peaks"],
+                similarity,
+                matched_peaks,
             )
             eligible[int(reference_index), int(query_index)] = True
 
