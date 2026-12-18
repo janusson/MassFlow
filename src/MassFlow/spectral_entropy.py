@@ -438,25 +438,12 @@ def _mixture_entropy(mixture: np.ndarray) -> float:
     return float(-math.fsum(positive * np.log(positive)))
 
 
-def entropy_similarity_prepared(
+def _equation_2(
     reference: PreparedSpectrum,
     query: PreparedSpectrum,
-    *,
-    tolerance_da: float,
-    with_assignments: bool = True,
-) -> dict[str, Any]:
-    """Equation (2) on two prepared spectra.
-
-    ``with_assignments=True`` (the default) also returns per-pair assignments
-    and requires ``sum(contribution) == similarity_unclipped`` and agreement
-    with the independently computed equation (2) value; disagreement raises
-    rather than reporting assignments that do not reproduce the score.
-    ``with_assignments=False`` computes only the score and match count for the
-    exhaustive search path, avoiding per-pair object allocation.
-    """
-    if not (math.isfinite(tolerance_da) and tolerance_da > 0):
-        raise ValueError("tolerance_da must be finite and positive")
-    pairs = match_peaks_one_to_one(reference.mz, query.mz, tolerance_da)
+    pairs: tuple[tuple[int, int], ...],
+) -> tuple[float, float]:
+    """Return ``(entropy_mixture, equation_2_similarity)`` for matched pairs."""
     if pairs:
         matched_reference_indices = np.fromiter(
             (i for i, _ in pairs), dtype=np.intp, count=len(pairs)
@@ -468,8 +455,6 @@ def entropy_similarity_prepared(
         matched_reference_mask[matched_reference_indices] = True
         matched_query_mask = np.zeros(query.mz.size, dtype=bool)
         matched_query_mask[matched_query_indices] = True
-        matched_reference = set(matched_reference_indices.tolist())
-        matched_query = set(matched_query_indices.tolist())
         # Same element order and arithmetic as the former Python-list
         # construction, without per-peak interpreter loops in the exhaustive
         # search path. ``math.fsum`` in spectral_entropy is order-insensitive.
@@ -485,8 +470,6 @@ def entropy_similarity_prepared(
             )
         )
     else:
-        matched_reference = set()
-        matched_query = set()
         mixture = np.concatenate(
             (
                 reference.weighted_intensity / 2.0,
@@ -498,6 +481,50 @@ def entropy_similarity_prepared(
         1.0
         - (2.0 * entropy_mixture - reference.used_entropy - query.used_entropy) / LN4
     )
+    return entropy_mixture, equation_2
+
+
+def _entropy_score_prepared(
+    reference: PreparedSpectrum,
+    query: PreparedSpectrum,
+    *,
+    tolerance_da: float,
+) -> tuple[float, int]:
+    """Equation (2) score and match count only, for exhaustive pair scoring.
+
+    Computes the same clipped similarity and matched-peak count as
+    :func:`entropy_similarity_prepared` without building the assignment or
+    unexplained-peak payload used for retained result rows.
+    """
+    if not (math.isfinite(tolerance_da) and tolerance_da > 0):
+        raise ValueError("tolerance_da must be finite and positive")
+    pairs = match_peaks_one_to_one(reference.mz, query.mz, tolerance_da)
+    _, equation_2 = _equation_2(reference, query, pairs)
+    return min(1.0, max(0.0, equation_2)), len(pairs)
+
+
+def entropy_similarity_prepared(
+    reference: PreparedSpectrum,
+    query: PreparedSpectrum,
+    *,
+    tolerance_da: float,
+    with_assignments: bool = True,
+) -> dict[str, Any]:
+    """Equation (2) on two prepared spectra.
+
+    ``with_assignments=True`` (the default) also returns per-pair assignments
+    and requires ``sum(contribution) == similarity_unclipped`` and agreement
+    with the independently computed equation (2) value; disagreement raises
+    rather than reporting assignments that do not reproduce the score.
+    ``with_assignments=False`` omits assignment objects but retains the
+    matched/unmatched and explained-intensity summary.
+    """
+    if not (math.isfinite(tolerance_da) and tolerance_da > 0):
+        raise ValueError("tolerance_da must be finite and positive")
+    pairs = match_peaks_one_to_one(reference.mz, query.mz, tolerance_da)
+    entropy_mixture, equation_2 = _equation_2(reference, query, pairs)
+    matched_reference = {i for i, _ in pairs}
+    matched_query = {j for _, j in pairs}
     assignments: tuple[EntropyPeakAssignment, ...] = ()
     similarity_unclipped = equation_2
     if with_assignments:

@@ -13,6 +13,7 @@ import pytest
 
 from MassFlow.spectral_entropy import (
     SpectralEntropyUndefined,
+    _entropy_score_prepared,
     centroid_peaks,
     clean_peaks,
     entropy_similarity,
@@ -122,6 +123,38 @@ def test_prepared_scoring_without_assignments_matches_hand_mixture():
     assert fast["assignments"] == () and len(full["assignments"]) == 1
     assert fast["unmatched_reference_indices"] == (1, 2)
     assert fast["unmatched_query_indices"] == (1,)
+
+
+def test_score_only_path_matches_full_prepared_payload():
+    """Exhaustive search's score-only helper must reproduce the public payload."""
+    rng = np.random.default_rng(20261218)
+    for case in range(60):
+        count = 1 + (case * 5) % 24
+        reference_mz = np.sort(rng.uniform(80.0, 400.0, count))
+        query_mz = np.sort(rng.uniform(80.0, 400.0, 1 + (case * 3) % 20))
+        if case % 4 == 0 and count > 2:
+            reference_mz[1] = reference_mz[0]
+        if case % 6 == 0:
+            reference_mz = reference_mz + 0.005 * np.arange(count)
+            query_mz = query_mz + 0.005 * np.arange(query_mz.size)
+        if case % 7 == 0:
+            reference_intensity = 10.0 ** rng.uniform(-40.0, 40.0, count)
+        else:
+            reference_intensity = rng.uniform(0.1, 100.0, count)
+        query_intensity = rng.uniform(0.1, 100.0, query_mz.size)
+        for weighted in (False, True):
+            reference = prepare_spectrum(
+                reference_mz, reference_intensity, weighted=weighted
+            )
+            query = prepare_spectrum(query_mz, query_intensity, weighted=weighted)
+            full = entropy_similarity_prepared(
+                reference, query, tolerance_da=0.02, with_assignments=False
+            )
+            similarity, matched_peaks = _entropy_score_prepared(
+                reference, query, tolerance_da=0.02
+            )
+            assert matched_peaks == full["matched_peaks"]
+            assert similarity == full["similarity"]
 
 
 def test_dense_peaks_are_matched_one_to_one_without_refusal_or_merging():

@@ -43,6 +43,10 @@ Unreleased section and current documentation take precedence.
   every candidate pair. Scores, matched-peak counts, mixtures, and
   assignments are unchanged (confirmed against the frozen MassBank
   identity/hybrid diagnostic outcomes).
+- **Spectral-entropy pair scoring** computes only the score and matched-peak
+  count during exhaustive search; matched/unmatched peaks, explained
+  intensity and assignment objects are built only when the retained-result
+  payload is requested. Scores and matched-peak counts are unchanged.
 - **Default similarity algorithm is now `modified_cosine`** (owner decision,
   2026-12-16). `SimilarityConfig`, the `massflow init` template and the
   configuration wizard all default to it. Omitting `search_domain` keeps the
