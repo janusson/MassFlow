@@ -640,6 +640,38 @@ class SimilarityConfig(MassFlowBaseModel):
                 "noise_threshold": self.spectral_entropy_noise_threshold,
                 "matching": "deterministic one-to-one within fragment tolerance",
             }
+        if self.algorithm == "cascade":
+            semantics["candidate_retrieval"] = {
+                "method": "hnsw_approximate" if self.hnsw_enabled else "exhaustive",
+                "exact_rescoring_scope": (
+                    "retrieved_candidates_only"
+                    if self.hnsw_enabled
+                    else "all_eligible_references"
+                ),
+                "recall_guarantee": "none; compare against exhaustive scoring",
+                "vector_precision": {
+                    "source": "float64",
+                    "hnswlib_boundary": "float32",
+                    "max_relative_rounding_error": 2.0**-24,
+                    "max_cosine_perturbation": 2.0**-23,
+                }
+                if self.hnsw_enabled
+                else None,
+                "hnsw_parameters": (
+                    {
+                        "m": self.hnsw_m,
+                        "ef_construction": self.hnsw_ef_construction,
+                        "ef_search": self.hnsw_ef_search,
+                        "candidates_per_query": self.hnsw_candidates_per_query,
+                        "bin_width": self.hnsw_bin_width,
+                        "mz_min": self.hnsw_mz_min,
+                        "mz_max": self.hnsw_mz_max,
+                        "random_seed": self.hnsw_random_seed,
+                    }
+                    if self.hnsw_enabled
+                    else None
+                ),
+            }
         return semantics
 
     @property
