@@ -155,6 +155,12 @@ prefilter, score, matched-fragment, polarity, RT, top-N, and confidence stages.
 The JSON sidecar is referenced from the YAML provenance report. Collection is
 opt-in and does not alter scores or result ordering.
 
+For classical search, decoy scoring counts aggregate across reference chunks.
+The returned decoy count and the empty-null flag apply to the complete search
+after any global top-N limit. A decoy can be scored or pass the score and
+matched-peak gates without being returned. A nonempty null does not establish
+calibrated FDR.
+
 The `search.pair_stages` counts are **query-reference pairs**, not query
 counts. Each stage is a cumulative survivor count; `rejection_counts` records
 disjoint differences between adjacent stages. Query terminal outcomes are
