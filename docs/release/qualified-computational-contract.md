@@ -1,10 +1,14 @@
 # Qualified computational contract (MassFlow 0.1.0a1 baseline)
 
 **Status:** stable software-contract summary for downstream scientific use of the
-merged consolidated baseline (`cd1bbc81cfedfcd39a4da714faf499f6c8004303`). It is a navigation and
-verification aid over the existing authoritative guides, not a new API layer,
-release certificate, or scientific-validation claim. The package remains
-`0.1.0a1`; no publication, tag, or release authorization is implied.
+merged consolidated baseline (`cd1bbc81cfedfcd39a4da714faf499f6c8004303`).
+Subsequent `main` (`052ec45aa52cf6be2d10e1e77ce7fbacf8a5a4bd`) adds
+documentation and the MVB-1 validation harness without changing this runtime
+contract. It is a navigation and verification aid over the existing
+authoritative guides, not a new API layer, release certificate, or
+scientific-validation claim. The package remains `0.1.0a1`; no publication or
+release authorization is implied (the historical remote `v1.0.0` tag is
+reviewed separately and is not a current qualification).
 
 The authoritative documents remain the [capability matrix](../CAPABILITY_MATRIX.md),
 [classical similarity guide](../user-guide/similarity.md),
