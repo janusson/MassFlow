@@ -176,3 +176,48 @@ def test_isotopic_similarity_zero_intensity_scores_zero():
     """
     zero_env = [(100.0, 0.0), (101.0, 0.0)]
     assert calculate_isotopic_similarity(zero_env, zero_env) == 0.0
+
+
+def test_charged_smiles_formula_is_pyteomics_compatible() -> None:
+    """Formal charge in RDKit formulas must not be mistaken for an element."""
+    import numpy as np
+    from matchms import Spectrum
+
+    from MassFlow.cheminformatics import _smiles_to_formula
+    from MassFlow.models import MolecularStructure, SpectrumMetadata
+    from MassFlow.processing import physical_integrity_reason
+
+    smiles = "C=CC1C[NH+]2CCC1CC2C(C3=CC=NC4=CC=CC=C34)O"
+    assert _smiles_to_formula(smiles) == "C19H23N2O"
+    assert _smiles_to_formula("[O-]C(=O)C") == "C2H3O2"
+    assert _smiles_to_formula("[Ca+2]") == "Ca"
+    assert _smiles_to_formula("not a molecule") is None
+    molecule = MolecularStructure(smiles=smiles)
+    assert molecule.is_physically_valid
+    assert molecule.exact_mass == pytest.approx(295.181038, abs=1e-5)
+
+    spectrum = SpectrumMetadata(
+        spectrum_id="charged",
+        precursor_mz=295.181,
+        adduct="[M]+",
+        ion_mode="positive",
+        molecule=molecule,
+    )
+    assert spectrum.is_physically_valid
+    assert (
+        physical_integrity_reason(
+            Spectrum(
+                np.asarray([295.181], dtype=np.float64),
+                np.asarray([1.0], dtype=np.float64),
+                metadata={
+                    "id": "charged",
+                    "precursor_mz": 295.181,
+                    "adduct": "[M]+",
+                    "smiles": smiles,
+                    "ionmode": "positive",
+                },
+                metadata_harmonization=False,
+            )
+        )
+        is None
+    )

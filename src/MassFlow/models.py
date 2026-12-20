@@ -31,6 +31,7 @@ except ImportError:  # pragma: no cover -- tested via the "no rdkit" CI variant
 from MassFlow.cheminformatics import (
     _formula_to_isotopic_envelope,
     _formula_to_monoisotopic_mass,
+    _strip_formal_charge_suffix,
     _smiles_to_formula,
     adduct_charge,
     compute_adduct_offset,
@@ -113,7 +114,9 @@ class MolecularStructure(BaseModel):
                 if mol:
                     from rdkit.Chem import rdMolDescriptors
 
-                    resolved_formula = rdMolDescriptors.CalcMolFormula(mol)
+                    resolved_formula = _strip_formal_charge_suffix(
+                        rdMolDescriptors.CalcMolFormula(mol)
+                    )
                 else:
                     self.__dict__["is_physically_valid"] = False
 
@@ -127,7 +130,9 @@ class MolecularStructure(BaseModel):
             if mol is not None and _HAS_RDKIT:
                 from rdkit.Chem import rdMolDescriptors
 
-                self.formula = rdMolDescriptors.CalcMolFormula(mol)
+                self.formula = _strip_formal_charge_suffix(
+                    rdMolDescriptors.CalcMolFormula(mol)
+                )
             return self
 
         # ── Compute / validate exact mass via pyteomics SSOT ───────────

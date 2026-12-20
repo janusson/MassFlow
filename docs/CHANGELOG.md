@@ -60,6 +60,17 @@ Unreleased section and current documentation take precedence.
 
 ### Fixed
 
+- **Streamed decoy diagnostics:** classical search now aggregates scored and
+  qualified decoy pairs across chunks and reports returned decoy hits and
+  `decoy_null_empty` only after final global top-N ranking. A decoy discarded
+  by top-N is no longer counted as returned, and an empty chunk cannot leave a
+  stale empty-null flag when another chunk returned a decoy. No scoring,
+  thresholds, decoy generation or confidence estimates change.
+- **Charged SMILES formula resolution:** RDKit formula strings retain a formal
+  charge suffix (for example `C19H23N2O+`) that pyteomics cannot parse as an
+  element, previously rejecting valid charged SMILES as malformed structural
+  metadata. Formula derivation now strips only the formal-charge suffix while
+  preserving isotope notation; the 5 ppm physical-integrity gate is unchanged.
 - `massflow db merge` now builds the merged SQLite database in a staging file
   beside the destination and publishes it with one atomic rename after every
   input has merged and the merge lineage row is recorded. A failure on a later
