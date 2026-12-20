@@ -111,10 +111,10 @@ excluded.
 
 When the decoy null is empty at a gate, state:
 
-> The decoy null was empty at this gate; the reported q/FDR column is an
-> uncalibrated rank bound and does not establish FDR control.
+> The decoy null was empty at this gate. Confidence is unavailable; the
+> legacy `q_value` is a rank diagnostic, not an estimate or bound on FDR.
 
-Do not describe the rank-bound column as a measured or calibrated FDR, claim
+Do not describe the legacy column as a measured or calibrated FDR, claim
 that the run controls FDR at the selected threshold, or say that accepted
 candidates have a verified false-match rate at or below that threshold.
 
