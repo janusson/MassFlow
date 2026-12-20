@@ -3847,7 +3847,11 @@ class CascadeEngine(_MLEngineBase):
         self._model_loaded = bool(self._stages)
 
         # HNSW state (built lazily at search time and cached per reference set).
+        # The cache key is a digest of the exact float64 binned vectors and
+        # record ids, not just the id sequence: swapping peak arrays under the
+        # same ids must rebuild the graph (see issue #130).
         self._hnsw_index: Optional[HNSWSpectralIndex] = None
+        self._hnsw_index_digest: str = ""
         self._hnsw_index_ref_ids: tuple[str, ...] = ()
 
         # Per-search degradation record (see ``degraded_mode_flags``).
@@ -3932,10 +3936,12 @@ class CascadeEngine(_MLEngineBase):
     def _get_hnsw_index(self, ref_list: List[Spectrum]) -> Optional[HNSWSpectralIndex]:
         """Return a cached HNSW index over *ref_list*, rebuilding when needed.
 
-        The index is cached keyed by the reference id sequence, so repeated
-        searches against the same library (e.g. chunked query processing)
-        amortize the construction cost. Returns ``None`` when hnswlib is
-        unavailable, in which case callers fall back to exact scoring.
+        The index is cached keyed by a digest of the exact ``float64``
+        binned vectors, the record id order and the binning configuration.
+        Reusing by id sequence alone would silently serve a graph built over
+        the previous peak arrays when a caller swaps library content under
+        stable ids. Returns ``None`` when hnswlib is unavailable, in which
+        case callers fall back to exact scoring.
 
         Parameters
         ----------
@@ -3959,30 +3965,77 @@ class CascadeEngine(_MLEngineBase):
             return None
 
         ref_ids = tuple(str(ref.get("id")) for ref in ref_list)
-        if self._hnsw_index is not None and self._hnsw_index_ref_ids == ref_ids:
-            return self._hnsw_index
-
-        index = hnsw_module.HNSWSpectralIndex.from_spectra(
+        vectors = hnsw_module.bin_spectra(
             ref_list,
             bin_width=self.config.hnsw_bin_width,
             mz_min=self.config.hnsw_mz_min,
             mz_max=self.config.hnsw_mz_max,
+        )
+        content_digest = self._hnsw_content_digest(vectors, ref_ids)
+        if self._hnsw_index is not None and self._hnsw_index_digest == content_digest:
+            return self._hnsw_index
+
+        index = hnsw_module.HNSWSpectralIndex.from_vectors(
+            vectors,
+            ref_ids,
             m=self.config.hnsw_m,
             ef_construction=self.config.hnsw_ef_construction,
             random_seed=self.config.hnsw_random_seed,
             max_elements=max(len(ref_list), self.config.hnsw_ef_search),
         )
         self._hnsw_index = index
+        self._hnsw_index_digest = content_digest
         self._hnsw_index_ref_ids = ref_ids
         logger.info(
             "Built HNSW index over %d reference spectra "
-            "(dim=%d, M=%d, ef_construction=%d).",
+            "(dim=%d, M=%d, ef_construction=%d, digest=%s).",
             len(ref_list),
             index.dim,
             index.m,
             index.ef_construction,
+            content_digest[:16],
         )
         return index
+
+    def _hnsw_content_digest(
+        self,
+        vectors: np.ndarray,
+        ref_ids: Sequence[str],
+    ) -> str:
+        """Digest the exact indexed content plus binning configuration.
+
+        Parameters
+        ----------
+        vectors : np.ndarray
+            ``float64`` binned reference matrix from
+            :func:`MassFlow.hnsw.bin_spectra`.
+        ref_ids : sequence of str
+            Record id order used as hnswlib labels.
+
+        Returns
+        -------
+        str
+            Lowercase SHA-256 hex digest. Deterministic across platforms
+            because the vector bytes are written little-endian ``float64``.
+        """
+        digest = hashlib.sha256()
+        digest.update(
+            (
+                f"{self.config.hnsw_bin_width:.17g}|"
+                f"{self.config.hnsw_mz_min:.17g}|"
+                f"{self.config.hnsw_mz_max:.17g}|"
+                f"{self.config.hnsw_m}|"
+                f"{self.config.hnsw_ef_construction}|"
+                f"{self.config.hnsw_random_seed}|"
+                f"{len(ref_ids)}|"
+            ).encode("utf-8")
+        )
+        for ref_id in ref_ids:
+            encoded = ref_id.encode("utf-8")
+            digest.update(len(encoded).to_bytes(8, "big"))
+            digest.update(encoded)
+        digest.update(np.ascontiguousarray(vectors, dtype="<f8").tobytes())
+        return digest.hexdigest()
 
     def _hnsw_candidate_ids(
         self,
