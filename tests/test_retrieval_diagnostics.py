@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -305,6 +306,61 @@ def test_lazy_library_merges_scoring_failures_and_flags(
     assert (
         stream_engine.retrieval_diagnostics["scoring_failures"]
         == list_engine.retrieval_diagnostics["scoring_failures"]
+    )
+
+
+@pytest.mark.parametrize("top_n, expected_hits", [(None, 1), (1, 0)])
+def test_stream_decoy_diagnostics_follow_global_results(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    top_n: int | None,
+    expected_hits: int,
+) -> None:
+    """Synthetic decoys isolate ranking and accounting from decoy generation."""
+    import MassFlow.similarity as similarity_module
+
+    def one_per_chunk(
+        spectra: Iterable[Spectrum], chunk_size: int
+    ) -> Iterator[list[Spectrum]]:
+        return ([spectrum] for spectrum in spectra)
+
+    def decoys(references: list[Spectrum], **kwargs: Any) -> list[Spectrum]:
+        spectra = []
+        for reference in references:
+            identifier = reference.get("id")
+            fragments = (
+                (100.0, 150.0, 175.0) if identifier == "b" else (101.0, 151.0, 176.0)
+            )
+            decoy = _spectrum(f"{identifier}_decoy", 200.0, fragments)
+            decoy.set("is_decoy", True)
+            spectra.append(decoy)
+        return spectra
+
+    monkeypatch.setattr(similarity_module, "yield_fixed_chunks", one_per_chunk)
+    monkeypatch.setattr(similarity_module, "generate_decoys", decoys)
+    query = _spectrum("query", 200.0)
+    references = [_spectrum("a", 200.0), _spectrum("b", 200.0, (102, 152, 177))]
+    listed = SimilarityEngine(_cosine_config())
+    streamed = SimilarityEngine(_cosine_config())
+    list_rows = listed.search([query], references, top_n=top_n)
+    caplog.clear()
+    stream_rows = streamed.search([query], iter(references), top_n=top_n)
+    assert {row["reference_id"] for row in stream_rows} == {
+        row["reference_id"] for row in list_rows
+    }
+    assert streamed.decoy_diagnostics == listed.decoy_diagnostics
+    assert streamed.decoy_diagnostics == {
+        "n_decoy_pairs_scored": 2,
+        "n_decoy_scores_above_min_score": 1,
+        "n_decoy_scores_above_gates": 1,
+        "n_decoy_hits": expected_hits,
+        "best_decoy_score": pytest.approx(1.0),
+        "decoy_null_empty": expected_hits == 0,
+    }
+    assert streamed.degraded_mode_flags == listed.degraded_mode_flags
+    assert ("decoy_null_empty" in streamed.degraded_mode_flags) == (expected_hits == 0)
+    assert sum("Empty decoy null" in record.message for record in caplog.records) == (
+        expected_hits == 0
     )
 
 

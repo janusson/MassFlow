@@ -245,16 +245,14 @@ def _merge_decoy_diagnostics(per_chunk: list[dict[str, Any]]) -> dict[str, Any]:
 
     A chunked (streamed) library search is ONE logical search: its decoy
     statistics must describe every chunk, not just the last one. Counts are
-    summed, the best score is the maximum over finite values, and the null is
-    only empty when no chunk produced a decoy hit.
+    summed and the best score is the maximum over finite values. Returned
+    hits are counted separately after global ranking.
     """
     merged: dict[str, Any] = {
         "n_decoy_pairs_scored": 0,
         "n_decoy_scores_above_min_score": 0,
         "n_decoy_scores_above_gates": 0,
-        "n_decoy_hits": 0,
         "best_decoy_score": float("nan"),
-        "decoy_null_empty": True,
     }
     best_score = float("nan")
     for chunk in per_chunk:
@@ -264,7 +262,6 @@ def _merge_decoy_diagnostics(per_chunk: list[dict[str, Any]]) -> dict[str, Any]:
             "n_decoy_pairs_scored",
             "n_decoy_scores_above_min_score",
             "n_decoy_scores_above_gates",
-            "n_decoy_hits",
         ):
             value = chunk.get(key)
             if isinstance(value, int):
@@ -274,11 +271,26 @@ def _merge_decoy_diagnostics(per_chunk: list[dict[str, Any]]) -> dict[str, Any]:
             best_score = (
                 score if not np.isfinite(best_score) else max(best_score, score)
             )
-        merged["decoy_null_empty"] = bool(
-            merged["decoy_null_empty"] and chunk.get("decoy_null_empty", True)
-        )
     merged["best_decoy_score"] = best_score
     return merged
+
+
+def _finalize_decoy_diagnostics(
+    diagnostics: dict[str, Any], results: list[SearchResult], flags: list[str]
+) -> None:
+    """Report decoy survival for the logical search after final ranking."""
+    returned = sum(1 for row in results if row.get("is_decoy", False))
+    diagnostics["n_decoy_hits"] = returned
+    diagnostics["decoy_null_empty"] = returned == 0
+    if not returned:
+        flags.append("decoy_null_empty")
+        logger.warning(
+            "Empty decoy null: %d decoy pairs scored, best decoy score %.4f; "
+            "no decoy hit survived search filtering and ranking. "
+            "No target-decoy error estimate is available.",
+            diagnostics["n_decoy_pairs_scored"],
+            diagnostics["best_decoy_score"],
+        )
 
 
 def _combine_scoring_failure_summaries(
@@ -717,10 +729,9 @@ def _handle_lazy_reference_spectra(func):
                             getattr(self, "_undefined_scoring_query_keys", set())
                             or set()
                         )
-                    if include_decoys:
-                        chunk_diagnostics.append(
-                            dict(getattr(self, "decoy_diagnostics", {}) or {})
-                        )
+                    decoy_diagnostics = getattr(self, "decoy_diagnostics", {})
+                    if decoy_diagnostics:
+                        chunk_diagnostics.append(dict(decoy_diagnostics))
                     chunk_flags.extend(getattr(self, "degraded_mode_flags", []) or [])
 
             # Re-publish the per-chunk records as one search-level record so the
@@ -746,6 +757,10 @@ def _handle_lazy_reference_spectra(func):
             else:
                 final_res = all_results
 
+            if chunk_diagnostics:
+                _finalize_decoy_diagnostics(
+                    self._decoy_diagnostics, final_res, self._degraded_flags
+                )
             if merged_queries:
                 self._retrieval_diagnostics = _finalize_search_diagnostics(
                     merged_algorithm,
@@ -769,7 +784,7 @@ def _handle_lazy_reference_spectra(func):
                         merged_scoring_failures
                     )
             return final_res
-        return func(
+        results = func(
             self,
             query_spectra,
             reference_spectra,
@@ -778,6 +793,10 @@ def _handle_lazy_reference_spectra(func):
             include_decoys,
             **kwargs,
         )
+        diagnostics = getattr(self, "_decoy_diagnostics", {})
+        if diagnostics:
+            _finalize_decoy_diagnostics(diagnostics, results, self._degraded_flags)
+        return results
 
     return wrapper
 
@@ -1942,17 +1961,11 @@ class SimilarityEngine:
                 else _DEFAULT_DECOY_MZ_SHIFT_DA
             )
             if effective_decoy_shift < self.config.ms2_tolerance:
-                # A decoy that stays inside the scoring tolerance of its source
-                # is a near-copy: the true match's own decoy then competes with
-                # the true match and inflates the decoy null (over-conservative
-                # q-values, true positives rejected). The displacement must
-                # exceed the peak-matching tolerance.
                 logger.warning(
                     "decoy_mz_shift_da=%.4g Da is below the MS2 scoring "
-                    "tolerance (%.4g Da): decoys then coincide with their "
-                    "source at scoring tolerance, which inflates the decoy "
-                    "null and makes q-values over-conservative. Use a "
-                    "displacement above the MS2 tolerance.",
+                    "tolerance (%.4g Da): shifted decoy peaks may still match "
+                    "source peaks. This does not establish the direction of "
+                    "confidence error or calibrated FDR.",
                     effective_decoy_shift,
                     self.config.ms2_tolerance,
                 )
@@ -2518,7 +2531,6 @@ class SimilarityEngine:
                 matches_count=matches_count,
                 decoy_mask=effective_decoy_mask,
                 cutoff=cutoff,
-                results=results,
                 scored_pairs=(
                     (prefilter_pair_rows, prefilter_pair_cols)
                     if prefilter_pair_rows is not None
@@ -2976,7 +2988,6 @@ class SimilarityEngine:
         matches_count: np.ndarray,
         decoy_mask: np.ndarray,
         cutoff: float,
-        results: List[SearchResult],
         scored_pairs: tuple[np.ndarray, np.ndarray] | None = None,
     ) -> None:
         """Record how far the decoy side of the last search got.
@@ -3013,12 +3024,9 @@ class SimilarityEngine:
         else:
             qualified = above_score
 
-        n_decoy_hits = sum(1 for r in results if r.get("is_decoy", False))
         diagnostics: dict[str, Any] = {
             "n_decoy_pairs_scored": int(decoy_scores.size),
             "n_decoy_scores_above_min_score": int(np.count_nonzero(above_score)),
-            "n_decoy_hits": n_decoy_hits,
-            "decoy_null_empty": n_decoy_hits == 0,
         }
         if decoy_scores.size:
             best_flat = int(np.argmax(decoy_scores))
@@ -3028,19 +3036,6 @@ class SimilarityEngine:
             diagnostics["best_decoy_score"] = float("nan")
             diagnostics["n_decoy_scores_above_gates"] = 0
         self._decoy_diagnostics = diagnostics
-
-        if diagnostics["decoy_null_empty"]:
-            self._degraded_flags.append("decoy_null_empty")
-            logger.warning(
-                "Empty decoy null: %d decoy pairs scored, best decoy score "
-                "%.4f (score gate %.4f, matched-peak gate %d), no decoy hit "
-                "entered target-decoy competition. q-values are the "
-                "legacy 1/N rank diagnostic, not an FDR estimate.",
-                diagnostics["n_decoy_pairs_scored"],
-                diagnostics["best_decoy_score"],
-                cutoff,
-                self.config.min_matched_peaks,
-            )
 
     def batch_score(
         self,

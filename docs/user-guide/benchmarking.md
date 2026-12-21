@@ -111,10 +111,10 @@ excluded.
 
 When the decoy null is empty at a gate, state:
 
-> The decoy null was empty at this gate; the reported q/FDR column is an
-> uncalibrated rank bound and does not establish FDR control.
+> The decoy null was empty at this gate. Confidence is unavailable; the
+> legacy `q_value` is a rank diagnostic, not an estimate or bound on FDR.
 
-Do not describe the rank-bound column as a measured or calibrated FDR, claim
+Do not describe the legacy column as a measured or calibrated FDR, claim
 that the run controls FDR at the selected threshold, or say that accepted
 candidates have a verified false-match rate at or below that threshold.
 
@@ -154,6 +154,12 @@ terminal outcomes, and cumulative target/decoy pair counts at candidate
 prefilter, score, matched-fragment, polarity, RT, top-N, and confidence stages.
 The JSON sidecar is referenced from the YAML provenance report. Collection is
 opt-in and does not alter scores or result ordering.
+
+For classical search, decoy scoring counts aggregate across reference chunks.
+The returned decoy count and the empty-null flag apply to the complete search
+after any global top-N limit. A decoy can be scored or pass the score and
+matched-peak gates without being returned. A nonempty null does not establish
+calibrated FDR.
 
 The `search.pair_stages` counts are **query-reference pairs**, not query
 counts. Each stage is a cumulative survivor count; `rejection_counts` records

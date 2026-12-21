@@ -47,6 +47,12 @@ except ImportError:  # pragma: no cover -- tested via the "no rdkit" CI variant
 # This is the one mass constant we keep: every element mass now comes from pyteomics.
 ELECTRON_MASS = 0.0005485799
 
+
+def _strip_formal_charge_suffix(formula: str) -> str:
+    """Remove RDKit's trailing formal-charge suffix for pyteomics parsing."""
+    return re.sub(r"[+-]\d*$", "", formula)
+
+
 # Adduct specifications: each adduct maps to (atoms_formula, charge).
 #
 # atoms_formula is a pyteomics-compatible chemical formula describing the atoms
@@ -447,14 +453,16 @@ if _HAS_RDKIT:
         """
         has_isotope = any(atom.GetIsotope() > 0 for atom in mol.GetAtoms())
         if not has_isotope:
-            return rdMolDescriptors.CalcMolFormula(mol)
+            return _strip_formal_charge_suffix(rdMolDescriptors.CalcMolFormula(mol))
 
         # Isotope-labelled: build the formula with pyteomics isotope notation.
         # Get the base formula from an isotope-zeroed copy to pick up implicit H.
         mol_no_iso = Chem.Mol(mol)
         for atom in mol_no_iso.GetAtoms():
             atom.SetIsotope(0)
-        base_formula = rdMolDescriptors.CalcMolFormula(mol_no_iso)
+        base_formula = _strip_formal_charge_suffix(
+            rdMolDescriptors.CalcMolFormula(mol_no_iso)
+        )
 
         # Use pyteomics Composition to parse the base formula instead of regex.
         base_comp = pmass.Composition(formula=base_formula)
@@ -620,7 +628,7 @@ def get_isotopic_distribution(
         mol = Chem.MolFromSmiles(smiles)
         if not mol:
             return []
-        formula_rd = rdMolDescriptors.CalcMolFormula(mol)
+        formula_rd = _strip_formal_charge_suffix(rdMolDescriptors.CalcMolFormula(mol))
         try:
             comp = pmass.Composition(formula=formula_rd)
             mono_mass = pmass.calculate_mass(formula=formula_rd)
@@ -738,9 +746,13 @@ def calculate_isotopic_envelope(
                 mol_no_iso = Chem.Mol(mol)
                 for atom in mol_no_iso.GetAtoms():
                     atom.SetIsotope(0)
-                base_formula = rdMolDescriptors.CalcMolFormula(mol_no_iso)
+                base_formula = _strip_formal_charge_suffix(
+                    rdMolDescriptors.CalcMolFormula(mol_no_iso)
+                )
             except Exception:
-                base_formula = rdMolDescriptors.CalcMolFormula(mol)
+                base_formula = _strip_formal_charge_suffix(
+                    rdMolDescriptors.CalcMolFormula(mol)
+                )
 
             base_comp = pmass.Composition(formula=base_formula)
             base_counts: dict[str, int] = dict(base_comp)
@@ -777,7 +789,9 @@ def calculate_isotopic_envelope(
             comp = pmass.Composition(formula=formula_py)
             mono_mass = pmass.calculate_mass(formula=formula_py)
         else:
-            formula_rd = rdMolDescriptors.CalcMolFormula(mol)
+            formula_rd = _strip_formal_charge_suffix(
+                rdMolDescriptors.CalcMolFormula(mol)
+            )
             comp = pmass.Composition(formula=formula_rd)
             mono_mass = pmass.calculate_mass(formula=formula_rd)
     except Exception:
