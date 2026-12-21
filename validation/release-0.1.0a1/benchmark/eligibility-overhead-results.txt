@@ -1,0 +1,13 @@
+# Zero-gate eligibility-mask overhead (2026-11-30, Linux x86_64, Python 3.13.18)
+# Command: uv run python docs/validation/release-0.1.0a1/benchmark/eligibility_overhead.py <n_refs> <n_queries> 3
+# Synthetic seeded spectra (seed 42); cosine, ms1_tolerance 0.02 Da, min_score 0, min_matched_peaks 0.
+# The mask is a dense bool array (1 byte per reference x query cell) allocated ONLY when both gates are 0.
+
+candidate abe0b60  n_refs=10000 n_queries=100  median_s=0.081   peak_MiB=24.0  results=48       mask_MiB=1.0
+main      90335f3  n_refs=10000 n_queries=100  median_s=124.660 peak_MiB=715.6 results=1000000  (no mask; every unscored cell returned)
+candidate abe0b60  n_refs=40000 n_queries=100  median_s=0.336   peak_MiB=95.9  results=189      mask_MiB=3.8
+main      90335f3  n_refs=40000 n_queries=100  not completed (stopped after >10 min; same leaked-row behaviour)
+
+# Interpretation: at zero gates the mask costs ~4% of the candidate's own peak and
+# removes the leaked-row result construction that dominated runtime and memory on
+# main. At the default gates (min_score 0.6, 3 peaks) no mask is allocated.

@@ -1,0 +1,40 @@
+# Gates on c32a4fe671268d2a7903c5f5af2a8376f90e886a (2026-11-30, Linux x86_64, Python 3.13.18)
+
+## static
+HEAD=c32a4fe671268d2a7903c5f5af2a8376f90e886a
+Resolved 138 packages in 1ms
+All checks passed!
+169 files already formatted
+Success: no issues found in 178 source files
+0
+mkdocs_rc=0
+
+## full suite: uv run pytest --cov=src/MassFlow --cov-report=xml --cov-fail-under=80 -v
+Required test coverage of 80% reached. Total coverage: 84.06%
+SKIPPED [1] tests/test_cli_internals.py:224: Minimal test DB not found.
+SKIPPED [1] tests/test_database_internals.py:498: Minimal test database not found. Run generate_minimal_db.py first.
+SKIPPED [1] tests/test_database_internals.py:522: Minimal test database not found.
+SKIPPED [4] tests/test_ml_guards.py:176: ML extras not installed
+=== 1872 passed, 7 skipped, 35 deselected, 106 warnings in 191.75s (0:03:11) ===
+rc=0
+
+## core: uv run pytest -m core -q
+412 passed, 1502 deselected in 17.76s
+rc=0
+
+## scientific: uv run pytest -m scientific -q
+484 passed, 1430 deselected in 17.86s
+rc=0
+
+## installed wheel, unpinned pip env (matchms 0.34.0, numpy 2.5.5, polars 2.2.0, pyteomics 5.0.2): core+scientific against site-packages
+741 passed, 1 skipped, 1156 deselected, 5 warnings in 20.80s
+
+## installed-wheel evidence workflows (locked and unpinned envs identical outcome lines)
+venv_locked run_default: 5 spectra loaded, 0 rejected, 0 hits (degraded: decoy_null_empty, fdr_uncalibrated)
+venv_locked run_probe2: 3 spectra loaded, 1 rejected, 1 hits (degraded: decoy_null_empty, fdr_uncalibrated)
+venv_locked run_gt_template: 6 spectra loaded, 1 rejected, 0 hits (degraded: empty_query_spectra_after_processing, decoy_null_empty, fdr_uncalibrated)
+venv_locked run_gt_default: 6 spectra loaded, 1 rejected, 9 hits (degraded: decoy_null_empty, fdr_uncalibrated)
+venv_unpinned run_default: 5 spectra loaded, 0 rejected, 0 hits (degraded: decoy_null_empty, fdr_uncalibrated)
+venv_unpinned run_probe2: 3 spectra loaded, 1 rejected, 1 hits (degraded: decoy_null_empty, fdr_uncalibrated)
+venv_unpinned run_gt_template: 6 spectra loaded, 1 rejected, 0 hits (degraded: empty_query_spectra_after_processing, decoy_null_empty, fdr_uncalibrated)
+venv_unpinned run_gt_default: 6 spectra loaded, 1 rejected, 9 hits (degraded: decoy_null_empty, fdr_uncalibrated)
