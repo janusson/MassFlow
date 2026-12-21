@@ -1853,7 +1853,8 @@ class SimilarityEngine:
         """Degradation markers recorded by the most recent ``search()`` call.
 
         Values: ``decoy_null_empty`` when decoys were generated and scored but
-        not one decoy hit reached the configured score/matched-peak gates.
+        no decoy hit remained after final ranking (score/matched-peak gates and
+        any global top-N limit).
         """
         return list(self._degraded_flags)
 
@@ -1867,10 +1868,9 @@ class SimilarityEngine:
             ``n_decoy_pairs_scored`` (reference-query pairs on the decoy side),
             ``best_decoy_score`` (highest decoy score of any pair, before the
             gates), ``n_decoy_scores_above_min_score`` (decoy pairs whose score
-            alone would pass the score gate), ``n_decoy_hits`` (decoy hits that
-            passed all gates and entered target-decoy competition) and
-            ``decoy_null_empty``. Empty when the last search ran with
-            ``include_decoys=False``.
+            alone would pass the score gate), ``n_decoy_hits`` (decoy hits
+            returned after final ranking) and ``decoy_null_empty``. Empty when
+            the last search ran with ``include_decoys=False``.
         """
         return dict(self._decoy_diagnostics)
 
@@ -2993,13 +2993,15 @@ class SimilarityEngine:
         """Record how far the decoy side of the last search got.
 
         The decoy side is scored exactly like the target side and then passes
-        through the same score / matched-peak / adduct / RT gates. When none of
-        those gates is reached, the target-decoy competition has an empty null:
-        q-values fall back to the legacy ``1/N`` rank diagnostic and the run is
-        reported as degraded (``decoy_null_empty`` here, ``fdr_uncalibrated``
-        in the workflow). Recording *why* — decoys scored but below the gates,
-        versus decoys never scored — is what makes the zero-decoy-hit report
-        diagnosable instead of mysterious.
+        through the same score / matched-peak / adduct / RT gates. When no decoy
+        hit remains after final ranking, the target-decoy competition has an
+        empty null: q-values fall back to the legacy ``1/N`` rank diagnostic and
+        the run is reported as degraded (``decoy_null_empty``, with
+        ``fdr_uncalibrated`` in the workflow). This recorder keeps the pair and
+        gate counts; ``_finalize_decoy_diagnostics`` adds ``n_decoy_hits`` and
+        ``decoy_null_empty`` after ranking. Recording *why* — decoys scored but
+        below the gates, versus decoys never scored — is what makes the
+        zero-decoy-hit report diagnosable instead of mysterious.
         """
         n_decoy_refs = int(np.count_nonzero(decoy_mask))
         if n_decoy_refs <= 0:
