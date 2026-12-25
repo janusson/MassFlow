@@ -409,15 +409,61 @@ def _empty_search_pair_counts(reference_pairs: int) -> dict[str, Any]:
     }
 
 
-def _classical_spectrum_undefined_reason(spectrum: Spectrum) -> str | None:
+def _modified_cosine_precursor_undefined_reason(spectrum: Spectrum) -> str | None:
+    """Return why modified cosine cannot score *spectrum*, or ``None``.
+
+    Modified cosine needs both precursor m/z values to align precursor-shifted
+    fragments; matchms asserts on a missing, non-numeric, non-finite or
+    non-positive value. Missing is not zero: such a pair is undefined rather
+    than being scored as an unshifted comparison.
+    """
+    raw = spectrum.get("precursor_mz")
+    if raw is None:
+        return "missing precursor m/z"
+    if isinstance(raw, str):
+        if raw.strip().lower() in {"", "na", "n/a", "nan", "none", "null"}:
+            return "missing precursor m/z"
+        try:
+            value = float(raw.strip())
+        except (TypeError, ValueError, OverflowError):
+            return "invalid precursor m/z"
+    elif isinstance(raw, bool):
+        return "invalid precursor m/z"
+    elif isinstance(raw, (int, float)):
+        # matchms accepts exactly native int/float (and strings), not other
+        # numeric scalar types such as numpy integers or Decimal.
+        try:
+            value = float(raw)
+        except (TypeError, ValueError, OverflowError):
+            return "invalid precursor m/z"
+    else:
+        return "invalid precursor m/z"
+    if not math.isfinite(value):
+        return "non-finite precursor m/z"
+    if value <= 0.0:
+        return "non-positive precursor m/z"
+    return None
+
+
+def _classical_spectrum_undefined_reason(
+    spectrum: Spectrum, *, require_valid_precursor: bool = False
+) -> str | None:
     """Return why classical scoring is undefined for *spectrum*, or ``None``.
 
     Empty spectra retain the historical matchms no-fragment-evidence behaviour
-    (a computed zero score with zero matches). A non-empty spectrum without a
-    positive finite intensity, or containing non-finite m/z or intensity, is
-    scientifically undefined instead: matchms would otherwise divide by zero
-    or propagate a non-finite score.
+    (a computed zero score with zero matches) when the scorer does not require
+    a precursor. A non-empty spectrum without a positive finite intensity, or
+    containing non-finite m/z or intensity, is scientifically undefined instead:
+    matchms would otherwise divide by zero or propagate a non-finite score.
+
+    ``require_valid_precursor`` is used by modified cosine, whose matchms
+    implementation reads a positive numeric precursor m/z for both spectra and
+    raises ``AssertionError`` otherwise.
     """
+    if require_valid_precursor:
+        precursor_reason = _modified_cosine_precursor_undefined_reason(spectrum)
+        if precursor_reason is not None:
+            return precursor_reason
     peaks = np.asarray(spectrum.peaks.to_numpy, dtype=np.float64)
     if peaks.size == 0:
         return None
@@ -745,17 +791,33 @@ def _handle_lazy_reference_spectra(func):
                         merged_flags.append(flag)
                 self._degraded_flags = merged_flags
 
-            if top_n is not None:
-                grouped = defaultdict(list)
-                for r in all_results:
-                    grouped[r["query_id"]].append(r)
-
-                final_res = []
-                for q_id, hits in grouped.items():
-                    hits.sort(key=lambda hit: (-hit["score"], hit["reference_id"]))
-                    final_res.extend(hits[:top_n])
-            else:
-                final_res = all_results
+            # Streamed searches must return the same query-major order as the
+            # in-memory list path: queries in input order, each query's hits
+            # by descending score then ascending reference id (with top_n
+            # applied per query). Chunk boundaries are an execution detail and
+            # must not change ranking or tie order.
+            query_order: list[str] = []
+            seen_query_ids: set[str] = set()
+            for query_chunk in query_chunks:
+                for query_index, query_spectrum in enumerate(query_chunk):
+                    query_id = str(query_spectrum.get("id", f"query_{query_index}"))
+                    if query_id not in seen_query_ids:
+                        seen_query_ids.add(query_id)
+                        query_order.append(query_id)
+            grouped = defaultdict(list)
+            for result in all_results:
+                grouped[result["query_id"]].append(result)
+            final_res = []
+            ordered_query_ids = [
+                query_id for query_id in query_order if query_id in grouped
+            ]
+            remaining_query_ids = sorted(
+                query_id for query_id in grouped if query_id not in seen_query_ids
+            )
+            for query_id in ordered_query_ids + remaining_query_ids:
+                hits = grouped[query_id]
+                hits.sort(key=lambda hit: (-hit["score"], hit["reference_id"]))
+                final_res.extend(hits if top_n is None else hits[:top_n])
 
             if chunk_diagnostics:
                 _finalize_decoy_diagnostics(
@@ -2137,13 +2199,22 @@ class SimilarityEngine:
                 )
             # matchms divides by the spectrum norm when peaks match, so a
             # non-empty zero-intensity (or non-finite) spectrum raises or
-            # yields a non-finite score. Score only defined pairs and leave
-            # undefined pairs unscored, as the pair-based and entropy paths do.
+            # yields a non-finite score. Modified cosine also asserts on a
+            # missing or invalid precursor m/z. Score only defined pairs and
+            # leave undefined pairs unscored, as the pair-based and entropy
+            # paths do.
+            require_valid_precursor = self.config.algorithm == "modified_cosine"
             has_undefined_spectrum = any(
-                _classical_spectrum_undefined_reason(spectrum) is not None
+                _classical_spectrum_undefined_reason(
+                    spectrum, require_valid_precursor=require_valid_precursor
+                )
+                is not None
                 for spectrum in all_references
             ) or any(
-                _classical_spectrum_undefined_reason(spectrum) is not None
+                _classical_spectrum_undefined_reason(
+                    spectrum, require_valid_precursor=require_valid_precursor
+                )
+                is not None
                 for spectrum in query_spectra
             )
             if has_undefined_spectrum:
@@ -2537,6 +2608,7 @@ class SimilarityEngine:
                     and prefilter_pair_cols is not None
                     else None
                 ),
+                eligible_mask=prefilter_eligible,
             )
 
         return results
@@ -2551,10 +2623,13 @@ class SimilarityEngine:
         """Score classical candidate pairs with matchms, skipping undefined ones.
 
         A non-empty spectrum with no positive finite intensity or non-finite
-        m/z/intensity is scientifically undefined for cosine scoring. Such
-        pairs are counted, logged, flagged as ``<algorithm>_undefined_pairs``,
-        and left unscored (eligible mask false) rather than written as a
-        computed zero. Empty spectra keep matchms' historical zero/zero result.
+        m/z/intensity is scientifically undefined for cosine scoring. Modified
+        cosine also requires a valid positive finite precursor m/z on both
+        spectra; missing or invalid precursor metadata is undefined for that
+        scorer rather than crashing matchms. Such pairs are counted, logged,
+        flagged as ``<algorithm>_undefined_pairs``, and left unscored (eligible
+        mask false) rather than written as a computed zero. Empty spectra keep
+        matchms' historical zero/zero result.
         """
         scores = np.zeros(
             (len(all_references), len(query_spectra)),
@@ -2569,6 +2644,8 @@ class SimilarityEngine:
         keep_positions: list[int] = []
         failures = 0
 
+        require_valid_precursor = self.config.algorithm == "modified_cosine"
+
         def reason_for(
             cache: dict[int, str | None],
             errors: dict[int, str],
@@ -2576,7 +2653,10 @@ class SimilarityEngine:
             spectra: List[Spectrum],
         ) -> str | None:
             if index not in cache:
-                reason = _classical_spectrum_undefined_reason(spectra[index])
+                reason = _classical_spectrum_undefined_reason(
+                    spectra[index],
+                    require_valid_precursor=require_valid_precursor,
+                )
                 cache[index] = reason
                 if reason is not None:
                     errors[index] = reason
@@ -2989,6 +3069,7 @@ class SimilarityEngine:
         decoy_mask: np.ndarray,
         cutoff: float,
         scored_pairs: tuple[np.ndarray, np.ndarray] | None = None,
+        eligible_mask: np.ndarray | None = None,
     ) -> None:
         """Record how far the decoy side of the last search got.
 
@@ -3002,15 +3083,27 @@ class SimilarityEngine:
         ``decoy_null_empty`` after ranking. Recording *why* — decoys scored but
         below the gates, versus decoys never scored — is what makes the
         zero-decoy-hit report diagnosable instead of mysterious.
+
+        ``eligible_mask`` marks pairs that were actually scored. Unscored
+        cells are zero-filled in the dense score matrix but are not computed
+        zero scores; excluding them keeps undefined-pair counts and score
+        summaries separate from valid zeros.
         """
         n_decoy_refs = int(np.count_nonzero(decoy_mask))
         if n_decoy_refs <= 0:
             return
 
         if scored_pairs is None:
-            # Full scoring: every reference x query cell was scored.
-            decoy_scores = numeric_scores[decoy_mask].astype(np.float64)
-            decoy_matches = matches_count[decoy_mask]
+            if eligible_mask is None:
+                # Full scoring: every reference x query cell was scored.
+                decoy_scores = numeric_scores[decoy_mask].astype(np.float64)
+                decoy_matches = matches_count[decoy_mask]
+            else:
+                eligible_decoy_cells = decoy_mask[:, None] & np.asarray(
+                    eligible_mask, dtype=bool
+                )
+                decoy_scores = numeric_scores[eligible_decoy_cells].astype(np.float64)
+                decoy_matches = matches_count[eligible_decoy_cells]
         else:
             # Prefiltered scoring: only these (reference, query) cells were
             # scored; the rest of the dense array is zero-filled, not scored.
@@ -3018,6 +3111,10 @@ class SimilarityEngine:
             is_decoy_pair = decoy_mask[pair_rows]
             decoy_rows = pair_rows[is_decoy_pair]
             decoy_cols = pair_cols[is_decoy_pair]
+            if eligible_mask is not None:
+                keep = np.asarray(eligible_mask[decoy_rows, decoy_cols], dtype=bool)
+                decoy_rows = decoy_rows[keep]
+                decoy_cols = decoy_cols[keep]
             decoy_scores = numeric_scores[decoy_rows, decoy_cols].astype(np.float64)
             decoy_matches = matches_count[decoy_rows, decoy_cols]
         above_score = decoy_scores >= cutoff
