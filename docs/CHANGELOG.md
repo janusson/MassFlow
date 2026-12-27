@@ -60,6 +60,19 @@ Unreleased section and current documentation take precedence.
 
 ### Fixed
 
+- **Extreme finite intensity normalization:** spectral-entropy normalization
+  and explained-intensity accounting now catch `math.fsum` intermediate
+  overflow and rescale by the base peak before summing. Finite intensities near
+  float64 max (for example two `1e308` peaks whose sum overflows) are scored by
+  the published equations and match the same intensity ratios at ordinary
+  scale; ordinary-scale arithmetic is unchanged.
+- **Undefined modified-cosine precursors and streamed ranking order:** missing,
+  non-numeric, non-finite or non-positive `precursor_mz` makes a modified-cosine
+  pair undefined (counted, flagged and left unscored) instead of raising a
+  matchms `AssertionError` that failed the whole input file. Unscored cells are
+  excluded from decoy diagnostics, and streamed searches now return the same
+  query-major order, score tie-breaking and per-query `top_n` selection as list
+  searches regardless of library chunk boundaries.
 - **Streamed decoy diagnostics:** classical search now aggregates scored and
   qualified decoy pairs across chunks and reports returned decoy hits and
   `decoy_null_empty` only after final global top-N ranking. A decoy discarded

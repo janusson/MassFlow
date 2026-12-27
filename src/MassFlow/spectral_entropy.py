@@ -156,7 +156,12 @@ def _normalised_probabilities(i: np.ndarray) -> np.ndarray:
     Small probabilities may legitimately underflow to 0 and are masked by the
     entropy/contribution helpers rather than evaluated as ``0 * log(0)``.
     """
-    total = math.fsum(i)
+    try:
+        total = math.fsum(i)
+    except OverflowError:
+        # ``math.fsum`` raises rather than returning infinity when finite
+        # summands overflow its intermediate sum; rescale below.
+        total = math.inf
     if math.isfinite(total) and total > 0:
         return i / total
     scale = float(np.max(i))
@@ -411,10 +416,21 @@ def match_peaks_one_to_one(
 
 
 def _explained_intensity(intensity: np.ndarray, used: set[int]) -> float | None:
-    total = math.fsum(float(v) for v in intensity)
-    if not total > 0:
-        return None
-    return math.fsum(float(intensity[i]) for i in used) / total
+    try:
+        total = math.fsum(float(v) for v in intensity)
+        if not total > 0:
+            return None
+        return math.fsum(float(intensity[i]) for i in used) / total
+    except OverflowError:
+        # Same finite-scale overflow as ``_normalised_probabilities``.
+        scale = float(np.max(intensity)) if intensity.size else 0.0
+        if not (math.isfinite(scale) and scale > 0):
+            return None
+        scaled = intensity / scale
+        total = math.fsum(float(v) for v in scaled)
+        if not total > 0:
+            return None
+        return math.fsum(float(scaled[i]) for i in used) / total
 
 
 def _mixture_entropy(mixture: np.ndarray) -> float:

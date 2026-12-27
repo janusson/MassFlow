@@ -45,15 +45,17 @@ metadata and does not define candidate eligibility or instrument tolerance.
 
 **Undefined spectra.** Empty spectra retain the historical matchms zero-score,
 zero-match result. A non-empty spectrum with no positive finite intensity, or
-with non-finite m/z or intensity, makes classical similarity undefined. Those
-candidate pairs are counted, logged, recorded under retrieval diagnostics
-`scoring_failures`, and marked with the `<algorithm>_undefined_pairs`
-degradation flag (`cosine_undefined_pairs` / `modified_cosine_undefined_pairs`).
-They are left unscored rather than reported as a computed `0.0` result, and
-`batch_score` returns `NaN` for an undefined pair. In opt-in retrieval
-diagnostics, pair-stage `scored_pairs` and score distributions include only
-pairs that were actually scored; undefined candidate pairs are accounted for
-in `scoring_failures`.
+with non-finite m/z or intensity, makes classical similarity undefined.
+`modified_cosine` additionally requires a valid positive finite `precursor_mz`
+on both spectra, because a missing, non-numeric, non-finite or non-positive
+precursor cannot define the shift. Those candidate pairs are counted, logged,
+recorded under retrieval diagnostics `scoring_failures`, and marked with the
+`<algorithm>_undefined_pairs` degradation flag (`cosine_undefined_pairs` /
+`modified_cosine_undefined_pairs`). They are left unscored rather than reported
+as a computed `0.0` result, and `batch_score` returns `NaN` for an undefined
+pair. In opt-in retrieval diagnostics, pair-stage `scored_pairs` and score
+distributions include only pairs that were actually scored; undefined candidate
+pairs are accounted for in `scoring_failures`.
 
 ### `cosine`
 Greedy cosine similarity from `matchms`: align fragment peaks within
@@ -141,6 +143,11 @@ Scientific conventions:
 - **Zero similarity is a result.** Two defined spectra with no matching peaks
   produce a computed `0.0` (subject to `min_score`), distinguishable from an
   unevaluated pair.
+- **Extreme finite scales are defined.** Normalization rescales by the base
+  peak only when direct summation would overflow `math.fsum`, so finite
+  intensities near float64 max (for example two peaks of `1e308` whose sum
+  exceeds float max) remain defined and match the same intensity ratios at
+  ordinary scale. Ordinary-scale normalization and rounding are unchanged.
 
 The authoritative reference implementation (Yuanyue Li, `ms_entropy` 1.6.2)
 uses the same left-to-right one-to-one two-pointer matching and equations, but
