@@ -26,6 +26,10 @@ One sequential integration candidate, not parallel feature PRs; preserve existin
 
 The alpha capability matrix and historical qualification records describe shipped behavior, not the 1.0 vision. Do not advertise entropy search or a changed default as implemented before qualification.
 
+**Maintenance mode (owner directive, 2026-12-27)**
+
+Active development has concluded. `main` is the sole permanent branch; use a short-lived branch only to isolate or verify a change, then merge and delete it. Future work is limited to demonstrated correctness defects, security issues, necessary compatibility changes and essential documentation corrections. No speculative scientific audits, feature expansion or architectural refactoring. The 1.0 gates above that are not met remain documented limitations and release gates; maintenance mode does not mark them complete or authorize a release.
+
 ## 1. Correctness and precision
 
 - Code must be mathematically defensible. No placeholder data, mock algorithms or approximate heuristics in production paths. Cite a reference for a scientific claim; never invent numbers.

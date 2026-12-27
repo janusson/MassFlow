@@ -1046,3 +1046,25 @@ totals remain unchanged.
   specified in [the 1.0 preparation checklist §5](docs/release/1.0-preparation.md#5-proposed-post-release-maintenance-policy).
   No feature, algorithm, interface, optional-extra, dependency or research-track
   work is in scope.
+
+## 15. Final integration and maintenance transition (2026-12-27)
+
+This section supersedes the hosted-CI blocker in §14.1 and the unmerged PR
+dispositions in §14.5-14.6. The earlier text is kept as the record of that state.
+
+- The GitHub billing lock cleared; hosted jobs execute again.
+- PRs #176, #178, #179 and #177 were integrated together, on owner
+  authorization, in that order. The only conflict was two appended test blocks
+  in `tests/test_entropy_similarity_engine.py`; both were kept.
+- Local gates on the integrated code (macOS arm64, Python 3.13): lockfile, Ruff
+  format/check and mypy clean; 2236 passed, 5 skipped, 37 deselected with 86.55%
+  coverage; scientific 591, core 536 and optional 15 passed; acceleration and
+  HNSW recall tests 54 passed; strict docs build and tutorial smoke run passed.
+  Hosted results are recorded on the GitHub checks of the merge commit.
+- **Release/publication remains HOLD.** No tag or package was published. The
+  rights-cleared corpus, benchmark acceptance, independent review and manual
+  release gates (issues #109, #125-#129) are not complete. HNSW recall remains
+  incomplete and experimental (#130), and the empty-spectra `0.0` versus `NaN`
+  policy is undecided. PR #179 did not change the `math.fsum` totals in
+  `centroid_peaks` and `peak_assignment._explained`.
+- The repository is in maintenance mode as defined in `AGENTS.md`.

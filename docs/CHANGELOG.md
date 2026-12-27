@@ -60,6 +60,9 @@ Unreleased section and current documentation take precedence.
 
 ### Fixed
 
+- **Derived library size:** the size of a reference library is derived after
+  backend fallback and routing, so it describes the references actually
+  searched.
 - **Extreme finite intensity normalization:** spectral-entropy normalization
   and explained-intensity accounting now catch `math.fsum` intermediate
   overflow and rescale by the base peak before summing. Finite intensities near
