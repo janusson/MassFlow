@@ -453,3 +453,129 @@ def test_search_domain_and_entropy_validation():
         SimilarityConfig(peak_assignment_top_n=-1)
     with pytest.raises(ValueError, match="spectral_entropy_noise_threshold"):
         SimilarityConfig(spectral_entropy_noise_threshold=1.0)
+
+
+@pytest.mark.parametrize(
+    ("domain", "bad_precursor"),
+    [
+        ("identity", None),
+        ("identity", float("nan")),
+        ("identity", 0.0),
+        ("identity", -5.0),
+        ("identity", "not-a-number"),
+        ("identity", np.int64(300)),
+        ("hybrid", None),
+        ("hybrid", float("nan")),
+        ("hybrid", float("inf")),
+        ("hybrid", 0.0),
+        ("hybrid", -5.0),
+        ("hybrid", "not-a-number"),
+        ("hybrid", np.int64(300)),
+        ("hybrid", np.float32(300)),
+    ],
+)
+def test_modified_cosine_reference_with_invalid_precursor_is_undefined_not_crash(
+    domain, bad_precursor
+):
+    """Missing/invalid reference precursor is unscored, not a matchms crash.
+
+    The reference is a candidate in both domains (identity bypasses the window
+    for missing/non-positive reference values), but modified cosine cannot
+    align fragments without two valid positive precursor m/z values.
+    """
+    query = spectrum([100.0, 150.0], [1.0, 2.0], identifier="q", precursor_mz=300.0)
+    reference = spectrum(
+        [100.0, 150.0], [1.0, 2.0], identifier="r", precursor_mz=bad_precursor
+    )
+    searched = engine(
+        "modified_cosine",
+        search_domain=domain,
+        collect_retrieval_diagnostics=True,
+    )
+    assert searched.search([query], [reference], include_decoys=False) == []
+    assert "modified_cosine_undefined_pairs" in searched.degraded_mode_flags
+    failures = searched.retrieval_diagnostics["scoring_failures"]
+    assert failures["candidate_pairs"] == 1
+    assert failures["undefined_pairs"] == 1
+    assert failures["undefined_reference_spectra"] == 1
+    assert failures["undefined_query_spectra"] == 0
+    assert sum(failures["reasons"].values()) == 1
+
+
+@pytest.mark.parametrize(
+    ("domain", "bad_precursor"),
+    [
+        ("identity", None),
+        ("identity", float("nan")),
+        ("identity", "not-a-number"),
+        ("hybrid", None),
+        ("hybrid", float("nan")),
+        ("hybrid", float("inf")),
+        ("hybrid", 0.0),
+        ("hybrid", -5.0),
+        ("hybrid", "not-a-number"),
+    ],
+)
+def test_modified_cosine_query_with_invalid_precursor_is_undefined_not_crash(
+    domain, bad_precursor
+):
+    query = spectrum(
+        [100.0, 150.0], [1.0, 2.0], identifier="q", precursor_mz=bad_precursor
+    )
+    reference = spectrum([100.0, 150.0], [1.0, 2.0], identifier="r", precursor_mz=300.0)
+    searched = engine(
+        "modified_cosine",
+        search_domain=domain,
+        collect_retrieval_diagnostics=True,
+    )
+    assert searched.search([query], [reference], include_decoys=False) == []
+    assert "modified_cosine_undefined_pairs" in searched.degraded_mode_flags
+    failures = searched.retrieval_diagnostics["scoring_failures"]
+    assert failures["candidate_pairs"] == 1
+    assert failures["undefined_pairs"] == 1
+    assert failures["undefined_query_spectra"] == 1
+    assert failures["undefined_reference_spectra"] == 0
+    assert sum(failures["reasons"].values()) == 1
+
+
+@pytest.mark.parametrize("domain", ["identity", "hybrid"])
+def test_modified_cosine_scores_defined_pairs_and_counts_missing_precursor(domain):
+    query = spectrum([100.0, 150.0], [1.0, 2.0], identifier="q", precursor_mz=300.0)
+    good = spectrum([100.0, 150.0], [1.0, 2.0], identifier="good", precursor_mz=300.0)
+    missing = spectrum([100.0, 150.0], [1.0, 2.0], identifier="missing")
+    searched = engine(
+        "modified_cosine",
+        search_domain=domain,
+        collect_retrieval_diagnostics=True,
+    )
+    results = searched.search([query], [good, missing], include_decoys=False)
+    assert [row["reference_id"] for row in results] == ["good"]
+    assert results[0]["score"] == pytest.approx(1.0)
+    assert "modified_cosine_undefined_pairs" in searched.degraded_mode_flags
+    target = searched.retrieval_diagnostics["queries"]["q"]["target"]
+    assert target["reference_pairs_total"] == 2
+    assert target["scored_pairs"] == 1
+    assert searched.retrieval_diagnostics["scoring_failures"]["undefined_pairs"] == 1
+
+
+@pytest.mark.parametrize("algorithm", ["cosine", "spectral_entropy"])
+@pytest.mark.parametrize("domain", ["identity", "hybrid"])
+def test_non_modified_cosine_scoring_keeps_missing_precursor_defined(algorithm, domain):
+    query = spectrum([100.0, 150.0], [1.0, 2.0], identifier="q", precursor_mz=300.0)
+    reference = spectrum([100.0, 150.0], [1.0, 2.0], identifier="r")
+    searched = engine(algorithm, search_domain=domain)
+    results = searched.search([query], [reference], include_decoys=False)
+    assert len(results) == 1
+    assert results[0]["score"] == pytest.approx(1.0)
+    assert f"{algorithm}_undefined_pairs" not in searched.degraded_mode_flags
+
+
+def test_modified_cosine_batch_score_maps_missing_precursor_to_nan():
+    query = spectrum([100.0, 150.0], [1.0, 2.0], identifier="q", precursor_mz=300.0)
+    good = spectrum([100.0, 150.0], [1.0, 2.0], identifier="good", precursor_mz=300.0)
+    missing = spectrum([100.0, 150.0], [1.0, 2.0], identifier="missing")
+    searched = engine("modified_cosine", search_domain="hybrid")
+    scores = searched.batch_score([query, query], [good, missing])
+    assert scores[0] == pytest.approx(1.0)
+    assert np.isnan(scores[1])
+    assert "modified_cosine_undefined_pairs" in searched.degraded_mode_flags

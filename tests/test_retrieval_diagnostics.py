@@ -849,3 +849,196 @@ def test_modified_cosine_diagnostics_preserve_full_candidate_domain() -> None:
     assert engine.retrieval_diagnostics["candidate_generation"] == "full_scoring"
     assert query_funnel["target"]["prefilter_pairs"] == 2
     assert query_funnel["target"]["score_distribution"]["counts"][-1] == 2
+
+
+def test_streamed_library_preserves_list_ranking_and_tie_order(monkeypatch) -> None:
+    import itertools
+
+    import MassFlow.similarity as similarity_module
+
+    def one_per_chunk(spectra, chunk_size):
+        iterator = iter(spectra)
+        while True:
+            chunk = list(itertools.islice(iterator, 1))
+            if not chunk:
+                break
+            yield chunk
+
+    monkeypatch.setattr(similarity_module, "yield_fixed_chunks", one_per_chunk)
+    queries = [_spectrum("query-a", 200.0), _spectrum("query-b", 200.0)]
+    low = Spectrum(
+        mz=np.asarray([100.0], dtype=np.float64),
+        intensities=np.asarray([1.0], dtype=np.float64),
+        metadata={"id": "m-low", "precursor_mz": 200.0, "charge": 1},
+        metadata_harmonization=False,
+    )
+    references = [_spectrum("z-tie", 200.0), low, _spectrum("a-tie", 200.0)]
+    config = _cosine_config(
+        ms1_tolerance=10.0,
+        min_score=0.0,
+        min_matched_peaks=0,
+        collect_retrieval_diagnostics=True,
+    )
+
+    listed = SimilarityEngine(config).search(queries, references, include_decoys=False)
+    streamed_engine = SimilarityEngine(config)
+    streamed = streamed_engine.search(queries, iter(references), include_decoys=False)
+
+    def summary(rows):
+        return [
+            (row["query_id"], row["reference_id"], round(row["score"], 12))
+            for row in rows
+        ]
+
+    assert summary(streamed) == summary(listed)
+    assert [row["query_id"] for row in streamed] == [
+        "query-a",
+        "query-a",
+        "query-a",
+        "query-b",
+        "query-b",
+        "query-b",
+    ]
+    assert [row["reference_id"] for row in streamed[:3]] == [
+        "a-tie",
+        "z-tie",
+        "m-low",
+    ]
+
+    listed_top = SimilarityEngine(config).search(
+        queries, references, top_n=2, include_decoys=False
+    )
+    streamed_top_engine = SimilarityEngine(config)
+    streamed_top = streamed_top_engine.search(
+        queries, iter(references), top_n=2, include_decoys=False
+    )
+    assert summary(streamed_top) == summary(listed_top)
+    assert len(streamed_top) == 4
+    assert (
+        streamed_top_engine.retrieval_diagnostics["queries"]["query-a"]["target"][
+            "returned_by_search"
+        ]
+        == 2
+    )
+
+
+@pytest.mark.parametrize("domain", ["identity", "hybrid"])
+def test_undefined_modified_cosine_decoy_is_not_counted_as_a_zero_score(domain) -> None:
+    query = _spectrum("query", 200.0)
+    good = _spectrum("good", 200.0)
+    missing = Spectrum(
+        mz=np.asarray([100.0, 150.0, 175.0], dtype=np.float64),
+        intensities=np.asarray([1.0, 2.0, 3.0], dtype=np.float64),
+        metadata={"id": "missing", "compound_name": "missing"},
+        metadata_harmonization=False,
+    )
+    engine = SimilarityEngine(
+        SimilarityConfig(
+            algorithm="modified_cosine",
+            search_domain=domain,
+            ms1_tolerance=0.1,
+            ms2_tolerance=0.01,
+            min_score=0.0,
+            min_matched_peaks=0,
+            collect_retrieval_diagnostics=True,
+        )
+    )
+    engine.search([query], [good, missing], include_decoys=True)
+
+    # Four candidate decoy pairs (two targets x one query): the good decoy is
+    # scored, while the missing-precursor target's decoy is undefined and must
+    # not be counted as a computed 0.0 score.
+    assert engine.decoy_diagnostics["n_decoy_pairs_scored"] == 1
+    assert np.isfinite(engine.decoy_diagnostics["best_decoy_score"])
+    assert engine.retrieval_diagnostics["scoring_failures"]["undefined_pairs"] == 2
+
+
+def test_undefined_cosine_decoy_is_not_reported_as_computed_zero(monkeypatch) -> None:
+    import MassFlow.similarity as similarity_module
+
+    query = _spectrum("query", 200.0)
+    good = _spectrum("good", 200.0)
+
+    def zero_intensity_decoys(references, **kwargs):
+        decoys = []
+        for reference in references:
+            decoy = Spectrum(
+                mz=np.asarray([100.0], dtype=np.float64),
+                intensities=np.asarray([0.0], dtype=np.float64),
+                metadata={
+                    "id": f"{reference.get('id')}_decoy",
+                    "precursor_mz": 200.0,
+                    "is_decoy": True,
+                },
+                metadata_harmonization=False,
+            )
+            decoys.append(decoy)
+        return decoys
+
+    monkeypatch.setattr(similarity_module, "generate_decoys", zero_intensity_decoys)
+    engine = SimilarityEngine(
+        _cosine_config(min_score=0.0, min_matched_peaks=0, ms1_tolerance=10.0)
+    )
+    results = engine.search([query], [good], include_decoys=True)
+
+    assert [row["reference_id"] for row in results] == ["good"]
+    assert engine.decoy_diagnostics["n_decoy_pairs_scored"] == 0
+    assert engine.decoy_diagnostics["n_decoy_scores_above_min_score"] == 0
+    assert engine.decoy_diagnostics["n_decoy_scores_above_gates"] == 0
+    assert np.isnan(engine.decoy_diagnostics["best_decoy_score"])
+    assert "decoy_null_empty" in engine.degraded_mode_flags
+
+
+def test_workflow_does_not_fail_on_stored_reference_with_missing_precursor(
+    tmp_path: Path,
+) -> None:
+    from MassFlow import workflow
+    from MassFlow.storage import create_spectral_store
+
+    query = _spectrum("query", 200.0)
+    good = _spectrum("good-ref", 200.0)
+    missing = Spectrum(
+        mz=np.asarray([100.0, 150.0, 175.0], dtype=np.float64),
+        intensities=np.asarray([1.0, 2.0, 3.0], dtype=np.float64),
+        metadata={"id": "missing-precursor", "compound_name": "missing-precursor"},
+        metadata_harmonization=False,
+    )
+    store = create_spectral_store(tmp_path / "library.db", backend="sqlite")
+    try:
+        store.add_spectra(iter([good, missing]), category="library")
+    finally:
+        store.close()
+    io.save_spectra_to_mgf([query], tmp_path / "query.mgf")
+    config = MassFlowConfig(
+        project=ProjectConfig(
+            name="missing-precursor-diagnostics",
+            output_directory=tmp_path / "output",
+        ),
+        input=InputConfig(
+            input_path=tmp_path / "query.mgf",
+            library_path=tmp_path / "library.db",
+            format="mgf",
+        ),
+        processing=ProcessingConfig(
+            filter_min_peaks=False,
+            repair_inchi_inchikey_smiles=False,
+            derive_adduct_from_name=False,
+            derive_formula_from_name=False,
+        ),
+        similarity=SimilarityConfig(
+            algorithm="modified_cosine",
+            ms1_tolerance=0.1,
+            ms2_tolerance=0.01,
+            min_score=0.0,
+            min_matched_peaks=0,
+            fdr_threshold=1.0,
+            collect_retrieval_diagnostics=True,
+        ),
+    )
+
+    result = workflow.run_annotation_pipeline(config)[0]
+
+    assert result.status == "degraded"
+    assert result.fatal_errors == []
+    assert "modified_cosine_undefined_pairs" in result.degraded_mode_flags
+    assert [row["reference_id"] for row in result.results] == ["good-ref"]
