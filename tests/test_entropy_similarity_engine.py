@@ -453,3 +453,31 @@ def test_search_domain_and_entropy_validation():
         SimilarityConfig(peak_assignment_top_n=-1)
     with pytest.raises(ValueError, match="spectral_entropy_noise_threshold"):
         SimilarityConfig(spectral_entropy_noise_threshold=1.0)
+
+
+@pytest.mark.parametrize("weighted", [False, True])
+def test_engine_scores_extreme_finite_intensity_scale_without_overflow(weighted):
+    """A finite intensity scale whose sum overflows remains searchable."""
+    scale = 1e308
+    extreme_query = spectrum(
+        [100.0, 200.0], [1.0 * scale, 1.2 * scale], identifier="q", precursor_mz=300
+    )
+    extreme_reference = spectrum(
+        [100.004, 200.0], [0.8 * scale, 1.1 * scale], identifier="r", precursor_mz=300
+    )
+    ordinary_query = spectrum(
+        [100.0, 200.0], [1.0, 1.2], identifier="q", precursor_mz=300
+    )
+    ordinary_reference = spectrum(
+        [100.004, 200.0], [0.8, 1.1], identifier="r", precursor_mz=300
+    )
+    extreme = engine("spectral_entropy", spectral_entropy_weighted=weighted).search(
+        [extreme_query], [extreme_reference], include_decoys=False
+    )[0]
+    ordinary = engine("spectral_entropy", spectral_entropy_weighted=weighted).search(
+        [ordinary_query], [ordinary_reference], include_decoys=False
+    )[0]
+
+    assert extreme["score"] == pytest.approx(ordinary["score"], rel=1e-12, abs=1e-15)
+    assert extreme["matched_peaks"] == ordinary["matched_peaks"] == 2
+    assert extreme["peak_assignments"]["score_reproduced"] is True

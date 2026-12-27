@@ -268,6 +268,101 @@ def test_symmetry_bounds_and_numeric_stability_on_dense_peaks():
     assert math.isclose(extreme["similarity"], 1.0, abs_tol=1e-12)
 
 
+@pytest.mark.parametrize("weighted", [False, True])
+def test_extreme_finite_intensities_have_hand_derived_similarity(weighted):
+    """Finite intensities whose sum exceeds float max are still defined.
+
+    For two equal peaks, p = [1/2, 1/2], so S = ln 2 and, for S < 3,
+    w = 0.25 + 0.25 ln 2. With one of two equal peaks matched, the 1:1
+    mixture is [1/2, 1/4, 1/4], giving similarity 1/2 and explained
+    intensity 1/2 per spectrum (published equations 1-3).
+    """
+    max_float = np.finfo(np.float64).max
+    expected_entropy = math.log(2)
+    expected_weight = 0.25 + 0.25 * expected_entropy
+
+    assert math.isclose(
+        spectral_entropy([max_float, max_float]),
+        expected_entropy,
+        rel_tol=1e-12,
+        abs_tol=0.0,
+    )
+    q, s, w = weighted_intensities([max_float, max_float])
+    assert math.isclose(s, expected_entropy, rel_tol=1e-12, abs_tol=0.0)
+    assert math.isclose(w, expected_weight, rel_tol=1e-12, abs_tol=0.0)
+    assert np.allclose(q, [0.5, 0.5], rtol=0.0, atol=1e-15)
+
+    prepared = prepare_spectrum(
+        [100.0, 200.0], [max_float, max_float], weighted=weighted
+    )
+    assert np.allclose(prepared.normalised_intensity, [0.5, 0.5], rtol=0.0, atol=1e-15)
+    assert np.allclose(prepared.weighted_intensity, [0.5, 0.5], rtol=0.0, atol=1e-15)
+    assert math.isclose(prepared.entropy, expected_entropy, rel_tol=1e-12, abs_tol=0.0)
+
+    result = entropy_similarity(
+        [100.0, 200.0],
+        [max_float, max_float],
+        [100.0, 300.0],
+        [max_float, max_float],
+        tolerance_da=0.01,
+        weighted=weighted,
+    )
+    assert result["pairs"] == [(0, 0)]
+    assert math.isclose(result["similarity"], 0.5, rel_tol=1e-12, abs_tol=1e-12)
+    assert math.isclose(
+        result["explained_intensity_reference"], 0.5, rel_tol=1e-12, abs_tol=1e-12
+    )
+    assert math.isclose(
+        result["explained_intensity_query"], 0.5, rel_tol=1e-12, abs_tol=1e-12
+    )
+
+
+@pytest.mark.parametrize("weighted", [False, True])
+def test_extreme_finite_intensity_scale_matches_ordinary_scale(weighted):
+    """Multiplying finite intensities by 1e308 preserves entropy statistics.
+
+    Every scaled input is finite below float max, but their sum overflows.
+    Results must match the same intensity ratios at unit scale.
+    """
+    mz_a = [100.0, 200.0, 300.0]
+    base_a = [1.0, 1.2, 0.9]
+    mz_b = [100.004, 200.0, 400.0]
+    base_b = [0.8, 1.1, 1.0]
+    extreme_a = [value * 1e308 for value in base_a]
+    extreme_b = [value * 1e308 for value in base_b]
+
+    assert all(math.isfinite(value) for value in extreme_a + extreme_b)
+    assert math.isclose(
+        spectral_entropy(extreme_a), spectral_entropy(base_a), rel_tol=1e-12
+    )
+    q_extreme, s_extreme, w_extreme = weighted_intensities(extreme_a)
+    q_base, s_base, w_base = weighted_intensities(base_a)
+    assert math.isclose(s_extreme, s_base, rel_tol=1e-12)
+    assert math.isclose(w_extreme, w_base, rel_tol=1e-12)
+    assert np.allclose(q_extreme, q_base, rtol=1e-12, atol=1e-15)
+
+    ordinary = entropy_similarity(
+        mz_a, base_a, mz_b, base_b, tolerance_da=0.01, weighted=weighted
+    )
+    extreme = entropy_similarity(
+        mz_a, extreme_a, mz_b, extreme_b, tolerance_da=0.01, weighted=weighted
+    )
+    assert math.isfinite(extreme["similarity"])
+    for key in (
+        "similarity",
+        "entropy_reference",
+        "entropy_query",
+        "entropy_mixture",
+        "explained_intensity_reference",
+        "explained_intensity_query",
+    ):
+        assert math.isclose(
+            extreme[key], ordinary[key], rel_tol=1e-12, abs_tol=1e-15
+        ), key
+    assert extreme["pairs"] == ordinary["pairs"]
+    assert extreme["matched_peaks"] == ordinary["matched_peaks"]
+
+
 def test_duplicate_mz_peaks_are_matched_one_to_one_in_stable_order():
     result = entropy_similarity(
         [100.0, 100.0, 200.0],
