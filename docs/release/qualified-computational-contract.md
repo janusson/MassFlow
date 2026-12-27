@@ -2,13 +2,17 @@
 
 **Status:** stable software-contract summary for downstream scientific use of the
 merged consolidated baseline (`cd1bbc81cfedfcd39a4da714faf499f6c8004303`).
-Subsequent `main` (`052ec45aa52cf6be2d10e1e77ce7fbacf8a5a4bd`) adds
-documentation and the MVB-1 validation harness without changing this runtime
-contract. It is a navigation and verification aid over the existing
-authoritative guides, not a new API layer, release certificate, or
-scientific-validation claim. The package remains `0.1.0a1`; no publication or
-release authorization is implied (the historical remote `v1.0.0` tag is
-reviewed separately and is not a current qualification).
+Subsequent `main` (`e751a1e35bddc1240f25fa2f00c671ebe97ad85f`, 2026-12-24) includes
+the MVB-1 validation harness, correctness fixes (charged-SMILES formula suffix
+handling and post-ranking streamed decoy diagnostics), the isolated float32
+HNSW boundary with its recall diagnostic, and a dependency update without
+changing scoring, tolerances, eligibility, or confidence semantics for defined
+inputs. Experimental HNSW remains default-off and has no recall guarantee. It is
+a navigation and verification aid over the existing authoritative guides, not a
+new API layer, release certificate, or scientific-validation claim. The package
+remains `0.1.0a1`; no publication or release authorization is implied (the
+historical remote `v1.0.0` tag is reviewed separately and is not a current
+qualification).
 
 The authoritative documents remain the [capability matrix](../CAPABILITY_MATRIX.md),
 [classical similarity guide](../user-guide/similarity.md),
@@ -259,6 +263,10 @@ separately in the [convergence readiness assessment](2026-12-17-convergence-read
 CSV/YAML/run provenance, validation/failure accounting. **Experimental and
 outside the qualified support promise:** `spec2vec`, `ms2deepscore`, `consensus`,
 `cascade`, routing, Numba prefilter, HNSW, Zarr/hybrid storage, gRPC streaming,
-TUI, `watch`, `convert`, and experimental mzTab-shaped export. The inherited
-locked `spec2vec` dependency remains unimportable with matchms 0.33.1; requests
-fail through the guard rather than silently substituting an engine.
+TUI, `watch`, `convert`, and experimental mzTab-shaped export. Experimental
+HNSW approximate retrieval has no recall guarantee; measured recall on the frozen
+MassBank diagnostic cohort is incomplete, exact rescoring applies only to
+retrieved candidates, and issue #130 remains suspended pending an owner-accepted
+recall criterion and scope. The inherited locked `spec2vec` dependency remains
+unimportable with matchms 0.33.1; requests fail through the guard rather than
+silently substituting an engine.

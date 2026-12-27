@@ -927,3 +927,122 @@ optional extras remain unqualified.
 
 The uncommitted primary-worktree changes on `audit-fixes` (not in PR #163)
 were preserved untouched; they are not part of this candidate.
+
+## 14. Current-baseline verification and maintenance disposition (2026-12-27)
+
+**Baseline:** `main` at `e751a1e35bddc1240f25fa2f00c671ebe97ad85f`
+(2026-12-24; package version `0.1.0a1`). This section records local verification
+only. No merge, tag, release, publication or deployment has been performed, and
+this section is not hosted CI or owner approval.
+
+### 14.1 Hosted CI blocker
+
+GitHub Actions on `main` (`e751a1e`) and on draft PR heads #176 (`8b009db`),
+#178 (`dbbfc49`), #179 (`7339898`) and #177 (`9ba56f7`) did not execute their
+code-check jobs. The check runs report `The job was not started because your
+account is locked due to a billing issue.` with no executed steps, so hosted CI
+cannot qualify any current candidate. The dependency-graph job on `main`
+completed successfully; the test job was skipped.
+
+### 14.2 Local baseline gates (`e751a1e`)
+
+Run in an isolated detached worktree synced with `uv sync --all-extras --frozen`:
+
+| Gate | Result |
+| --- | --- |
+| `uv lock --check` | Resolved 138 packages |
+| `uv run ruff format --check .` | 196 files already formatted |
+| `uv run ruff check .` | All checks passed |
+| `uv run mypy .` | Success: no issues found in 205 source files |
+| `uv run pytest --cov=src/MassFlow --cov-report=xml --cov-fail-under=80 -q` | 2190 passed, 8 skipped, 37 deselected; coverage 86.41% |
+| `uv run pytest -m optional -q` | 15 passed, 2220 deselected |
+| `uv run mkdocs build --strict` | Built successfully (existing Material/MkDocs warning only) |
+
+### 14.3 Clean build, installed-artifact and documentation smoke
+
+A clean archive of `e751a1e` was built with `uv build` on macOS arm64, Python
+3.13.18:
+
+- wheel `massflow_msms-0.1.0a1-py3-none-any.whl`
+  SHA-256 `7118dff0af2b269c1e9ace27f679fd952dba552430601c66e2cc47f8cff3d91b`
+  (52 entries; no `.venv`, `__pycache__`, `tests` or `scripts` entries);
+- sdist `massflow_msms-0.1.0a1.tar.gz`
+  SHA-256 `e4a94628f348a28e000ac96726101fc432ba643ede38443a3f723bf98293aa21`.
+
+Both artifacts were installed with `--no-deps` into separate fresh Python 3.13.18
+venvs outside the checkout after installing the lock-exported core runtime
+requirements. `uv pip check`, package/metadata imports from isolated
+`site-packages`, `massflow --version`, `--help`, `init`, a synthetic `annotate`
+run, and SQLite `db build` / `db inspect` / `db merge` passed for both wheel and
+sdist. The installed-wheel run of the documentation tutorial reproduced its
+documented synthetic result (query 0 retrieved Synthetic compound A at score
+`0.99918` with 4 matched peaks and `unavailable` confidence; query 1 had no
+eligible candidate; run reported `decoy_null_empty, fdr_uncalibrated`). That run
+also exposed a stale tutorial path for the prepared library: the actual output
+is `results/libraries/<generation id>/library_library.db` plus
+`generation.json`, which this documentation pass corrected. These are
+synthetic plumbing/export checks on macOS only; Windows, optional extras and
+scientific validation remain unqualified.
+
+### 14.4 HNSW recall diagnostic (issue #130)
+
+HNSW remains experimental and default-off, with no recall guarantee and exact
+rescoring applied only to retrieved candidates. The diagnostic module was run
+as `uv run python -m scripts.validation_benchmark.hnsw_recall`:
+
+- Synthetic sweep: every tested bin width, candidate-count and threshold
+  combination had micro and top-1 recall `1.0` and zero missed exact hit pairs.
+- Frozen MassBank diagnostic cohort (`massbank-ae-diagnostic-v1-measured-test`;
+  100 queries, 7530 references; verified input SHA-256 digests) at production
+  defaults (`bin_width=1.0`, `candidates_per_query=200`, `ef_search=200`,
+  threshold `0.6`):
+  - cosine: 247 exact hit pairs, 236 retrieved, 11 missed; micro recall
+    `0.9554655870445344`, top-1 recall `0.9454545454545454` (52 of 55);
+  - modified cosine: 3490 exact hit pairs, 1255 retrieved, 2235 missed; micro
+    recall `0.35959885386819485`, top-1 recall `0.6195652173913043` (57 of 92).
+
+These measurements reproduce the documented recall gap and are diagnostic
+evidence only, not identification validation. Issue #130 remains suspended
+pending owner acceptance of a recall criterion and scope; no HNSW optimization
+track was started.
+
+### 14.5 Draft PR dispositions (owner authorization required; unmerged)
+
+Each PR was verified locally in its own detached worktree synced with
+`uv sync --all-extras --frozen`; all listed checks passed (lockfile, Ruff
+format/check, mypy, focused tests, full coverage suite, optional tests and
+`mkdocs build --strict`):
+
+| PR | Head SHA | Verified local result | Disposition |
+| --- | --- | --- | --- |
+| #176 | `8b009dbbf33fa55f4569cc5a91dc12b7c16ae895` | Focused 41 passed; full 2192 passed, 8 skipped, 37 deselected; 86.47% coverage; optional 15 passed | Workflow library-size accounting fix; draft, owner authorization required |
+| #178 | `dbbfc4960a6f49e201d8dbf50c012e4df23f6344` | Focused 199 passed; full 2225 passed, 8 skipped, 37 deselected; 86.43% coverage; optional 15 passed | Undefined modified-cosine precursor, streamed ordering and decoy eligibility fixes; draft, owner authorization required |
+| #179 | `73398988d9603da1cfdaba47ddb9a306c8c21011` | Focused 72 passed; full 2196 passed, 8 skipped, 37 deselected; 86.46% coverage; optional 15 passed | Extreme finite intensity-scale overflow fix; draft; cannot merge standalone safely because its documentation also assumes #178 and the test file conflicts |
+| #177 | `9ba56f7f22d38756226a9f8cdfa5857ebb61dba1` | Docs-only agent-instruction consolidation; not code-tested | Draft; owner authorization required |
+
+A temporary uncommitted integration tree combining #179 with a no-commit merge
+of #178 (resolving the single conflict in
+`tests/test_entropy_similarity_engine.py` by retaining both appended test
+blocks) had tree `3f5f6ecab62242a44534a4ea2e3323d3ee94f906` and passed all
+listed local checks: focused 115 passed; full 2231 passed, 8 skipped, 37
+deselected; 86.49% coverage; optional 15 passed; strict docs build. This was
+validation of integration ordering only, not a commit, PR or merge. PR #179
+records that direct `centroid_peaks` and `peak_assignment._explained` `math.fsum`
+totals remain unchanged.
+
+### 14.6 Disposition and maintenance-only recommendation
+
+- **Local engineering verification:** GO only as evidence for the verified
+  baseline and PR heads above on macOS/Python 3.13; all hosted-CI check jobs are
+  blocked by the GitHub billing lock.
+- **Release/publication:** **HOLD.** 1.0 still requires owner authorization,
+  resolution of the pending draft PRs, hosted CI on an exact candidate, the
+  rights-cleared corpus/benchmark acceptance, independent review and manual
+  release gates. Issue #130 remains suspended and the empty-spectra `0.0` versus
+  `NaN` policy decision remains open.
+- **Maintenance policy:** after any authorized publication, stop active
+  development and limit work to owner-authorized fixes for evidenced defects,
+  security vulnerabilities and explicitly supported compatibility breakage as
+  specified in [the 1.0 preparation checklist §5](docs/release/1.0-preparation.md#5-proposed-post-release-maintenance-policy).
+  No feature, algorithm, interface, optional-extra, dependency or research-track
+  work is in scope.

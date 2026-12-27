@@ -33,7 +33,7 @@ The proposed restricted 1.0 candidate scope centers on:
 - open-format ingestion for `mzML`, `mzXML`, `MGF`, and `MSP`
 - transparent `matchms` processing
 - `cosine`, `modified_cosine`, and weighted/unweighted `spectral_entropy`
-  candidate ranking on the convergence branch (entropy subject to qualification)
+  candidate ranking in the integrated `main` baseline (entropy subject to qualification)
 - explicit `identity`/`hybrid` candidate domains, with legacy effective
   behaviour preserved when the setting is omitted
 - CSV (stable) and experimental mzTab-shaped output with source-record metadata,
