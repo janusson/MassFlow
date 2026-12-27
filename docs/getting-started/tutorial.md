@@ -149,7 +149,7 @@ It does not invent an error rate.
 | `queries_results.csv` | One row per retrieved candidate (`query_id`, `reference_name`, `score`, `matched_peaks`, `confidence_state` and further evidence columns), plus an empty-candidate row for every query that retrieved nothing |
 | `queries_results.report.yaml` | Per-file counts, warnings, degraded-mode flags, the effective configuration and the confidence semantics |
 | `run_provenance.json` | Configuration digest, resolved dependency versions, decoy seed and absolute input paths |
-| `library_library.db` and `.db.meta.json` | The SQLite library store built from `library.msp` for this run, and its build lineage |
+| `libraries/<generation id>/library_library.db` and `generation.json` | The immutable SQLite library generation built from `library.msp` for this run, and its build lineage |
 
 For this example, the first query (`queries_query_0`) retrieves
 `Synthetic compound A` with a cosine score of about 0.999 and 4 matched peaks,

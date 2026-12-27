@@ -75,7 +75,8 @@ Status legend: **✅ Stable** (implemented and tested within the supported candi
 ### 2.1a 1.0 convergence candidate additions (merged baseline, not yet published)
 
 These rows are implemented and tested in the consolidated baseline merged via
-PR #168 to `main` at `cd1bbc81cfedfcd39a4da714faf499f6c8004303` (package still
+PR #168 to `main` at `cd1bbc81cfedfcd39a4da714faf499f6c8004303`; current `main`
+is `e751a1e35bddc1240f25fa2f00c671ebe97ad85f` (2026-12-24; package still
 `0.1.0a1`; no publication). The historical preparation candidate was
 `release/1.0-convergence` PR #163 at code head `65a06a7`. They are not part of
 a published release and remain subject to the frozen 1.0 gates in
@@ -94,7 +95,7 @@ review, accepted benchmark results/limitations and explicit owner approval.
 | Capability | Where | Notes |
 | --- | --- | --- |
 | Numba peak/neutral-loss prefilter for `modified_cosine` | `acceleration.py` | Experimental, opt-in (`enable_numba_prefilter: false` by default); full scoring is the supported default. No general candidate-recall guarantee |
-| HNSW two-channel candidate index (`[binned m/z, binned neutral losses]`) | `hnsw.py` | Requires `[hnsw]` extra (`hnswlib`); opt-in via `hnsw_enabled` (default **false**) |
+| HNSW two-channel candidate index (`[binned m/z, binned neutral losses]`) | `hnsw.py` | Requires `[hnsw]` extra (`hnswlib`); opt-in via `hnsw_enabled` (default **false**). Float32 conversion is isolated at the hnswlib boundary with cache keying by exact vectors; measured recall on the frozen MassBank diagnostic cohort at production defaults is incomplete (cosine micro 0.955 / top-1 0.945; modified cosine micro 0.360 / top-1 0.620). No recall guarantee; exact rescoring applies only to retrieved candidates; issue #130 is suspended pending an owner-accepted recall criterion and scope. See [HNSW docs](api/hnsw.md) |
 | `cascade` meta-engine (HNSW → prefilter → exact rescoring) | `similarity.py` | Experimental; `[ml]`-free classical stages work, full mode needs extras |
 | `consensus` meta-engine | `similarity.py` | Experimental; classical sub-engines always available |
 | `spec2vec`, `ms2deepscore` (local) | `similarity.py` | Require `[ml]` extra; guarded imports, graceful fallback |
@@ -162,7 +163,7 @@ change; they are the executable form of §1):
 - `test_end_to_end_mvp.py`, `test_pipeline_integrity.py`, `test_annotation_coverage.py`
 
 Experimental/optional surfaces are covered by: `test_ml_boundary.py`,
-`test_ml_guards.py`, `test_acceleration.py`, `test_streaming.py`,
+`test_ml_guards.py`, `test_acceleration.py`, `test_hnsw_recall.py`, `test_streaming.py`,
 `test_tui_*.py`, `test_zarr_hybrid.py`, `test_zarr_store.py`, `test_migrations.py`,
 `test_convert.py`. These may evolve without expanding the v0.1 support promise.
 
@@ -236,7 +237,7 @@ describing a substantially different architecture:
 
 | Tier | Contents | Change discipline |
 | --- | --- | --- |
-| **Core (v0.1 contract, §1)** | `annotate`/`init`/`db *`/`convert` CLI; YAML config; mzML/mzXML/MGF/MSP/SQLite ingestion; `matchms` processing; `cosine`/`modified_cosine`; entropy decoys + explicit uncalibrated/unavailable target-decoy diagnostics (no calibrated-FDR claim); CSV + YAML exports (experimental mzTab-shaped output is outside the stable core); 5 ppm/isotopic validation enforced on the classical annotate/db-build processing path (structural claims only) + streaming gate; SQLite + optional hybrid Zarr storage | Must not regress; full test suite + coverage gate; extra scrutiny on changes |
+| **Core (v0.1 contract, §1)** | `annotate`/`init`/`db *` CLI; YAML config; mzML/mzXML/MGF/MSP/SQLite ingestion; `matchms` processing; `cosine`/`modified_cosine`; entropy decoys + explicit uncalibrated/unavailable target-decoy diagnostics (no calibrated-FDR claim); CSV + YAML exports (experimental mzTab-shaped output is outside the stable core); 5 ppm/isotopic validation enforced on the classical annotate/db-build processing path (structural claims only) + streaming gate; SQLite storage | Must not regress; full test suite + coverage gate; extra scrutiny on changes |
 | **Experimental (§2.2)** | HNSW, cascade, consensus, spec2vec/ms2deepscore, remote ML boundary + satellite, MLRouter, streaming server, TUI, `watch`, Numba prefilter, hybrid/Zarr storage, `convert` | May evolve freely; must not break the core; guards and fallbacks required |
 | **Future research** | Generative spectral augmentation, PINNs (in-repo roadmap); TIIP peptide indexing, O(1) peptide retrieval, BIN/BEST consensus, SIRIUS/MS-GF+/MaRaCluster interop, proteomics peptide search (external spec) | Do not implement as v0.x requirements; requires a new contract first |
 

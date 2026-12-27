@@ -137,7 +137,7 @@ and excluded from the supported 1.0 launch path.
 MassFlow is intended for transparent local candidate retrieval and review.
 
 - **Hybrid Storage (experimental):** Combines SQLite metadata with compressed Zarr arrays.
-- **Approximate Search (experimental):** Optional HNSW candidate indexing requires separate recall measurements and stays off the supported launch path.
+- **Approximate Search (experimental):** Optional HNSW candidate indexing is default-off and has no recall guarantee; exact rescoring applies only to retrieved candidates. On the frozen MassBank diagnostic cohort at production defaults, measured recall is incomplete (cosine micro 0.955 / top-1 0.945; modified cosine micro 0.360 / top-1 0.620). See [HNSW documentation](docs/api/hnsw.md); issue #130 remains suspended pending an owner-accepted recall criterion and scope.
 - **ML Boundary (experimental):** Optional learned scoring and remote services have separate model/training and confidence limitations.
 - **Numba Acceleration (experimental):** Keep disabled until candidate-recall equivalence is qualified on the selected release version.
 
@@ -169,7 +169,7 @@ Only the core install is release-qualified. Optional extras (`ml`, `hnsw`, `watc
 
 The default is modified cosine (owner decision, 2026-12-16), with cosine as a precursor-gated baseline and weighted/unweighted spectral entropy as opt-in advanced similarity methods. The default modified cosine searches the hybrid (all-reference) domain, so it can return precursor-shifted analogues, including for compounds absent from the library; set `search_domain: "identity"` or `algorithm: "cosine"` for precursor-gated searches. The release focuses on reliable local spectral searching, transparent match data, reproducibility and inspectable results. MassFlow does not establish molecular identity or calibrated FDR. Experimental features are not release prerequisites.
 
-The [owner-approved vision and completion boundary](AGENTS.md#0-owner-approved-product-vision-and-completion-boundary-2026-12-08) governs future work. The [capability matrix](docs/CAPABILITY_MATRIX.md) describes current support. The current package is exploratory pre-release `0.1.0a1`; 1.0 is not yet qualified or approved.
+The [owner-approved vision and completion boundary](AGENTS.md#0-owner-approved-product-vision-and-completion-boundary-2026-12-08) governs future work. The [capability matrix](docs/CAPABILITY_MATRIX.md) describes current support. The current package is exploratory pre-release `0.1.0a1`; 1.0 is not yet qualified or approved. Post-publication maintenance would be limited to owner-authorized fixes for evidenced defects, security and compatibility, as stated in the [1.0 preparation checklist](docs/release/1.0-preparation.md).
 
 ## License
 MIT. See [LICENSE](LICENSE).
