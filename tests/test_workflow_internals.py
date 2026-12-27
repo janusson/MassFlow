@@ -50,6 +50,8 @@ def write_msp(path: Path, spectra) -> None:
 @pytest.fixture(autouse=True)
 def reset_worker_engine(monkeypatch):
     monkeypatch.setattr("MassFlow.workflow._worker_engine", None)
+    monkeypatch.setattr("MassFlow.workflow._worker_router", None)
+    monkeypatch.setattr("MassFlow.workflow._worker_fallback_engine", None)
     monkeypatch.setattr("MassFlow.workflow._worker_backend", None)
     monkeypatch.setattr("MassFlow.workflow._worker_library_spec", None)
 
@@ -290,6 +292,103 @@ class TestProcessSingleFile:
 
         assert isinstance(result.results, list)
         assert result.status in ("success", "degraded")
+
+    @staticmethod
+    def _streaming_backend(spectra):
+        class _Backend:
+            def iter_spectra(self):
+                return iter(spectra)
+
+        return _Backend()
+
+    @staticmethod
+    def _process_with_backend(tmp_path, monkeypatch, cfg, backend):
+        query = make_spectrum("query1", 200.0)
+        lib_path = tmp_path / "lib.msp"
+        lib_path.touch()
+        cfg.input.library_path = lib_path
+        monkeypatch.setattr("MassFlow.workflow._worker_backend", backend)
+        with patch("MassFlow.workflow.io.load_spectra", return_value=iter([query])):
+            with patch(
+                "MassFlow.workflow.processing.process_spectra",
+                side_effect=lambda x, c, **kwargs: x,
+            ):
+                return _process_single_file(tmp_path / "q.mgf", cfg)
+
+    def test_fallback_counts_fresh_library_stream(self, tmp_path, monkeypatch):
+        """A failed engine pass must not make the fallback report a partial or
+        zero library size when the caller did not provide one."""
+        refs = [make_spectrum(f"ref{i}", 200.0) for i in range(3)]
+        fallback_seen: list[int] = []
+
+        class _PartiallyFailingEngine:
+            def search(self, query_spectra, reference_spectra, **kwargs):
+                next(iter(reference_spectra))
+                raise RuntimeError("engine failed mid-stream")
+
+        class _FallbackEngine:
+            degraded_mode_flags: list[str] = []
+
+            def search(self, query_spectra, reference_spectra, **kwargs):
+                fallback_seen.append(len(list(reference_spectra)))
+                return []
+
+        monkeypatch.setattr(
+            "MassFlow.workflow._worker_engine", _PartiallyFailingEngine()
+        )
+        monkeypatch.setattr(
+            "MassFlow.workflow._worker_fallback_engine", _FallbackEngine()
+        )
+        cfg = MassFlowConfig(
+            project=ProjectConfig(output_directory=tmp_path),
+            input=InputConfig(input_path=tmp_path / "q.mgf"),
+            similarity=SimilarityConfig(fdr_threshold=1.0),
+        )
+
+        result = self._process_with_backend(
+            tmp_path,
+            monkeypatch,
+            cfg,
+            self._streaming_backend(refs),
+        )
+
+        assert fallback_seen == [3]
+        assert result.fdr_summary is not None
+        assert result.fdr_summary["library_size"] == 3
+        assert any(
+            flag.startswith("engine_fallback:") for flag in result.degraded_mode_flags
+        )
+
+    def test_routing_reports_materialized_library_size(self, tmp_path, monkeypatch):
+        """Routing materializes the streamed library, so its size is known
+        even when the caller did not provide ``library_size``."""
+        refs = [make_spectrum(f"ref{i}", 200.0) for i in range(3)]
+        routed_seen: list[int] = []
+
+        class _Router:
+            degraded_mode_flags: list[str] = []
+
+            def route_and_search(self, query_spectra, reference_spectra, **kwargs):
+                routed_seen.append(len(list(reference_spectra)))
+                return []
+
+        monkeypatch.setattr("MassFlow.workflow._worker_router", _Router())
+        cfg = MassFlowConfig(
+            project=ProjectConfig(output_directory=tmp_path),
+            input=InputConfig(input_path=tmp_path / "q.mgf"),
+            similarity=SimilarityConfig(enable_routing=True, fdr_threshold=1.0),
+        )
+
+        result = self._process_with_backend(
+            tmp_path,
+            monkeypatch,
+            cfg,
+            self._streaming_backend(refs),
+        )
+
+        assert routed_seen == [3]
+        assert result.fdr_summary is not None
+        assert result.fdr_summary["library_size"] == 3
 
 
 # ==============================================================================

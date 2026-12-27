@@ -865,6 +865,7 @@ def _process_single_file(
         enable_routing = getattr(config.similarity, "enable_routing", False)
 
         counted_ref_iterator: _CountingIterator | None = None
+        materialized_library_size: int | None = None
 
         # Decoy-generation parameters come from the processing config; the
         # engine generates deterministic per-chunk decoys (chunk-invariant),
@@ -896,7 +897,7 @@ def _process_single_file(
             # library, so the (experimental) routing path materializes the
             # library once per file, matching the pre-refactor worker path.
             library_list = list(backend.iter_spectra())
-            counted_ref_iterator = _CountingIterator(iter(library_list))
+            materialized_library_size = len(library_list)
             router = (
                 _worker_router
                 if _worker_router is not None
@@ -945,10 +946,12 @@ def _process_single_file(
                     else _build_classical_fallback_engine(config.similarity)
                 )
                 # Retry with a FRESH library stream: the failed engine may
-                # have consumed part of the first iterator.
+                # have consumed part of the first iterator. Count this pass so
+                # the derived library size reflects the pass that succeeded.
+                counted_ref_iterator = _CountingIterator(backend.iter_spectra())
                 all_results = fallback_engine.search(
                     standard_queries,
-                    backend.iter_spectra(),
+                    counted_ref_iterator,
                     include_decoys=True,
                     decoy_min_relative_intensity=decoy_min_relative_intensity,
                     decoy_mz_shift_da=decoy_mz_shift_da,
@@ -994,13 +997,16 @@ def _process_single_file(
 
         # True processed library size (targets only): the explicit parameter
         # from the parent's store build is authoritative; direct-API callers
-        # fall back to the streamed count (exact after a successful search).
-        # The backend's ``spectrum_count`` is deliberately NOT used here for
-        # file backends — it would require an extra full parse of the library.
+        # fall back to the streamed count (exact after a successful search) or
+        # the materialized routing library's length. The backend's
+        # ``spectrum_count`` is deliberately NOT used here for file backends —
+        # it would require an extra full parse of the library.
         if library_size is not None:
             lib_size = library_size
         elif counted_ref_iterator is not None:
             lib_size = counted_ref_iterator.count
+        elif materialized_library_size is not None:
+            lib_size = materialized_library_size
         else:
             lib_size = 0
 
