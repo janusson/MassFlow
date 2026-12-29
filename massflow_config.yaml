@@ -28,8 +28,9 @@ processing: # basic cleaning only
   decoy_mz_shift_da: 1.0
 
 similarity:
-  # "cosine", "modified_cosine", or "spectral_entropy".
-  algorithm: "cosine"
+  # Default "modified_cosine". "cosine" is the precursor-gated baseline;
+  # "spectral_entropy" is an opt-in alternative and must be selected here.
+  algorithm: "modified_cosine"
   # Candidate eligibility, separate from the scoring algorithm. Omit to keep
   # the historical behaviour (identity for cosine/entropy, hybrid for modified
   # cosine). "identity" gates on ms1_tolerance/resolution_ppm; "hybrid"

@@ -134,6 +134,26 @@ uv run pytest -m optional
 uv run pytest -m scientific
 ```
 
+What the default run does not cover:
+
+- 37 tests are deselected: 21 `benchmark`, 1 `slow` and 15 `optional`.
+- Hosted CI runs the `optional` group separately with all extras installed. It
+  never runs the `benchmark` or `slow` groups, so run those by hand when a change
+  affects performance or memory use.
+- `test_benchmark_worker_rss_and_startup` fails on Linux. There, `ru_maxrss` in a
+  new worker includes the parent process's peak, so both designs report the same
+  value. This is a limit of the measurement, not evidence about MassFlow's memory
+  use.
+- The `optional` group tests experimental HNSW retrieval (`hnsw` extra). Passing
+  it does not make HNSW part of the supported release scope.
+- 8 tests in the default run are skipped, locally and in hosted CI: 4 need
+  working ML extras, 3 need a minimal database that is not in the repository,
+  and 1 documentation block is report output rather than a configuration.
+  `uv run pytest -rs` lists each skip and its reason.
+- The ML engines are not exercised anywhere. The locked `spec2vec` 0.9.1 cannot
+  be imported with the locked `matchms` 0.33.1 (`matchms.Spikes` is missing), so
+  installing the `ml` extra does not enable them.
+
 New tests belong to a group:
 
 - default (unmarked) — unit and integration tests included in the full suite;

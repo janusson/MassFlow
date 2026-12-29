@@ -506,7 +506,7 @@ input:
   format: "mzml"
 
 similarity:
-  algorithm: "cosine"
+  algorithm: "modified_cosine"  # default; "spectral_entropy" is opt-in
   ms1_tolerance: 0.02
   ms2_tolerance: 0.02
   min_score: 0.6
