@@ -50,7 +50,7 @@ PyTorch/gensim/spec2vec/ms2deepscore (`ml`), hnswlib (`hnsw`), watchfiles
 available as explicit extras:
 
 ```shell
-# Machine-learning engines (Spec2Vec, MS2DeepScore, torch, gensim)
+# Machine-learning packages (not usable with the locked matchms; see below)
 uv sync --extra ml
 
 # MassFlow direct chemistry APIs (RDKit is already present transitively in core)
@@ -71,6 +71,9 @@ uv sync --extra tui
 Only the default/core install is release-qualified. Optional extras are
 experimental/optional and are not exercised by the 0.1.0a1 release qualification;
 `ml` and `hnsw` in particular are unqualified backends.
+
+The `ml` extra installs, but `spec2vec` 0.9.1 cannot be imported with the locked
+`matchms` 0.33.1, so the Spec2Vec and MS2DeepScore engines still refuse to run.
 
 Extras can be combined, e.g. `uv sync --extra ml --extra hnsw`. The equivalent `pip` syntax is `pip install -e ".[ml,hnsw]"`.
 
