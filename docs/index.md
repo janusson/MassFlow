@@ -2,7 +2,9 @@
 
 **MassFlow is a local, chemically informed, information-theoretic MS/MS spectral library-search engine, with reproducible and inspectable analytical data.**
 
-Designed for mass spectrometrists and analytical chemists working with small-molecule tandem mass spectrometry. The 1.0 convergence candidate supports cosine, modified cosine, and weighted/unweighted spectral entropy similarity, with explicit identity/hybrid candidate domains. These additions remain subject to benchmark acceptance, independent review and owner release approval; the established `0.1.0a1` stable surface remains cosine and modified cosine.
+Designed for mass spectrometrists and analytical chemists working with small-molecule tandem mass spectrometry. The 1.0 convergence candidate supports cosine, modified cosine, and weighted/unweighted spectral entropy similarity, with explicit identity/hybrid candidate domains. These additions remain subject to benchmark acceptance, independent review and owner release approval; the established `0.1.0a1` stable surface remains cosine and modified cosine. Modified cosine is the default; spectral entropy must be selected explicitly.
+
+MassFlow is in maintenance mode: accepted work is limited to demonstrated defects, security, required compatibility and essential documentation corrections.
 
 !!! example "TL;DR - Dead easy to run"
     Run your entire annotation pipeline in just two commands:

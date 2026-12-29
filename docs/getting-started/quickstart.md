@@ -34,7 +34,7 @@ configuration under `tutorial/`. Running it again replaces the generated input
 files with the same fixed-seed data. The peak lists are fabricated. The
 compound names identify fixture labels only.
 
-The config uses cosine similarity, 0.02 Da precursor and fragment windows,
+The config explicitly selects precursor-gated cosine similarity (not the default modified cosine), 0.02 Da precursor and fragment windows,
 and a minimum of three matched peaks. The CLI builds a local SQLite library
 from the MSP and scores eligible references. In
 `tutorial/results/tutorial_experimental_results.csv`, inspect
@@ -97,7 +97,7 @@ uv run massflow init --output my_config.yaml
 uv run massflow config-wizard
 ```
 
-Open `my_config.yaml` in your favorite text editor. It is pre-populated with standard `matchms` processing filters and the default `modified_cosine` similarity algorithm. The example below sets `algorithm: "cosine"` explicitly when precursor-gated identity search is preferred.
+Open `my_config.yaml` in your favorite text editor. It is pre-populated with standard `matchms` processing filters and the default `modified_cosine` similarity algorithm. Modified cosine searches every reference, so it can return precursor-shifted analogues. Set `search_domain: "identity"` or `algorithm: "cosine"` to restrict candidates to the precursor tolerance, or select `algorithm: "spectral_entropy"` explicitly to use spectral entropy similarity.
 
 Update the `input` block to point to your files:
 
@@ -118,8 +118,8 @@ processing:
   clean_metadata: true
 
 similarity:
-  # Classical algorithm
-  algorithm: "cosine"
+  # Default. "cosine" is precursor-gated; "spectral_entropy" is opt-in.
+  algorithm: "modified_cosine"
   ms1_tolerance: 0.02
   ms2_tolerance: 0.02
   min_score: 0.6

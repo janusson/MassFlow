@@ -178,7 +178,7 @@ Unreleased section and current documentation take precedence.
   intensity filters are asked as explicit yes/no choices (off by default), so a
   typed threshold is never silently inert. The q-value cutoff is described as an
   uncalibrated target-decoy diagnostic, not an "FDR threshold". The default
-  algorithm is `cosine`, matching the model default and `massflow init`.
+  algorithm is `modified_cosine`, matching the model default and `massflow init`.
   Experimental engines, backends and the `mztab` export are labelled as such.
 - **Documentation examples validate:** copy-paste examples used non-existent keys
   (`input.file_path`, `similarity.tolerance_unit`) or set the query `format` to

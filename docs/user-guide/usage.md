@@ -22,7 +22,7 @@ This creates a `tutorial/` directory containing:
 |---|---|
 | `tutorial/tutorial_library.msp` | Reference library with 3 steroid standards (Testosterone, Progesterone, Cortisol) |
 | `tutorial/tutorial_experimental.mgf` | 4 experimental query spectra (matches, analogues, and noise) |
-| `tutorial/tutorial_config.yaml` | Pre-configured analysis parameters (cosine similarity, 0.02 Da tolerance) |
+| `tutorial/tutorial_config.yaml` | Pre-configured analysis parameters (precursor-gated cosine set explicitly, 0.02 Da tolerance) |
 
 ---
 

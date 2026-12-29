@@ -207,6 +207,8 @@ processing:
   min_peaks: 3
 
 similarity:
+  # Precursor-gated cosine, set explicitly to keep this small example to
+  # same-precursor candidates. The MassFlow default is "modified_cosine".
   algorithm: "cosine"
   ms1_tolerance: 0.02
   ms2_tolerance: 0.02
