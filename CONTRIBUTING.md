@@ -140,6 +140,10 @@ What the default run does not cover:
 - Hosted CI runs the `optional` group separately with all extras installed. It
   never runs the `benchmark` or `slow` groups, so run those by hand when a change
   affects performance or memory use.
+- `test_benchmark_worker_rss_and_startup` fails on Linux. There, `ru_maxrss` in a
+  new worker includes the parent process's peak, so both designs report the same
+  value. This is a limit of the measurement, not evidence about MassFlow's memory
+  use.
 - The `optional` group tests experimental HNSW retrieval (`hnsw` extra). Passing
   it does not make HNSW part of the supported release scope.
 - 8 tests in the default run are skipped, locally and in hosted CI: 4 need
