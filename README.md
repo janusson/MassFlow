@@ -175,4 +175,4 @@ The [owner-approved vision and completion boundary](AGENTS.md#0-owner-approved-p
 MIT. See [LICENSE](LICENSE).
 
 ## Contact
-For collaborative development or consulting in cheminformatics, please contact Dr. Eric Janusson at [ericjanusson@outlook.com](mailto:ericjanusson@outlook.com) or visit [ericjanusson.ca/contact](https://ericjanusson.ca/contact/).
+For collaborative development, please contact Dr. Eric Janusson at [ericjanusson@outlook.com](mailto:ericjanusson@outlook.com) or visit [ericjanusson.ca/contact](https://ericjanusson.ca/contact/).
