@@ -1,6 +1,6 @@
 project:
   name: "MassFlow_Tutorial"
-  output_directory: "tutorial/results"
+  output_directory: "results"
 
 input:
   input_path: "tutorial_experimental.mgf"

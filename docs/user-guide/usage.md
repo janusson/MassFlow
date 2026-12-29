@@ -73,9 +73,9 @@ Annotate experimental spectra against the compiled SQLite reference library.
 **If you're using the tutorial config** (generated in Step 0), first update it to point to the SQLite database instead of the raw MSP file:
 
 ```yaml
-# In tutorial/tutorial_config.yaml, change:
+# In tutorial/tutorial_config.yaml, change (paths are relative to this file):
 input:
-  library_path: "tutorial/results/compiled_library.db"
+  library_path: "results/compiled_library.db"
 ```
 
 **Execute the pipeline:**
