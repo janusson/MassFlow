@@ -125,3 +125,14 @@ uv run massflow db merge --inputs <a.db> --inputs <b.db> --output merged.db
 - Preserve uncommitted user work and keep it distinct from yours. Prefer small, tested changes. Remove your own scratch files.
 
 **Never without explicit owner instruction:** merge or close PRs or issues; publish packages, release artifacts or deploy; create or push release tags; rewrite published history, reset shared branches or force-push; discard uncommitted changes; delete stashes, backups, recovery branches, tags or remote branches with uncertain or unique work; contact external people or call external services; spend money or change cloud infrastructure.
+
+## Local-first qualification and CI
+
+- Run the documented local tests and checks before integration; hosted CI mirrors them and does not replace local verification.
+- Qualification evidence must be tied to the exact candidate commit and the relevant dependency/build versions. Report local verification as local; a missing, skipped or incomplete run is not a pass.
+- This is a public repository: eligible free automatic GitHub Actions CI on standard hosted runners is retained for push and pull requests. Do not add paid or larger runners.
+- The GitHub Actions additional spending budget is $0. Do not enable paid features or dispatch hosted workflows without explicit owner authorization.
+- The automatic `ci.yml` and `docs.yml` workflows remain enabled. `docs.yml` is a production documentation deployment and keeps `cancel-in-progress: false`; `release.yml` remains manual (`workflow_dispatch`) with `cancel-in-progress: false` and its tag, version, evidence and environment safeguards.
+- Manual release qualification dispatch: `gh workflow run release.yml --repo janusson/MassFlow --ref main -f action=qualify -f candidate_sha=<40-char-sha> -f version=<version> -f evidence_url=<https-url-or-docs-path>`.
+- Workflows keep `concurrency` configured. Build, test and check workflows cancel superseded runs (`cancel-in-progress: true`); release, publish and production-deploy workflows keep `cancel-in-progress: false` and their existing serialization and approval safeguards.
+- Never weaken tests, tolerances, scientific-validation requirements, branch protections, rulesets or release safeguards to reduce CI usage.
