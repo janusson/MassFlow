@@ -2,6 +2,9 @@
 Tests for the MassFlow CLI db subcommands.
 """
 
+import re
+import shlex
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 from typer.testing import CliRunner
@@ -143,6 +146,38 @@ def test_run_db_merge(tmp_path, monkeypatch):
         assert merged.get_total_spectra_count() == 2
     finally:
         merged.close()
+
+
+def test_documented_db_merge_command_is_accepted(tmp_path):
+    """The db merge example in the user guide must run as written.
+
+    The documented multi-database merge previously put both input paths after a
+    single ``--inputs`` flag, which Typer rejects as an unexpected extra
+    argument. Replacing only the example paths keeps the documented option
+    syntax under test.
+    """
+    docs = Path(__file__).resolve().parents[1] / "docs/user-guide/database.md"
+    match = re.search(
+        r"```shell\n(uv run massflow db merge .*?)```", docs.read_text(), re.S
+    )
+    assert match is not None, "db merge example missing from database guide"
+    documented_args = shlex.split(match.group(1).replace("\\\n", " "))
+    assert documented_args[:3] == ["uv", "run", "massflow"]
+
+    input_one = _write_real_store(tmp_path / "in1.db", [100.0])
+    input_two = _write_real_store(tmp_path / "in2.db", [200.0])
+    output = tmp_path / "out.db"
+    replacements = {
+        "results/user_library.db": str(input_one),
+        "results/standards.db": str(input_two),
+        "results/master_library.db": str(output),
+    }
+    cli_args = [replacements.get(token, token) for token in documented_args[3:]]
+
+    result = CliRunner().invoke(cli.app, cli_args)
+
+    assert result.exit_code == 0, f"CLI failed: {result.output}"
+    assert output.is_file()
 
 
 def test_run_db_merge_empty(tmp_path):
