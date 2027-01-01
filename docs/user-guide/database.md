@@ -92,11 +92,13 @@ For example, you might maintain one database for authenticated in-house standard
 
 ```shell
 uv run massflow db merge \
-    --inputs results/user_library.db results/standards.db \
+    --inputs results/user_library.db \
+    --inputs results/standards.db \
     --output results/master_library.db
 ```
 
-The merged database will retain all the processed spectra and metadata from the inputs.
+Repeat `--inputs` once for each database to merge. The merged database will
+retain all the processed spectra and metadata from the inputs.
 
 !!! warning "Merge only databases you trust"
     The fast SQLite path attaches each input database to the output connection
