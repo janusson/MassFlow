@@ -1,0 +1,60 @@
+# Summary log excerpts captured 2026-11-29 (UTC) during 0.1.0a1 verification
+
+## ev/full_suite.log
+Required test coverage of 80% reached. Total coverage: 83.85%
+SKIPPED [1] tests/test_cli_internals.py:224: Minimal test DB not found.
+SKIPPED [1] tests/test_database_internals.py:498: Minimal test database not found. Run generate_minimal_db.py first.
+SKIPPED [1] tests/test_database_internals.py:522: Minimal test database not found.
+SKIPPED [4] tests/test_ml_guards.py:176: ML extras not installed
+=== 1804 passed, 7 skipped, 35 deselected, 99 warnings in 192.29s (0:03:12) ====
+
+## ev/final_full.log
+Required test coverage of 80% reached. Total coverage: 83.94%
+SKIPPED [1] tests/test_cli_internals.py:224: Minimal test DB not found.
+SKIPPED [1] tests/test_database_internals.py:498: Minimal test database not found. Run generate_minimal_db.py first.
+SKIPPED [1] tests/test_database_internals.py:522: Minimal test database not found.
+SKIPPED [4] tests/test_ml_guards.py:176: ML extras not installed
+=== 1814 passed, 7 skipped, 35 deselected, 102 warnings in 190.58s (0:03:10) ===
+
+## ev/final_core.log
+381 passed, 1475 deselected in 18.35s
+rc=0
+
+## ev/final_sci.log
+439 passed, 1417 deselected in 17.70s
+rc=0
+
+## ev/gate_static.log
+HEAD=7694aa04b96fef69741529f1ce8dfc8ad3fa424d
+Resolved 138 packages in 1ms
+lock_rc=0
+All checks passed!
+ruff_rc=0
+163 files already formatted
+fmt_rc=0
+Success: no issues found in 172 source files
+mypy_rc=0
+
+## ev/fresh_env_core_sci.log (unpinned pip env: matchms 0.34.0, numpy 2.5.5, polars 2.2.0, pyteomics 5.0.2, scipy 1.16.3, rdkit 2026.9.2)
+683 passed, 1 skipped, 1156 deselected, 5 warnings in 21.23s
+
+## e2e/pip_run_default.log (unpinned pip env before the cap: matchms 1.0.0)
+{"timestamp": "2026-11-29T21:03:00.639922", "level": "WARNING", "module": "workflow", "message": "Small library advisory: 2 reference spectra; configured fdr_threshold=0.05. Library size alone cannot establish calibration or error control. Inspect surviving decoy counts and confidence_state; sparse or absent decoy evidence limit
+{"timestamp": "2026-11-29T21:03:00.773639", "level": "ERROR", "module": "similarity", "message": "Vectorized similarity calculation failed: calculate_scores() got an unexpected keyword argument 'references'", "step": "calculate_scores", "exception": "Traceback (most recent call last):\n  File \"/tmp/claude-0/-home-user-MassFlow/
+{"timestamp": "2026-11-29T21:03:00.774852", "level": "WARNING", "module": "workflow", "message": "Configured engine 'cosine' failed (calculate_scores() got an unexpected keyword argument 'references'); falling back to modified_cosine scoring."}
+{"timestamp": "2026-11-29T21:03:00.776188", "level": "ERROR", "module": "similarity", "message": "Vectorized similarity calculation failed: calculate_scores() got an unexpected keyword argument 'references'", "step": "calculate_scores", "exception": "Traceback (most recent call last):\n  File \"/tmp/claude-0/-home-user-MassFlow/
+{"timestamp": "2026-11-29T21:03:00.777396", "level": "ERROR", "module": "workflow", "message": "Failed to process <scratchpad>/e2e/inputs/queries.mzML: calculate_scores() got an unexpected keyword argument 'references'", "exception": "Traceback (most recent cal
+{"timestamp": "2026-11-29T21:03:00.783572", "level": "ERROR", "module": "workflow", "message": "File FAILED: <scratchpad>/e2e/inputs/queries.mzML \u2014 TypeError: calculate_scores() got an unexpected keyword argument 'references'"}
+{"timestamp": "2026-11-29T21:03:00.783612", "level": "ERROR", "module": "workflow", "message": "[FAILED] <scratchpad>/e2e/inputs/queries.mzML: TypeError: calculate_scores() got an unexpected keyword argument 'references'"}
+
+## e2e/gt_template.log (init template, 999-scaled library; before observability fix)
+{"timestamp": "2026-11-29T20:55:23.062231", "level": "INFO", "module": "workflow", "message": "[DEGRADED] <scratchpad>/e2e/inputs/ground_truth_experiment.msp: 6 spectra loaded, 1 rejected, 0 hits (degraded: decoy_null_empty, fdr_uncalibrated)"}
+
+## e2e/gt_default.log (model defaults, same inputs)
+{"timestamp": "2026-11-29T20:55:03.610945", "level": "INFO", "module": "workflow", "message": "[DEGRADED] <scratchpad>/e2e/inputs/ground_truth_experiment.msp: 6 spectra loaded, 1 rejected, 9 hits (degraded: decoy_null_empty, fdr_uncalibrated)"}
+
+## e2e/annotate_probe2.log (before mzML fix)
+{"timestamp": "2026-11-29T20:47:54.542087", "level": "INFO", "module": "workflow", "message": "[DEGRADED] <scratchpad>/e2e/inputs/probe2.mzML: 3 spectra loaded, 1 rejected, 3 hits (degraded: decoy_null_empty, fdr_uncalibrated)"}
+
+## e2e/run_probe2.log (after mzML fix)
+{"timestamp": "2026-11-29T20:54:06.820861", "level": "INFO", "module": "workflow", "message": "[DEGRADED] <scratchpad>/e2e/inputs/probe2.mzML: 3 spectra loaded, 1 rejected, 1 hits (degraded: decoy_null_empty, fdr_uncalibrated)"}

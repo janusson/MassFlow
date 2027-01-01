@@ -1,0 +1,98 @@
+{
+ "arms": {
+  "mixed-cosine": {
+   "baseline": {
+    "absent_calls": "2/50",
+    "candidate_calls": 29,
+    "exact_top1": "26/49",
+    "exact_top5": "27/49",
+    "states": {
+     "processing_rejected": 8,
+     "scored": 92
+    }
+   },
+   "candidate": {
+    "absent_calls": "2/50",
+    "candidate_calls": 29,
+    "exact_top1": "26/49",
+    "exact_top5": "27/49",
+    "states": {
+     "processing_rejected": 8,
+     "scored": 92
+    }
+   },
+   "per_query_differences": []
+  },
+  "mixed-modified_cosine": {
+   "baseline": {
+    "absent_calls": "46/50",
+    "candidate_calls": 91,
+    "exact_top1": "16/49",
+    "exact_top5": "21/49",
+    "states": {
+     "processing_rejected": 8,
+     "scored": 92
+    }
+   },
+   "candidate": {
+    "absent_calls": "46/50",
+    "candidate_calls": 91,
+    "exact_top1": "16/49",
+    "exact_top5": "21/49",
+    "states": {
+     "processing_rejected": 8,
+     "scored": 92
+    }
+   },
+   "per_query_differences": []
+  },
+  "present-cosine": {
+   "baseline": {
+    "absent_calls": null,
+    "candidate_calls": 55,
+    "exact_top1": "52/99",
+    "exact_top5": "53/99",
+    "states": {
+     "processing_rejected": 8,
+     "scored": 92
+    }
+   },
+   "candidate": {
+    "absent_calls": null,
+    "candidate_calls": 55,
+    "exact_top1": "52/99",
+    "exact_top5": "53/99",
+    "states": {
+     "processing_rejected": 8,
+     "scored": 92
+    }
+   },
+   "per_query_differences": []
+  },
+  "present-modified_cosine": {
+   "baseline": {
+    "absent_calls": null,
+    "candidate_calls": 92,
+    "exact_top1": "27/99",
+    "exact_top5": "46/99",
+    "states": {
+     "processing_rejected": 8,
+     "scored": 92
+    }
+   },
+   "candidate": {
+    "absent_calls": null,
+    "candidate_calls": 92,
+    "exact_top1": "27/99",
+    "exact_top5": "46/99",
+    "states": {
+     "processing_rejected": 8,
+     "scored": 92
+    }
+   },
+   "per_query_differences": []
+  }
+ },
+ "baseline_dir": "benchmarks/massbank-v1/measured-2026-10-22",
+ "run_dir": "$HOME/.cache/massflow-validation/runs/ae-v1-0.1.0a1-c32a4fe"
+}

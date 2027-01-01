@@ -1,0 +1,4639 @@
+{
+ "calibration": {
+  "counts": {
+   "library_size": 6345,
+   "n_competing_queries": 91,
+   "n_decoy_competitions": 1,
+   "n_target_competitions": 91
+  },
+  "empirical_calibration": "pending",
+  "limitations": [
+   "source_standard_labels_not_independently_authenticated",
+   "no_independent_deployment_validation",
+   "decoy_exchangeability_unvalidated",
+   "query_q_not_candidate_specific"
+  ],
+  "method": "actual_production_pooled_query_maxima",
+  "state": "estimated_uncalibrated",
+  "threshold_diagnostics": [
+   {
+    "counts": {
+     "attempted": 100,
+     "calls": 0,
+     "correct_top1": 0,
+     "eligible": 99,
+     "excluded": 1,
+     "false_matches": 0,
+     "missed_matches": 49,
+     "query_states": {
+      "processing_rejected": 8,
+      "scored": 92
+     },
+     "rejection_reasons": {
+      "minimum_peak_count": 8,
+      "potential_spectral_leakage": 1
+     },
+     "successfully_scored": 92
+    },
+    "interpretation": "descriptive_observed_FDP_only_not_error_control",
+    "legacy_q_threshold": 0.01,
+    "observed_fdp": {
+     "denominator": 0,
+     "numerator": 0,
+     "value": null
+    }
+   },
+   {
+    "counts": {
+     "attempted": 100,
+     "calls": 91,
+     "correct_top1": 16,
+     "eligible": 99,
+     "excluded": 1,
+     "false_matches": 75,
+     "missed_matches": 33,
+     "query_states": {
+      "processing_rejected": 8,
+      "scored": 92
+     },
+     "rejection_reasons": {
+      "minimum_peak_count": 8,
+      "potential_spectral_leakage": 1
+     },
+     "successfully_scored": 92
+    },
+    "interpretation": "descriptive_observed_FDP_only_not_error_control",
+    "legacy_q_threshold": 0.05,
+    "observed_fdp": {
+     "denominator": 91,
+     "numerator": 75,
+     "value": 0.8241758241758241
+    }
+   },
+   {
+    "counts": {
+     "attempted": 100,
+     "calls": 91,
+     "correct_top1": 16,
+     "eligible": 99,
+     "excluded": 1,
+     "false_matches": 75,
+     "missed_matches": 33,
+     "query_states": {
+      "processing_rejected": 8,
+      "scored": 92
+     },
+     "rejection_reasons": {
+      "minimum_peak_count": 8,
+      "potential_spectral_leakage": 1
+     },
+     "successfully_scored": 92
+    },
+    "interpretation": "descriptive_observed_FDP_only_not_error_control",
+    "legacy_q_threshold": 0.1,
+    "observed_fdp": {
+     "denominator": 91,
+     "numerator": 75,
+     "value": 0.8241758241758241
+    }
+   },
+   {
+    "counts": {
+     "attempted": 100,
+     "calls": 91,
+     "correct_top1": 16,
+     "eligible": 99,
+     "excluded": 1,
+     "false_matches": 75,
+     "missed_matches": 33,
+     "query_states": {
+      "processing_rejected": 8,
+      "scored": 92
+     },
+     "rejection_reasons": {
+      "minimum_peak_count": 8,
+      "potential_spectral_leakage": 1
+     },
+     "successfully_scored": 92
+    },
+    "interpretation": "descriptive_observed_FDP_only_not_error_control",
+    "legacy_q_threshold": 1.0,
+    "observed_fdp": {
+     "denominator": 91,
+     "numerator": 75,
+     "value": 0.8241758241758241
+    }
+   }
+  ]
+ },
+ "metrics": {
+  "by_stratum": {
+   "LC-ESI-QTOF | 10 eV": {
+    "call_coverage": {
+     "denominator": 64,
+     "numerator": 59,
+     "value": 0.921875
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 34,
+      "numerator": 6,
+      "value": 0.17647058823529413
+     },
+     "retrieval_coverage": {
+      "denominator": 34,
+      "numerator": 15,
+      "value": 0.4411764705882353
+     },
+     "top1": {
+      "denominator": 34,
+      "numerator": 6,
+      "value": 0.17647058823529413
+     },
+     "top5": {
+      "denominator": 34,
+      "numerator": 9,
+      "value": 0.2647058823529412
+     }
+    },
+    "counts": {
+     "attempted": 64,
+     "calls": 59,
+     "correct_top1": 6,
+     "eligible": 64,
+     "excluded": 0,
+     "false_matches": 53,
+     "missed_matches": 28,
+     "query_states": {
+      "processing_rejected": 5,
+      "scored": 59
+     },
+     "rejection_reasons": {
+      "minimum_peak_count": 5
+     },
+     "successfully_scored": 59
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 59,
+     "numerator": 53,
+     "value": 0.8983050847457628
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 30,
+      "numerator": 27,
+      "value": 0.9
+     },
+     "searched_rejection_rate": {
+      "denominator": 27,
+      "numerator": 0,
+      "value": 0.0
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": 0.9642308792963158,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 16,
+      "present": false,
+      "query_id": "query_0001",
+      "top_structure": "WCXDHFDTOYPNIE-RIYZIHGNSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.9996611913700916,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 21,
+      "present": false,
+      "query_id": "query_0002",
+      "top_structure": "KKIMDKMETPPURN-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.9333935381107646,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 19,
+      "present": false,
+      "query_id": "query_0007",
+      "top_structure": "DLAPIMGBBDILHJ-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": null,
+      "called": false,
+      "correct_top1": false,
+      "distinct_candidate_structures": 0,
+      "present": false,
+      "query_id": "query_0011",
+      "top_structure": null,
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.9627908174008996,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 2,
+      "present": false,
+      "query_id": "query_0013",
+      "top_structure": "QMLVECGLEOSESV-RYUDHWBXSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.9679515103876033,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 2,
+      "present": false,
+      "query_id": "query_0015",
+      "top_structure": "QMLVECGLEOSESV-RYUDHWBXSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.923922275209707,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 8,
+      "present": false,
+      "query_id": "query_0018",
+      "top_structure": "CIFWZNRJIBNXRE-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": null,
+      "called": false,
+      "correct_top1": false,
+      "distinct_candidate_structures": 0,
+      "present": false,
+      "query_id": "query_0019",
+      "top_structure": null,
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.9385032070061167,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 2,
+      "present": false,
+      "query_id": "query_0020",
+      "top_structure": "QMLVECGLEOSESV-RYUDHWBXSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.9721023867539977,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 5,
+      "present": false,
+      "query_id": "query_0021",
+      "top_structure": "QMLVECGLEOSESV-RYUDHWBXSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.9986711603973084,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 3,
+      "present": false,
+      "query_id": "query_0022",
+      "top_structure": "OIRDTQYFTABQOQ-KQYNXXCUSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.9822020590928706,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 8,
+      "present": false,
+      "query_id": "query_0023",
+      "top_structure": "SPFYMRJSYKOXGV-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.8934256739333768,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 44,
+      "present": false,
+      "query_id": "query_0026",
+      "top_structure": "ZRIKZVLHMGYCIR-NSHDSACASA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.7018858072886721,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 2,
+      "present": false,
+      "query_id": "query_0027",
+      "top_structure": "LRTFPLFDLJYEKT-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.9931254088520461,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 4,
+      "present": false,
+      "query_id": "query_0028",
+      "top_structure": "FNCMBMZOZQAWJA-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.8452209996770477,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 5,
+      "present": false,
+      "query_id": "query_0029",
+      "top_structure": "ZDHYERRNXRANLI-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.9613834193183108,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 3,
+      "present": false,
+      "query_id": "query_0031",
+      "top_structure": "QMLVECGLEOSESV-RYUDHWBXSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.9591454303527565,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 7,
+      "present": false,
+      "query_id": "query_0032",
+      "top_structure": "QMLVECGLEOSESV-RYUDHWBXSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.8382362023166371,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 2,
+      "present": false,
+      "query_id": "query_0034",
+      "top_structure": "VLPIATFUUWWMKC-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.9501355808764929,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 3,
+      "present": false,
+      "query_id": "query_0035",
+      "top_structure": "QMLVECGLEOSESV-RYUDHWBXSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.8189458577360009,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 3,
+      "present": false,
+      "query_id": "query_0037",
+      "top_structure": "STEPQTYSZVCJPV-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.9765169275299,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 115,
+      "present": false,
+      "query_id": "query_0038",
+      "top_structure": "JOFDPSBOUCXJCC-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.9849507049250866,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 5,
+      "present": false,
+      "query_id": "query_0039",
+      "top_structure": "SPFYMRJSYKOXGV-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.9607914795697519,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 9,
+      "present": false,
+      "query_id": "query_0040",
+      "top_structure": "CIFWZNRJIBNXRE-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.972626810970378,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 2,
+      "present": false,
+      "query_id": "query_0042",
+      "top_structure": "QMLVECGLEOSESV-RYUDHWBXSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.9234510385716418,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 1,
+      "present": false,
+      "query_id": "query_0043",
+      "top_structure": "QMLVECGLEOSESV-RYUDHWBXSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.833137768150962,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 1,
+      "present": false,
+      "query_id": "query_0044",
+      "top_structure": "QMLVECGLEOSESV-RYUDHWBXSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.9901302526514075,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 11,
+      "present": false,
+      "query_id": "query_0046",
+      "top_structure": "DECIPOUIJURFOJ-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.965829841343086,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 3,
+      "present": false,
+      "query_id": "query_0048",
+      "top_structure": "QMLVECGLEOSESV-RYUDHWBXSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": null,
+      "called": false,
+      "correct_top1": false,
+      "distinct_candidate_structures": 0,
+      "present": false,
+      "query_id": "query_0049",
+      "top_structure": null,
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.9630316281304038,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 3,
+      "present": true,
+      "query_id": "query_0050",
+      "top_structure": "QMLVECGLEOSESV-RYUDHWBXSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.94590182707166,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 112,
+      "present": true,
+      "query_id": "query_0054",
+      "top_structure": "MEFQWPUMEMWTJP-UHFFFAOYSA-N",
+      "true_structure_rank": 102
+     },
+     {
+      "best_score": 0.8057878125938767,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 1,
+      "present": true,
+      "query_id": "query_0055",
+      "top_structure": "QMLVECGLEOSESV-RYUDHWBXSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.9976107045342768,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 5,
+      "present": true,
+      "query_id": "query_0056",
+      "top_structure": "JIGDOBKZMULDHS-CJYJKAEFSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.6286196442853036,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 6,
+      "present": true,
+      "query_id": "query_0057",
+      "top_structure": "CYQFCXCEBYINGO-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.9595193968042279,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 40,
+      "present": true,
+      "query_id": "query_0058",
+      "top_structure": "OQMBBFQZGJFLBU-UHFFFAOYSA-N",
+      "true_structure_rank": 35
+     },
+     {
+      "best_score": 0.9623154515967297,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 2,
+      "present": true,
+      "query_id": "query_0060",
+      "top_structure": "QMLVECGLEOSESV-RYUDHWBXSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.8809288650373097,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 2,
+      "present": true,
+      "query_id": "query_0061",
+      "top_structure": "NAVMQTYZDKMPEU-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.9612573773848306,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 17,
+      "present": true,
+      "query_id": "query_0062",
+      "top_structure": "DVBDYPDVNRJKNJ-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.8829778950587518,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 1,
+      "present": true,
+      "query_id": "query_0064",
+      "top_structure": "QMLVECGLEOSESV-RYUDHWBXSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.9624801637500016,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 2,
+      "present": true,
+      "query_id": "query_0066",
+      "top_structure": "QMLVECGLEOSESV-RYUDHWBXSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.9851740788184801,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 8,
+      "present": true,
+      "query_id": "query_0067",
+      "top_structure": "IQWYAQCHYZHJOS-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": null,
+      "called": false,
+      "correct_top1": false,
+      "distinct_candidate_structures": 0,
+      "present": true,
+      "query_id": "query_0068",
+      "top_structure": null,
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.9676214939758836,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 3,
+      "present": true,
+      "query_id": "query_0069",
+      "top_structure": "QMLVECGLEOSESV-RYUDHWBXSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.9086822641451671,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 3,
+      "present": true,
+      "query_id": "query_0071",
+      "top_structure": "LCCNCVORNKJIRZ-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.9914235479687848,
+      "called": true,
+      "correct_top1": true,
+      "distinct_candidate_structures": 3,
+      "present": true,
+      "query_id": "query_0072",
+      "top_structure": "GAGWJHPBXLXJQN-UORFTKCHSA-N",
+      "true_structure_rank": 1
+     },
+     {
+      "best_score": 0.7600760431485207,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 18,
+      "present": true,
+      "query_id": "query_0073",
+      "top_structure": "ABBKOIZWGCVCKE-UHFFFAOYSA-N",
+      "true_structure_rank": 6
+     },
+     {
+      "best_score": null,
+      "called": false,
+      "correct_top1": false,
+      "distinct_candidate_structures": 0,
+      "present": true,
+      "query_id": "query_0074",
+      "top_structure": null,
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.9474251169518861,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 49,
+      "present": true,
+      "query_id": "query_0077",
+      "top_structure": "RMMXLENWKUUMAY-UHFFFAOYSA-N",
+      "true_structure_rank": 38
+     },
+     {
+      "best_score": 0.8934612332770526,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 4,
+      "present": true,
+      "query_id": "query_0078",
+      "top_structure": "DQCKKXVULJGBQN-XFWGSAIBSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.9155723800061235,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 1,
+      "present": true,
+      "query_id": "query_0079",
+      "top_structure": "QMLVECGLEOSESV-RYUDHWBXSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.9677284494022617,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 50,
+      "present": true,
+      "query_id": "query_0081",
+      "top_structure": "GGWHBJGBERXSLL-NBVRZTHBSA-N",
+      "true_structure_rank": 3
+     },
+     {
+      "best_score": 0.9411944550648961,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 12,
+      "present": true,
+      "query_id": "query_0082",
+      "top_structure": "DECIPOUIJURFOJ-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.8687264664516976,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 3,
+      "present": true,
+      "query_id": "query_0083",
+      "top_structure": "RMEDXOLNCUSCGS-UHFFFAOYSA-N",
+      "true_structure_rank": 2
+     },
+     {
+      "best_score": 0.9936601628841221,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 76,
+      "present": true,
+      "query_id": "query_0084",
+      "top_structure": "ZQTNQVWKHCQYLQ-UHFFFAOYSA-N",
+      "true_structure_rank": 16
+     },
+     {
+      "best_score": 0.8552640333843159,
+      "called": true,
+      "correct_top1": true,
+      "distinct_candidate_structures": 9,
+      "present": true,
+      "query_id": "query_0087",
+      "top_structure": "PHNUZKMIPFFYSO-UHFFFAOYSA-N",
+      "true_structure_rank": 1
+     },
+     {
+      "best_score": 0.983757677185451,
+      "called": true,
+      "correct_top1": true,
+      "distinct_candidate_structures": 6,
+      "present": true,
+      "query_id": "query_0089",
+      "top_structure": "IRCMYGHHKLLGHV-UHFFFAOYSA-N",
+      "true_structure_rank": 1
+     },
+     {
+      "best_score": 0.8701480881181607,
+      "called": true,
+      "correct_top1": true,
+      "distinct_candidate_structures": 38,
+      "present": true,
+      "query_id": "query_0090",
+      "top_structure": "XKJMBINCVNINCA-UHFFFAOYSA-N",
+      "true_structure_rank": 1
+     },
+     {
+      "best_score": 0.9558861450702578,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 2,
+      "present": true,
+      "query_id": "query_0091",
+      "top_structure": "QMLVECGLEOSESV-RYUDHWBXSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.9821908818112967,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 11,
+      "present": true,
+      "query_id": "query_0093",
+      "top_structure": "UWSDONTXWQOZFN-UHFFFAOYSA-N",
+      "true_structure_rank": 8
+     },
+     {
+      "best_score": 0.9863557666013382,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 34,
+      "present": true,
+      "query_id": "query_0094",
+      "top_structure": "JLKIGFTWXXRPMT-UHFFFAOYSA-N",
+      "true_structure_rank": 2
+     },
+     {
+      "best_score": 0.878435703270072,
+      "called": true,
+      "correct_top1": true,
+      "distinct_candidate_structures": 23,
+      "present": true,
+      "query_id": "query_0095",
+      "top_structure": "NGBFQHCMQULJNZ-UHFFFAOYSA-N",
+      "true_structure_rank": 1
+     },
+     {
+      "best_score": 0.9703131458079842,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 5,
+      "present": true,
+      "query_id": "query_0096",
+      "top_structure": "BPFYOAJNDMUVBL-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.883221070618516,
+      "called": true,
+      "correct_top1": true,
+      "distinct_candidate_structures": 16,
+      "present": true,
+      "query_id": "query_0098",
+      "top_structure": "WYEMLYFITZORAB-UHFFFAOYSA-N",
+      "true_structure_rank": 1
+     }
+    ],
+    "precision": {
+     "denominator": 59,
+     "numerator": 6,
+     "value": 0.1016949152542373
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | 20 eV": {
+    "call_coverage": {
+     "denominator": 1,
+     "numerator": 0,
+     "value": 0.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     },
+     "retrieval_coverage": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     },
+     "top1": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     },
+     "top5": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     }
+    },
+    "counts": {
+     "attempted": 1,
+     "calls": 0,
+     "correct_top1": 0,
+     "eligible": 1,
+     "excluded": 0,
+     "false_matches": 0,
+     "missed_matches": 1,
+     "query_states": {
+      "processing_rejected": 1
+     },
+     "rejection_reasons": {
+      "minimum_peak_count": 1
+     },
+     "successfully_scored": 0
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 0,
+     "numerator": 0,
+     "value": null
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "searched_rejection_rate": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": null,
+      "called": false,
+      "correct_top1": false,
+      "distinct_candidate_structures": 0,
+      "present": true,
+      "query_id": "query_0085",
+      "top_structure": null,
+      "true_structure_rank": null
+     }
+    ],
+    "precision": {
+     "denominator": 0,
+     "numerator": 0,
+     "value": null
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | 40 eV": {
+    "call_coverage": {
+     "denominator": 2,
+     "numerator": 2,
+     "value": 1.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "retrieval_coverage": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top1": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top5": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     }
+    },
+    "counts": {
+     "attempted": 3,
+     "calls": 2,
+     "correct_top1": 0,
+     "eligible": 2,
+     "excluded": 1,
+     "false_matches": 2,
+     "missed_matches": 0,
+     "query_states": {
+      "processing_rejected": 1,
+      "scored": 2
+     },
+     "rejection_reasons": {
+      "minimum_peak_count": 1,
+      "potential_spectral_leakage": 1
+     },
+     "successfully_scored": 2
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 2,
+     "numerator": 2,
+     "value": 1.0
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 2,
+      "numerator": 2,
+      "value": 1.0
+     },
+     "searched_rejection_rate": {
+      "denominator": 2,
+      "numerator": 0,
+      "value": 0.0
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": 0.8317297151457899,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 5,
+      "present": false,
+      "query_id": "query_0014",
+      "top_structure": "USAWIVMZUYOXCF-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.8239439664916932,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 3,
+      "present": false,
+      "query_id": "query_0024",
+      "top_structure": "METKIMKYRPQLGS-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     }
+    ],
+    "precision": {
+     "denominator": 2,
+     "numerator": 0,
+     "value": 0.0
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | 50 eV": {
+    "call_coverage": {
+     "denominator": 2,
+     "numerator": 2,
+     "value": 1.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     },
+     "retrieval_coverage": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     },
+     "top1": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     },
+     "top5": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     }
+    },
+    "counts": {
+     "attempted": 2,
+     "calls": 2,
+     "correct_top1": 0,
+     "eligible": 2,
+     "excluded": 0,
+     "false_matches": 2,
+     "missed_matches": 1,
+     "query_states": {
+      "scored": 2
+     },
+     "rejection_reasons": {},
+     "successfully_scored": 2
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 2,
+     "numerator": 2,
+     "value": 1.0
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "searched_rejection_rate": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": 0.7788468573222835,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 2,
+      "present": false,
+      "query_id": "query_0041",
+      "top_structure": "SNPPWIUOZRMYNY-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.7757212342762124,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 2,
+      "present": true,
+      "query_id": "query_0075",
+      "top_structure": "LMKQNTMFZLAJDV-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     }
+    ],
+    "precision": {
+     "denominator": 2,
+     "numerator": 0,
+     "value": 0.0
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | RAMP 16.2-24.4 eV": {
+    "call_coverage": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "retrieval_coverage": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "top1": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "top5": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     }
+    },
+    "counts": {
+     "attempted": 1,
+     "calls": 1,
+     "correct_top1": 1,
+     "eligible": 1,
+     "excluded": 0,
+     "false_matches": 0,
+     "missed_matches": 0,
+     "query_states": {
+      "scored": 1
+     },
+     "rejection_reasons": {},
+     "successfully_scored": 1
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 1,
+     "numerator": 0,
+     "value": 0.0
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "searched_rejection_rate": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": 0.9952035817659742,
+      "called": true,
+      "correct_top1": true,
+      "distinct_candidate_structures": 75,
+      "present": true,
+      "query_id": "query_0086",
+      "top_structure": "UHGULLIUJBCTEF-UHFFFAOYSA-N",
+      "true_structure_rank": 1
+     }
+    ],
+    "precision": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | RAMP 17.2-25.8 eV": {
+    "call_coverage": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "retrieval_coverage": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top1": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top5": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     }
+    },
+    "counts": {
+     "attempted": 1,
+     "calls": 1,
+     "correct_top1": 0,
+     "eligible": 1,
+     "excluded": 0,
+     "false_matches": 1,
+     "missed_matches": 0,
+     "query_states": {
+      "scored": 1
+     },
+     "rejection_reasons": {},
+     "successfully_scored": 1
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "searched_rejection_rate": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": 0.9848901212933601,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 33,
+      "present": false,
+      "query_id": "query_0025",
+      "top_structure": "DPWPWRLQFGFJFI-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     }
+    ],
+    "precision": {
+     "denominator": 1,
+     "numerator": 0,
+     "value": 0.0
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | RAMP 17.8-26.7 eV": {
+    "call_coverage": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     },
+     "retrieval_coverage": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "top1": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     },
+     "top5": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     }
+    },
+    "counts": {
+     "attempted": 1,
+     "calls": 1,
+     "correct_top1": 0,
+     "eligible": 1,
+     "excluded": 0,
+     "false_matches": 1,
+     "missed_matches": 1,
+     "query_states": {
+      "scored": 1
+     },
+     "rejection_reasons": {},
+     "successfully_scored": 1
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "searched_rejection_rate": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": 0.9404535474679064,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 8,
+      "present": true,
+      "query_id": "query_0099",
+      "top_structure": "NGBBVGZWCFBOGO-UHFFFAOYSA-N",
+      "true_structure_rank": 2
+     }
+    ],
+    "precision": {
+     "denominator": 1,
+     "numerator": 0,
+     "value": 0.0
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | RAMP 20.3-30.5 eV": {
+    "call_coverage": {
+     "denominator": 2,
+     "numerator": 2,
+     "value": 1.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "retrieval_coverage": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "top1": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "top5": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     }
+    },
+    "counts": {
+     "attempted": 2,
+     "calls": 2,
+     "correct_top1": 1,
+     "eligible": 2,
+     "excluded": 0,
+     "false_matches": 1,
+     "missed_matches": 0,
+     "query_states": {
+      "scored": 2
+     },
+     "rejection_reasons": {},
+     "successfully_scored": 2
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 2,
+     "numerator": 1,
+     "value": 0.5
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "searched_rejection_rate": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": 0.9607332282004681,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 4,
+      "present": false,
+      "query_id": "query_0017",
+      "top_structure": "RONZAEMNMFQXRA-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     },
+     {
+      "best_score": 0.9533144948456894,
+      "called": true,
+      "correct_top1": true,
+      "distinct_candidate_structures": 23,
+      "present": true,
+      "query_id": "query_0051",
+      "top_structure": "PHVGLTMQBUFIQQ-UHFFFAOYSA-N",
+      "true_structure_rank": 1
+     }
+    ],
+    "precision": {
+     "denominator": 2,
+     "numerator": 1,
+     "value": 0.5
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | RAMP 21.0-31.4 eV": {
+    "call_coverage": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "retrieval_coverage": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top1": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top5": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     }
+    },
+    "counts": {
+     "attempted": 1,
+     "calls": 1,
+     "correct_top1": 0,
+     "eligible": 1,
+     "excluded": 0,
+     "false_matches": 1,
+     "missed_matches": 0,
+     "query_states": {
+      "scored": 1
+     },
+     "rejection_reasons": {},
+     "successfully_scored": 1
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "searched_rejection_rate": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": 0.8430558078291858,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 73,
+      "present": false,
+      "query_id": "query_0033",
+      "top_structure": "PPTYJKAXVCCBDU-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     }
+    ],
+    "precision": {
+     "denominator": 1,
+     "numerator": 0,
+     "value": 0.0
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | RAMP 21.9-32.9 eV": {
+    "call_coverage": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "retrieval_coverage": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "top1": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "top5": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     }
+    },
+    "counts": {
+     "attempted": 1,
+     "calls": 1,
+     "correct_top1": 1,
+     "eligible": 1,
+     "excluded": 0,
+     "false_matches": 0,
+     "missed_matches": 0,
+     "query_states": {
+      "scored": 1
+     },
+     "rejection_reasons": {},
+     "successfully_scored": 1
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 1,
+     "numerator": 0,
+     "value": 0.0
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "searched_rejection_rate": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": 0.9849854508978106,
+      "called": true,
+      "correct_top1": true,
+      "distinct_candidate_structures": 8,
+      "present": true,
+      "query_id": "query_0053",
+      "top_structure": "GDLIGKIOYRNHDA-UHFFFAOYSA-N",
+      "true_structure_rank": 1
+     }
+    ],
+    "precision": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | Ramp 15.7-23.5 eV": {
+    "call_coverage": {
+     "denominator": 1,
+     "numerator": 0,
+     "value": 0.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     },
+     "retrieval_coverage": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     },
+     "top1": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     },
+     "top5": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     }
+    },
+    "counts": {
+     "attempted": 1,
+     "calls": 0,
+     "correct_top1": 0,
+     "eligible": 1,
+     "excluded": 0,
+     "false_matches": 0,
+     "missed_matches": 1,
+     "query_states": {
+      "processing_rejected": 1
+     },
+     "rejection_reasons": {
+      "minimum_peak_count": 1
+     },
+     "successfully_scored": 0
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 0,
+     "numerator": 0,
+     "value": null
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "searched_rejection_rate": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": null,
+      "called": false,
+      "correct_top1": false,
+      "distinct_candidate_structures": 0,
+      "present": true,
+      "query_id": "query_0070",
+      "top_structure": null,
+      "true_structure_rank": null
+     }
+    ],
+    "precision": {
+     "denominator": 0,
+     "numerator": 0,
+     "value": null
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | Ramp 17.4-26.1 eV": {
+    "call_coverage": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "retrieval_coverage": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top1": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top5": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     }
+    },
+    "counts": {
+     "attempted": 1,
+     "calls": 1,
+     "correct_top1": 0,
+     "eligible": 1,
+     "excluded": 0,
+     "false_matches": 1,
+     "missed_matches": 0,
+     "query_states": {
+      "scored": 1
+     },
+     "rejection_reasons": {},
+     "successfully_scored": 1
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "searched_rejection_rate": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": 0.9959551528832062,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 85,
+      "present": false,
+      "query_id": "query_0016",
+      "top_structure": "XZWYZXLIPXDOLR-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     }
+    ],
+    "precision": {
+     "denominator": 1,
+     "numerator": 0,
+     "value": 0.0
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | Ramp 18.0-27.1 eV": {
+    "call_coverage": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "retrieval_coverage": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "top1": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "top5": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     }
+    },
+    "counts": {
+     "attempted": 1,
+     "calls": 1,
+     "correct_top1": 1,
+     "eligible": 1,
+     "excluded": 0,
+     "false_matches": 0,
+     "missed_matches": 0,
+     "query_states": {
+      "scored": 1
+     },
+     "rejection_reasons": {},
+     "successfully_scored": 1
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 1,
+     "numerator": 0,
+     "value": 0.0
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "searched_rejection_rate": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": 0.9944773549746805,
+      "called": true,
+      "correct_top1": true,
+      "distinct_candidate_structures": 14,
+      "present": true,
+      "query_id": "query_0065",
+      "top_structure": "PQFRTXSWDXZRRS-UHFFFAOYSA-N",
+      "true_structure_rank": 1
+     }
+    ],
+    "precision": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | Ramp 18.1-27.1 eV": {
+    "call_coverage": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "retrieval_coverage": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "top1": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "top5": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     }
+    },
+    "counts": {
+     "attempted": 1,
+     "calls": 1,
+     "correct_top1": 1,
+     "eligible": 1,
+     "excluded": 0,
+     "false_matches": 0,
+     "missed_matches": 0,
+     "query_states": {
+      "scored": 1
+     },
+     "rejection_reasons": {},
+     "successfully_scored": 1
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 1,
+     "numerator": 0,
+     "value": 0.0
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "searched_rejection_rate": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": 0.997673276880301,
+      "called": true,
+      "correct_top1": true,
+      "distinct_candidate_structures": 53,
+      "present": true,
+      "query_id": "query_0076",
+      "top_structure": "WJCNZQLZVWNLKY-UHFFFAOYSA-N",
+      "true_structure_rank": 1
+     }
+    ],
+    "precision": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | Ramp 18.3-27.4 eV": {
+    "call_coverage": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "retrieval_coverage": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top1": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top5": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     }
+    },
+    "counts": {
+     "attempted": 1,
+     "calls": 1,
+     "correct_top1": 0,
+     "eligible": 1,
+     "excluded": 0,
+     "false_matches": 1,
+     "missed_matches": 0,
+     "query_states": {
+      "scored": 1
+     },
+     "rejection_reasons": {},
+     "successfully_scored": 1
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "searched_rejection_rate": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": 0.9872165449894936,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 8,
+      "present": false,
+      "query_id": "query_0047",
+      "top_structure": "JXCGFZXSOMJFOA-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     }
+    ],
+    "precision": {
+     "denominator": 1,
+     "numerator": 0,
+     "value": 0.0
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | Ramp 19.3-29.0 eV": {
+    "call_coverage": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "retrieval_coverage": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top1": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top5": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     }
+    },
+    "counts": {
+     "attempted": 1,
+     "calls": 1,
+     "correct_top1": 0,
+     "eligible": 1,
+     "excluded": 0,
+     "false_matches": 1,
+     "missed_matches": 0,
+     "query_states": {
+      "scored": 1
+     },
+     "rejection_reasons": {},
+     "successfully_scored": 1
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "searched_rejection_rate": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": 0.9314269351606376,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 8,
+      "present": false,
+      "query_id": "query_0004",
+      "top_structure": "JOFDPSBOUCXJCC-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     }
+    ],
+    "precision": {
+     "denominator": 1,
+     "numerator": 0,
+     "value": 0.0
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | Ramp 19.4-29.2 eV": {
+    "call_coverage": {
+     "denominator": 1,
+     "numerator": 0,
+     "value": 0.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "retrieval_coverage": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top1": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top5": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     }
+    },
+    "counts": {
+     "attempted": 1,
+     "calls": 0,
+     "correct_top1": 0,
+     "eligible": 1,
+     "excluded": 0,
+     "false_matches": 0,
+     "missed_matches": 0,
+     "query_states": {
+      "scored": 1
+     },
+     "rejection_reasons": {},
+     "successfully_scored": 1
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 0,
+     "numerator": 0,
+     "value": null
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     },
+     "searched_rejection_rate": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": null,
+      "called": false,
+      "correct_top1": false,
+      "distinct_candidate_structures": 0,
+      "present": false,
+      "query_id": "query_0012",
+      "top_structure": null,
+      "true_structure_rank": null
+     }
+    ],
+    "precision": {
+     "denominator": 0,
+     "numerator": 0,
+     "value": null
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | Ramp 19.5-29.3 eV": {
+    "call_coverage": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "retrieval_coverage": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "top1": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "top5": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     }
+    },
+    "counts": {
+     "attempted": 1,
+     "calls": 1,
+     "correct_top1": 1,
+     "eligible": 1,
+     "excluded": 0,
+     "false_matches": 0,
+     "missed_matches": 0,
+     "query_states": {
+      "scored": 1
+     },
+     "rejection_reasons": {},
+     "successfully_scored": 1
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 1,
+     "numerator": 0,
+     "value": 0.0
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "searched_rejection_rate": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": 0.9647276073720888,
+      "called": true,
+      "correct_top1": true,
+      "distinct_candidate_structures": 33,
+      "present": true,
+      "query_id": "query_0088",
+      "top_structure": "HYYBABOKPJLUIN-UHFFFAOYSA-N",
+      "true_structure_rank": 1
+     }
+    ],
+    "precision": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | Ramp 19.7-29.5 eV": {
+    "call_coverage": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "retrieval_coverage": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top1": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top5": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     }
+    },
+    "counts": {
+     "attempted": 1,
+     "calls": 1,
+     "correct_top1": 0,
+     "eligible": 1,
+     "excluded": 0,
+     "false_matches": 1,
+     "missed_matches": 0,
+     "query_states": {
+      "scored": 1
+     },
+     "rejection_reasons": {},
+     "successfully_scored": 1
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "searched_rejection_rate": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": 0.6281635163193733,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 1,
+      "present": false,
+      "query_id": "query_0005",
+      "top_structure": "AGOYDEPGAOXOCK-AVDMLEEESA-N",
+      "true_structure_rank": null
+     }
+    ],
+    "precision": {
+     "denominator": 1,
+     "numerator": 0,
+     "value": 0.0
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | Ramp 19.8-29.6 eV": {
+    "call_coverage": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "retrieval_coverage": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "top1": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "top5": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     }
+    },
+    "counts": {
+     "attempted": 1,
+     "calls": 1,
+     "correct_top1": 1,
+     "eligible": 1,
+     "excluded": 0,
+     "false_matches": 0,
+     "missed_matches": 0,
+     "query_states": {
+      "scored": 1
+     },
+     "rejection_reasons": {},
+     "successfully_scored": 1
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 1,
+     "numerator": 0,
+     "value": 0.0
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "searched_rejection_rate": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": 0.9544654295779352,
+      "called": true,
+      "correct_top1": true,
+      "distinct_candidate_structures": 10,
+      "present": true,
+      "query_id": "query_0063",
+      "top_structure": "MQJKPEGWNLWLTK-UHFFFAOYSA-N",
+      "true_structure_rank": 1
+     }
+    ],
+    "precision": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | Ramp 19.8-29.7 eV": {
+    "call_coverage": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "retrieval_coverage": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top1": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top5": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     }
+    },
+    "counts": {
+     "attempted": 1,
+     "calls": 1,
+     "correct_top1": 0,
+     "eligible": 1,
+     "excluded": 0,
+     "false_matches": 1,
+     "missed_matches": 0,
+     "query_states": {
+      "scored": 1
+     },
+     "rejection_reasons": {},
+     "successfully_scored": 1
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "searched_rejection_rate": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": 0.8333241237727921,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 10,
+      "present": false,
+      "query_id": "query_0008",
+      "top_structure": "JLKIGFTWXXRPMT-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     }
+    ],
+    "precision": {
+     "denominator": 1,
+     "numerator": 0,
+     "value": 0.0
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | Ramp 20.6-30.9 eV": {
+    "call_coverage": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "retrieval_coverage": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "top1": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "top5": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     }
+    },
+    "counts": {
+     "attempted": 1,
+     "calls": 1,
+     "correct_top1": 1,
+     "eligible": 1,
+     "excluded": 0,
+     "false_matches": 0,
+     "missed_matches": 0,
+     "query_states": {
+      "scored": 1
+     },
+     "rejection_reasons": {},
+     "successfully_scored": 1
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 1,
+     "numerator": 0,
+     "value": 0.0
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "searched_rejection_rate": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": 0.9209428220644741,
+      "called": true,
+      "correct_top1": true,
+      "distinct_candidate_structures": 6,
+      "present": true,
+      "query_id": "query_0080",
+      "top_structure": "LEZHOZPJYAQQNU-UVTDQMKNSA-N",
+      "true_structure_rank": 1
+     }
+    ],
+    "precision": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | Ramp 20.8-31.2 eV": {
+    "call_coverage": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "retrieval_coverage": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "top1": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "top5": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     }
+    },
+    "counts": {
+     "attempted": 1,
+     "calls": 1,
+     "correct_top1": 1,
+     "eligible": 1,
+     "excluded": 0,
+     "false_matches": 0,
+     "missed_matches": 0,
+     "query_states": {
+      "scored": 1
+     },
+     "rejection_reasons": {},
+     "successfully_scored": 1
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 1,
+     "numerator": 0,
+     "value": 0.0
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "searched_rejection_rate": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": 0.8913186714696145,
+      "called": true,
+      "correct_top1": true,
+      "distinct_candidate_structures": 3,
+      "present": true,
+      "query_id": "query_0059",
+      "top_structure": "STJMRWALKKWQGH-UHFFFAOYSA-N",
+      "true_structure_rank": 1
+     }
+    ],
+    "precision": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | Ramp 20.8-31.3 eV": {
+    "call_coverage": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "retrieval_coverage": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top1": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top5": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     }
+    },
+    "counts": {
+     "attempted": 1,
+     "calls": 1,
+     "correct_top1": 0,
+     "eligible": 1,
+     "excluded": 0,
+     "false_matches": 1,
+     "missed_matches": 0,
+     "query_states": {
+      "scored": 1
+     },
+     "rejection_reasons": {},
+     "successfully_scored": 1
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "searched_rejection_rate": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": 0.705362884418741,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 7,
+      "present": false,
+      "query_id": "query_0010",
+      "top_structure": "VGPYEHKOIGNJKV-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     }
+    ],
+    "precision": {
+     "denominator": 1,
+     "numerator": 0,
+     "value": 0.0
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | Ramp 21.9-32.8 eV": {
+    "call_coverage": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     },
+     "retrieval_coverage": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "top1": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     },
+     "top5": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     }
+    },
+    "counts": {
+     "attempted": 1,
+     "calls": 1,
+     "correct_top1": 0,
+     "eligible": 1,
+     "excluded": 0,
+     "false_matches": 1,
+     "missed_matches": 1,
+     "query_states": {
+      "scored": 1
+     },
+     "rejection_reasons": {},
+     "successfully_scored": 1
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "searched_rejection_rate": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": 0.947365292547803,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 4,
+      "present": true,
+      "query_id": "query_0097",
+      "top_structure": "OPXLLQIJSORQAM-UHFFFAOYSA-N",
+      "true_structure_rank": 2
+     }
+    ],
+    "precision": {
+     "denominator": 1,
+     "numerator": 0,
+     "value": 0.0
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | Ramp 21.9-32.9 eV": {
+    "call_coverage": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "retrieval_coverage": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top1": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top5": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     }
+    },
+    "counts": {
+     "attempted": 1,
+     "calls": 1,
+     "correct_top1": 0,
+     "eligible": 1,
+     "excluded": 0,
+     "false_matches": 1,
+     "missed_matches": 0,
+     "query_states": {
+      "scored": 1
+     },
+     "rejection_reasons": {},
+     "successfully_scored": 1
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "searched_rejection_rate": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": 0.9265397030731146,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 2,
+      "present": false,
+      "query_id": "query_0006",
+      "top_structure": "DFJVUWAHTQPQCV-MDWZMJQESA-N",
+      "true_structure_rank": null
+     }
+    ],
+    "precision": {
+     "denominator": 1,
+     "numerator": 0,
+     "value": 0.0
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | Ramp 22.1-33.2 eV": {
+    "call_coverage": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "retrieval_coverage": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top1": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top5": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     }
+    },
+    "counts": {
+     "attempted": 1,
+     "calls": 1,
+     "correct_top1": 0,
+     "eligible": 1,
+     "excluded": 0,
+     "false_matches": 1,
+     "missed_matches": 0,
+     "query_states": {
+      "scored": 1
+     },
+     "rejection_reasons": {},
+     "successfully_scored": 1
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "searched_rejection_rate": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": 0.8798796164412604,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 5,
+      "present": false,
+      "query_id": "query_0003",
+      "top_structure": "JNNOSTQEZICQQP-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     }
+    ],
+    "precision": {
+     "denominator": 1,
+     "numerator": 0,
+     "value": 0.0
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | Ramp 22.8-34.2 eV": {
+    "call_coverage": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "retrieval_coverage": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top1": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top5": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     }
+    },
+    "counts": {
+     "attempted": 1,
+     "calls": 1,
+     "correct_top1": 0,
+     "eligible": 1,
+     "excluded": 0,
+     "false_matches": 1,
+     "missed_matches": 0,
+     "query_states": {
+      "scored": 1
+     },
+     "rejection_reasons": {},
+     "successfully_scored": 1
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "searched_rejection_rate": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": 0.718136807343211,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 18,
+      "present": false,
+      "query_id": "query_0045",
+      "top_structure": "UTBVIMLZIRIFFR-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     }
+    ],
+    "precision": {
+     "denominator": 1,
+     "numerator": 0,
+     "value": 0.0
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | Ramp 23.4-35.1 eV": {
+    "call_coverage": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "retrieval_coverage": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top1": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top5": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     }
+    },
+    "counts": {
+     "attempted": 1,
+     "calls": 1,
+     "correct_top1": 0,
+     "eligible": 1,
+     "excluded": 0,
+     "false_matches": 1,
+     "missed_matches": 0,
+     "query_states": {
+      "scored": 1
+     },
+     "rejection_reasons": {},
+     "successfully_scored": 1
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "searched_rejection_rate": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": 0.9062058892321007,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 4,
+      "present": false,
+      "query_id": "query_0000",
+      "top_structure": "UZKBSZSTDQSMDR-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     }
+    ],
+    "precision": {
+     "denominator": 1,
+     "numerator": 0,
+     "value": 0.0
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | Ramp 23.7-35.5 eV": {
+    "call_coverage": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "retrieval_coverage": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top1": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top5": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     }
+    },
+    "counts": {
+     "attempted": 1,
+     "calls": 1,
+     "correct_top1": 0,
+     "eligible": 1,
+     "excluded": 0,
+     "false_matches": 1,
+     "missed_matches": 0,
+     "query_states": {
+      "scored": 1
+     },
+     "rejection_reasons": {},
+     "successfully_scored": 1
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "searched_rejection_rate": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": 0.7596253282246382,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 5,
+      "present": false,
+      "query_id": "query_0036",
+      "top_structure": "IKCXDZCEWZARFL-VBKFSLOCSA-N",
+      "true_structure_rank": null
+     }
+    ],
+    "precision": {
+     "denominator": 1,
+     "numerator": 0,
+     "value": 0.0
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | Ramp 24.3-36.5 eV": {
+    "call_coverage": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "retrieval_coverage": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top1": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top5": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     }
+    },
+    "counts": {
+     "attempted": 1,
+     "calls": 1,
+     "correct_top1": 0,
+     "eligible": 1,
+     "excluded": 0,
+     "false_matches": 1,
+     "missed_matches": 0,
+     "query_states": {
+      "scored": 1
+     },
+     "rejection_reasons": {},
+     "successfully_scored": 1
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "searched_rejection_rate": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": 0.8050280160801778,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 1,
+      "present": false,
+      "query_id": "query_0009",
+      "top_structure": "PSIFNNKUMBGKDQ-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     }
+    ],
+    "precision": {
+     "denominator": 1,
+     "numerator": 0,
+     "value": 0.0
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | Ramp 24.7-37.1 eV": {
+    "call_coverage": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "retrieval_coverage": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "top1": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "top5": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     }
+    },
+    "counts": {
+     "attempted": 1,
+     "calls": 1,
+     "correct_top1": 1,
+     "eligible": 1,
+     "excluded": 0,
+     "false_matches": 0,
+     "missed_matches": 0,
+     "query_states": {
+      "scored": 1
+     },
+     "rejection_reasons": {},
+     "successfully_scored": 1
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 1,
+     "numerator": 0,
+     "value": 0.0
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "searched_rejection_rate": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": 0.9658826118120313,
+      "called": true,
+      "correct_top1": true,
+      "distinct_candidate_structures": 3,
+      "present": true,
+      "query_id": "query_0092",
+      "top_structure": "SGTNSNPWRIOYBX-UHFFFAOYSA-N",
+      "true_structure_rank": 1
+     }
+    ],
+    "precision": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "schema_version": 1
+   },
+   "LC-ESI-QTOF | Ramp 26.8-40.2 eV": {
+    "call_coverage": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "closed_set": {
+     "recall": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "retrieval_coverage": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top1": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     },
+     "top5": {
+      "denominator": 0,
+      "numerator": 0,
+      "value": null
+     }
+    },
+    "counts": {
+     "attempted": 1,
+     "calls": 1,
+     "correct_top1": 0,
+     "eligible": 1,
+     "excluded": 0,
+     "false_matches": 1,
+     "missed_matches": 0,
+     "query_states": {
+      "scored": 1
+     },
+     "rejection_reasons": {},
+     "successfully_scored": 1
+    },
+    "identity_endpoint": "inchikey",
+    "observed_fdp": {
+     "denominator": 1,
+     "numerator": 1,
+     "value": 1.0
+    },
+    "open_set": {
+     "false_assignment_rate": {
+      "denominator": 1,
+      "numerator": 1,
+      "value": 1.0
+     },
+     "searched_rejection_rate": {
+      "denominator": 1,
+      "numerator": 0,
+      "value": 0.0
+     }
+    },
+    "outcomes": [
+     {
+      "best_score": 0.8967130350550646,
+      "called": true,
+      "correct_top1": false,
+      "distinct_candidate_structures": 2,
+      "present": false,
+      "query_id": "query_0030",
+      "top_structure": "GPXLRLUVLMHHIK-UHFFFAOYSA-N",
+      "true_structure_rank": null
+     }
+    ],
+    "precision": {
+     "denominator": 1,
+     "numerator": 0,
+     "value": 0.0
+    },
+    "schema_version": 1
+   }
+  },
+  "call_coverage": {
+   "denominator": 99,
+   "numerator": 91,
+   "value": 0.9191919191919192
+  },
+  "closed_set": {
+   "recall": {
+    "denominator": 49,
+    "numerator": 16,
+    "value": 0.32653061224489793
+   },
+   "retrieval_coverage": {
+    "denominator": 49,
+    "numerator": 27,
+    "value": 0.5510204081632653
+   },
+   "top1": {
+    "denominator": 49,
+    "numerator": 16,
+    "value": 0.32653061224489793
+   },
+   "top5": {
+    "denominator": 49,
+    "numerator": 21,
+    "value": 0.42857142857142855
+   }
+  },
+  "connectivity_endpoint": {
+   "call_coverage": {
+    "denominator": 99,
+    "numerator": 91,
+    "value": 0.9191919191919192
+   },
+   "closed_set": {
+    "recall": {
+     "denominator": 49,
+     "numerator": 16,
+     "value": 0.32653061224489793
+    },
+    "retrieval_coverage": {
+     "denominator": 49,
+     "numerator": 27,
+     "value": 0.5510204081632653
+    },
+    "top1": {
+     "denominator": 49,
+     "numerator": 16,
+     "value": 0.32653061224489793
+    },
+    "top5": {
+     "denominator": 49,
+     "numerator": 21,
+     "value": 0.42857142857142855
+    }
+   },
+   "counts": {
+    "attempted": 100,
+    "calls": 91,
+    "correct_top1": 16,
+    "eligible": 99,
+    "excluded": 1,
+    "false_matches": 75,
+    "missed_matches": 33,
+    "query_states": {
+     "processing_rejected": 8,
+     "scored": 92
+    },
+    "rejection_reasons": {
+     "minimum_peak_count": 8,
+     "potential_spectral_leakage": 1
+    },
+    "successfully_scored": 92
+   },
+   "identity_endpoint": "connectivity",
+   "observed_fdp": {
+    "denominator": 91,
+    "numerator": 75,
+    "value": 0.8241758241758241
+   },
+   "open_set": {
+    "false_assignment_rate": {
+     "denominator": 50,
+     "numerator": 46,
+     "value": 0.92
+    },
+    "searched_rejection_rate": {
+     "denominator": 47,
+     "numerator": 1,
+     "value": 0.02127659574468085
+    }
+   },
+   "outcomes": [
+    {
+     "best_score": 0.9062058892321007,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 4,
+     "present": false,
+     "query_id": "query_0000",
+     "top_structure": "UZKBSZSTDQSMDR",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9642308792963158,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 16,
+     "present": false,
+     "query_id": "query_0001",
+     "top_structure": "WCXDHFDTOYPNIE",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9996611913700916,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 21,
+     "present": false,
+     "query_id": "query_0002",
+     "top_structure": "KKIMDKMETPPURN",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.8798796164412604,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 5,
+     "present": false,
+     "query_id": "query_0003",
+     "top_structure": "JNNOSTQEZICQQP",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9314269351606376,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 8,
+     "present": false,
+     "query_id": "query_0004",
+     "top_structure": "JOFDPSBOUCXJCC",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.6281635163193733,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 1,
+     "present": false,
+     "query_id": "query_0005",
+     "top_structure": "AGOYDEPGAOXOCK",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9265397030731146,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 2,
+     "present": false,
+     "query_id": "query_0006",
+     "top_structure": "DFJVUWAHTQPQCV",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9333935381107646,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 19,
+     "present": false,
+     "query_id": "query_0007",
+     "top_structure": "DLAPIMGBBDILHJ",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.8333241237727921,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 10,
+     "present": false,
+     "query_id": "query_0008",
+     "top_structure": "JLKIGFTWXXRPMT",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.8050280160801778,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 1,
+     "present": false,
+     "query_id": "query_0009",
+     "top_structure": "PSIFNNKUMBGKDQ",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.705362884418741,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 7,
+     "present": false,
+     "query_id": "query_0010",
+     "top_structure": "VGPYEHKOIGNJKV",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": null,
+     "called": false,
+     "correct_top1": false,
+     "distinct_candidate_structures": 0,
+     "present": false,
+     "query_id": "query_0011",
+     "top_structure": null,
+     "true_structure_rank": null
+    },
+    {
+     "best_score": null,
+     "called": false,
+     "correct_top1": false,
+     "distinct_candidate_structures": 0,
+     "present": false,
+     "query_id": "query_0012",
+     "top_structure": null,
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9627908174008996,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 2,
+     "present": false,
+     "query_id": "query_0013",
+     "top_structure": "QMLVECGLEOSESV",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.8317297151457899,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 5,
+     "present": false,
+     "query_id": "query_0014",
+     "top_structure": "USAWIVMZUYOXCF",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9679515103876033,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 2,
+     "present": false,
+     "query_id": "query_0015",
+     "top_structure": "QMLVECGLEOSESV",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9959551528832062,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 85,
+     "present": false,
+     "query_id": "query_0016",
+     "top_structure": "XZWYZXLIPXDOLR",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9607332282004681,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 4,
+     "present": false,
+     "query_id": "query_0017",
+     "top_structure": "RONZAEMNMFQXRA",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.923922275209707,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 8,
+     "present": false,
+     "query_id": "query_0018",
+     "top_structure": "CIFWZNRJIBNXRE",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": null,
+     "called": false,
+     "correct_top1": false,
+     "distinct_candidate_structures": 0,
+     "present": false,
+     "query_id": "query_0019",
+     "top_structure": null,
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9385032070061167,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 2,
+     "present": false,
+     "query_id": "query_0020",
+     "top_structure": "QMLVECGLEOSESV",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9721023867539977,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 5,
+     "present": false,
+     "query_id": "query_0021",
+     "top_structure": "QMLVECGLEOSESV",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9986711603973084,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 3,
+     "present": false,
+     "query_id": "query_0022",
+     "top_structure": "OIRDTQYFTABQOQ",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9822020590928706,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 8,
+     "present": false,
+     "query_id": "query_0023",
+     "top_structure": "SPFYMRJSYKOXGV",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.8239439664916932,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 3,
+     "present": false,
+     "query_id": "query_0024",
+     "top_structure": "METKIMKYRPQLGS",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9848901212933601,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 33,
+     "present": false,
+     "query_id": "query_0025",
+     "top_structure": "DPWPWRLQFGFJFI",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.8934256739333768,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 44,
+     "present": false,
+     "query_id": "query_0026",
+     "top_structure": "ZRIKZVLHMGYCIR",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.7018858072886721,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 2,
+     "present": false,
+     "query_id": "query_0027",
+     "top_structure": "LRTFPLFDLJYEKT",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9931254088520461,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 4,
+     "present": false,
+     "query_id": "query_0028",
+     "top_structure": "FNCMBMZOZQAWJA",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.8452209996770477,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 5,
+     "present": false,
+     "query_id": "query_0029",
+     "top_structure": "ZDHYERRNXRANLI",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.8967130350550646,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 2,
+     "present": false,
+     "query_id": "query_0030",
+     "top_structure": "GPXLRLUVLMHHIK",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9613834193183108,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 3,
+     "present": false,
+     "query_id": "query_0031",
+     "top_structure": "QMLVECGLEOSESV",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9591454303527565,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 7,
+     "present": false,
+     "query_id": "query_0032",
+     "top_structure": "QMLVECGLEOSESV",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.8430558078291858,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 73,
+     "present": false,
+     "query_id": "query_0033",
+     "top_structure": "PPTYJKAXVCCBDU",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.8382362023166371,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 2,
+     "present": false,
+     "query_id": "query_0034",
+     "top_structure": "VLPIATFUUWWMKC",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9501355808764929,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 3,
+     "present": false,
+     "query_id": "query_0035",
+     "top_structure": "QMLVECGLEOSESV",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.7596253282246382,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 5,
+     "present": false,
+     "query_id": "query_0036",
+     "top_structure": "IKCXDZCEWZARFL",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.8189458577360009,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 3,
+     "present": false,
+     "query_id": "query_0037",
+     "top_structure": "STEPQTYSZVCJPV",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9765169275299,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 115,
+     "present": false,
+     "query_id": "query_0038",
+     "top_structure": "JOFDPSBOUCXJCC",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9849507049250866,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 5,
+     "present": false,
+     "query_id": "query_0039",
+     "top_structure": "SPFYMRJSYKOXGV",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9607914795697519,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 9,
+     "present": false,
+     "query_id": "query_0040",
+     "top_structure": "CIFWZNRJIBNXRE",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.7788468573222835,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 2,
+     "present": false,
+     "query_id": "query_0041",
+     "top_structure": "SNPPWIUOZRMYNY",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.972626810970378,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 2,
+     "present": false,
+     "query_id": "query_0042",
+     "top_structure": "QMLVECGLEOSESV",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9234510385716418,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 1,
+     "present": false,
+     "query_id": "query_0043",
+     "top_structure": "QMLVECGLEOSESV",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.833137768150962,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 1,
+     "present": false,
+     "query_id": "query_0044",
+     "top_structure": "QMLVECGLEOSESV",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.718136807343211,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 18,
+     "present": false,
+     "query_id": "query_0045",
+     "top_structure": "UTBVIMLZIRIFFR",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9901302526514075,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 11,
+     "present": false,
+     "query_id": "query_0046",
+     "top_structure": "DECIPOUIJURFOJ",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9872165449894936,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 8,
+     "present": false,
+     "query_id": "query_0047",
+     "top_structure": "JXCGFZXSOMJFOA",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.965829841343086,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 3,
+     "present": false,
+     "query_id": "query_0048",
+     "top_structure": "QMLVECGLEOSESV",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": null,
+     "called": false,
+     "correct_top1": false,
+     "distinct_candidate_structures": 0,
+     "present": false,
+     "query_id": "query_0049",
+     "top_structure": null,
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9630316281304038,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 3,
+     "present": true,
+     "query_id": "query_0050",
+     "top_structure": "QMLVECGLEOSESV",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9533144948456894,
+     "called": true,
+     "correct_top1": true,
+     "distinct_candidate_structures": 23,
+     "present": true,
+     "query_id": "query_0051",
+     "top_structure": "PHVGLTMQBUFIQQ",
+     "true_structure_rank": 1
+    },
+    {
+     "best_score": 0.9849854508978106,
+     "called": true,
+     "correct_top1": true,
+     "distinct_candidate_structures": 8,
+     "present": true,
+     "query_id": "query_0053",
+     "top_structure": "GDLIGKIOYRNHDA",
+     "true_structure_rank": 1
+    },
+    {
+     "best_score": 0.94590182707166,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 112,
+     "present": true,
+     "query_id": "query_0054",
+     "top_structure": "MEFQWPUMEMWTJP",
+     "true_structure_rank": 102
+    },
+    {
+     "best_score": 0.8057878125938767,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 1,
+     "present": true,
+     "query_id": "query_0055",
+     "top_structure": "QMLVECGLEOSESV",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9976107045342768,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 5,
+     "present": true,
+     "query_id": "query_0056",
+     "top_structure": "JIGDOBKZMULDHS",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.6286196442853036,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 6,
+     "present": true,
+     "query_id": "query_0057",
+     "top_structure": "CYQFCXCEBYINGO",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9595193968042279,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 40,
+     "present": true,
+     "query_id": "query_0058",
+     "top_structure": "OQMBBFQZGJFLBU",
+     "true_structure_rank": 35
+    },
+    {
+     "best_score": 0.8913186714696145,
+     "called": true,
+     "correct_top1": true,
+     "distinct_candidate_structures": 3,
+     "present": true,
+     "query_id": "query_0059",
+     "top_structure": "STJMRWALKKWQGH",
+     "true_structure_rank": 1
+    },
+    {
+     "best_score": 0.9623154515967297,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 2,
+     "present": true,
+     "query_id": "query_0060",
+     "top_structure": "QMLVECGLEOSESV",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.8809288650373097,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 2,
+     "present": true,
+     "query_id": "query_0061",
+     "top_structure": "NAVMQTYZDKMPEU",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9612573773848306,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 17,
+     "present": true,
+     "query_id": "query_0062",
+     "top_structure": "DVBDYPDVNRJKNJ",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9544654295779352,
+     "called": true,
+     "correct_top1": true,
+     "distinct_candidate_structures": 10,
+     "present": true,
+     "query_id": "query_0063",
+     "top_structure": "MQJKPEGWNLWLTK",
+     "true_structure_rank": 1
+    },
+    {
+     "best_score": 0.8829778950587518,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 1,
+     "present": true,
+     "query_id": "query_0064",
+     "top_structure": "QMLVECGLEOSESV",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9944773549746805,
+     "called": true,
+     "correct_top1": true,
+     "distinct_candidate_structures": 14,
+     "present": true,
+     "query_id": "query_0065",
+     "top_structure": "PQFRTXSWDXZRRS",
+     "true_structure_rank": 1
+    },
+    {
+     "best_score": 0.9624801637500016,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 2,
+     "present": true,
+     "query_id": "query_0066",
+     "top_structure": "QMLVECGLEOSESV",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9851740788184801,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 8,
+     "present": true,
+     "query_id": "query_0067",
+     "top_structure": "IQWYAQCHYZHJOS",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": null,
+     "called": false,
+     "correct_top1": false,
+     "distinct_candidate_structures": 0,
+     "present": true,
+     "query_id": "query_0068",
+     "top_structure": null,
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9676214939758836,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 3,
+     "present": true,
+     "query_id": "query_0069",
+     "top_structure": "QMLVECGLEOSESV",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": null,
+     "called": false,
+     "correct_top1": false,
+     "distinct_candidate_structures": 0,
+     "present": true,
+     "query_id": "query_0070",
+     "top_structure": null,
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9086822641451671,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 3,
+     "present": true,
+     "query_id": "query_0071",
+     "top_structure": "LCCNCVORNKJIRZ",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9914235479687848,
+     "called": true,
+     "correct_top1": true,
+     "distinct_candidate_structures": 3,
+     "present": true,
+     "query_id": "query_0072",
+     "top_structure": "GAGWJHPBXLXJQN",
+     "true_structure_rank": 1
+    },
+    {
+     "best_score": 0.7600760431485207,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 18,
+     "present": true,
+     "query_id": "query_0073",
+     "top_structure": "ABBKOIZWGCVCKE",
+     "true_structure_rank": 6
+    },
+    {
+     "best_score": null,
+     "called": false,
+     "correct_top1": false,
+     "distinct_candidate_structures": 0,
+     "present": true,
+     "query_id": "query_0074",
+     "top_structure": null,
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.7757212342762124,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 2,
+     "present": true,
+     "query_id": "query_0075",
+     "top_structure": "LMKQNTMFZLAJDV",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.997673276880301,
+     "called": true,
+     "correct_top1": true,
+     "distinct_candidate_structures": 53,
+     "present": true,
+     "query_id": "query_0076",
+     "top_structure": "WJCNZQLZVWNLKY",
+     "true_structure_rank": 1
+    },
+    {
+     "best_score": 0.9474251169518861,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 49,
+     "present": true,
+     "query_id": "query_0077",
+     "top_structure": "RMMXLENWKUUMAY",
+     "true_structure_rank": 38
+    },
+    {
+     "best_score": 0.8934612332770526,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 4,
+     "present": true,
+     "query_id": "query_0078",
+     "top_structure": "DQCKKXVULJGBQN",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9155723800061235,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 1,
+     "present": true,
+     "query_id": "query_0079",
+     "top_structure": "QMLVECGLEOSESV",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9209428220644741,
+     "called": true,
+     "correct_top1": true,
+     "distinct_candidate_structures": 6,
+     "present": true,
+     "query_id": "query_0080",
+     "top_structure": "LEZHOZPJYAQQNU",
+     "true_structure_rank": 1
+    },
+    {
+     "best_score": 0.9677284494022617,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 50,
+     "present": true,
+     "query_id": "query_0081",
+     "top_structure": "GGWHBJGBERXSLL",
+     "true_structure_rank": 3
+    },
+    {
+     "best_score": 0.9411944550648961,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 12,
+     "present": true,
+     "query_id": "query_0082",
+     "top_structure": "DECIPOUIJURFOJ",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.8687264664516976,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 3,
+     "present": true,
+     "query_id": "query_0083",
+     "top_structure": "RMEDXOLNCUSCGS",
+     "true_structure_rank": 2
+    },
+    {
+     "best_score": 0.9936601628841221,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 76,
+     "present": true,
+     "query_id": "query_0084",
+     "top_structure": "ZQTNQVWKHCQYLQ",
+     "true_structure_rank": 16
+    },
+    {
+     "best_score": null,
+     "called": false,
+     "correct_top1": false,
+     "distinct_candidate_structures": 0,
+     "present": true,
+     "query_id": "query_0085",
+     "top_structure": null,
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9952035817659742,
+     "called": true,
+     "correct_top1": true,
+     "distinct_candidate_structures": 75,
+     "present": true,
+     "query_id": "query_0086",
+     "top_structure": "UHGULLIUJBCTEF",
+     "true_structure_rank": 1
+    },
+    {
+     "best_score": 0.8552640333843159,
+     "called": true,
+     "correct_top1": true,
+     "distinct_candidate_structures": 9,
+     "present": true,
+     "query_id": "query_0087",
+     "top_structure": "PHNUZKMIPFFYSO",
+     "true_structure_rank": 1
+    },
+    {
+     "best_score": 0.9647276073720888,
+     "called": true,
+     "correct_top1": true,
+     "distinct_candidate_structures": 32,
+     "present": true,
+     "query_id": "query_0088",
+     "top_structure": "HYYBABOKPJLUIN",
+     "true_structure_rank": 1
+    },
+    {
+     "best_score": 0.983757677185451,
+     "called": true,
+     "correct_top1": true,
+     "distinct_candidate_structures": 6,
+     "present": true,
+     "query_id": "query_0089",
+     "top_structure": "IRCMYGHHKLLGHV",
+     "true_structure_rank": 1
+    },
+    {
+     "best_score": 0.8701480881181607,
+     "called": true,
+     "correct_top1": true,
+     "distinct_candidate_structures": 38,
+     "present": true,
+     "query_id": "query_0090",
+     "top_structure": "XKJMBINCVNINCA",
+     "true_structure_rank": 1
+    },
+    {
+     "best_score": 0.9558861450702578,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 2,
+     "present": true,
+     "query_id": "query_0091",
+     "top_structure": "QMLVECGLEOSESV",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.9658826118120313,
+     "called": true,
+     "correct_top1": true,
+     "distinct_candidate_structures": 3,
+     "present": true,
+     "query_id": "query_0092",
+     "top_structure": "SGTNSNPWRIOYBX",
+     "true_structure_rank": 1
+    },
+    {
+     "best_score": 0.9821908818112967,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 11,
+     "present": true,
+     "query_id": "query_0093",
+     "top_structure": "UWSDONTXWQOZFN",
+     "true_structure_rank": 8
+    },
+    {
+     "best_score": 0.9863557666013382,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 34,
+     "present": true,
+     "query_id": "query_0094",
+     "top_structure": "JLKIGFTWXXRPMT",
+     "true_structure_rank": 2
+    },
+    {
+     "best_score": 0.878435703270072,
+     "called": true,
+     "correct_top1": true,
+     "distinct_candidate_structures": 23,
+     "present": true,
+     "query_id": "query_0095",
+     "top_structure": "NGBFQHCMQULJNZ",
+     "true_structure_rank": 1
+    },
+    {
+     "best_score": 0.9703131458079842,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 5,
+     "present": true,
+     "query_id": "query_0096",
+     "top_structure": "BPFYOAJNDMUVBL",
+     "true_structure_rank": null
+    },
+    {
+     "best_score": 0.947365292547803,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 4,
+     "present": true,
+     "query_id": "query_0097",
+     "top_structure": "OPXLLQIJSORQAM",
+     "true_structure_rank": 2
+    },
+    {
+     "best_score": 0.883221070618516,
+     "called": true,
+     "correct_top1": true,
+     "distinct_candidate_structures": 16,
+     "present": true,
+     "query_id": "query_0098",
+     "top_structure": "WYEMLYFITZORAB",
+     "true_structure_rank": 1
+    },
+    {
+     "best_score": 0.9404535474679064,
+     "called": true,
+     "correct_top1": false,
+     "distinct_candidate_structures": 8,
+     "present": true,
+     "query_id": "query_0099",
+     "top_structure": "NGBBVGZWCFBOGO",
+     "true_structure_rank": 2
+    }
+   ],
+   "precision": {
+    "denominator": 91,
+    "numerator": 16,
+    "value": 0.17582417582417584
+   },
+   "schema_version": 1
+  },
+  "counts": {
+   "attempted": 100,
+   "calls": 91,
+   "correct_top1": 16,
+   "eligible": 99,
+   "excluded": 1,
+   "false_matches": 75,
+   "missed_matches": 33,
+   "query_states": {
+    "processing_rejected": 8,
+    "scored": 92
+   },
+   "rejection_reasons": {
+    "minimum_peak_count": 8,
+    "potential_spectral_leakage": 1
+   },
+   "successfully_scored": 92
+  },
+  "identity_endpoint": "inchikey",
+  "observed_fdp": {
+   "denominator": 91,
+   "numerator": 75,
+   "value": 0.8241758241758241
+  },
+  "open_set": {
+   "false_assignment_rate": {
+    "denominator": 50,
+    "numerator": 46,
+    "value": 0.92
+   },
+   "searched_rejection_rate": {
+    "denominator": 47,
+    "numerator": 1,
+    "value": 0.02127659574468085
+   }
+  },
+  "precision": {
+   "denominator": 91,
+   "numerator": 16,
+   "value": 0.17582417582417584
+  },
+  "schema_version": 1,
+  "score_distributions": {
+   "decoys": {
+    "count": 1,
+    "histogram_counts": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     1,
+     0
+    ],
+    "histogram_edges": [
+     0.0,
+     0.1,
+     0.2,
+     0.30000000000000004,
+     0.4,
+     0.5,
+     0.6000000000000001,
+     0.7000000000000001,
+     0.8,
+     0.9,
+     1.0
+    ],
+    "max": 0.8681349442458295,
+    "median": 0.8681349442458295,
+    "min": 0.8681349442458295
+   },
+   "targets": {
+    "count": 2961,
+    "histogram_counts": [
+     0,
+     0,
+     0,
+     0,
+     0,
+     0,
+     804,
+     539,
+     704,
+     914
+    ],
+    "histogram_edges": [
+     0.0,
+     0.1,
+     0.2,
+     0.30000000000000004,
+     0.4,
+     0.5,
+     0.6000000000000001,
+     0.7000000000000001,
+     0.8,
+     0.9,
+     1.0
+    ],
+    "max": 0.9996611913700916,
+    "median": 0.8271364807702636,
+    "min": 0.6001138880408285
+   }
+  }
+ },
+ "provenance": {
+  "application_commit": "c32a4fe671268d2a7903c5f5af2a8376f90e886a",
+  "dependencies": {
+   "massflow": "0.1.0a1",
+   "matchms": "0.33.1",
+   "numpy": "2.2.6",
+   "polars": "1.40.1",
+   "pydantic": "2.13.4",
+   "pyteomics": "4.7.5",
+   "rdkit": "2026.3.1",
+   "scipy": "1.16.3"
+  },
+  "dirty": false,
+  "harness_source_sha256": {
+   "scripts/validation_benchmark/__init__.py": "c4696d590d68b507d6a0fa2ce8b649a7f16fda3fec86a7589df11ed327acdaa6",
+   "scripts/validation_benchmark/dataset.py": "d0a15a75e64a890b4ed164bbdf0dabe845e927529057f8dd5cf6081ae8a44d76",
+   "scripts/validation_benchmark/metrics.py": "ee56fb34f06fd9711a5eb81c9a2ac7f5ec0f14280096839a8492e31bd2840616",
+   "scripts/validation_benchmark/runner.py": "358bcf6038ce16a87e01e0e128991ef6c8ac41dd9f1eccf461460d883e8134ee"
+  },
+  "library_sha256": "4fc86937144cb22c8bb7f0d5465d6faba4bc841e14be88f208866ffa90e55e13",
+  "lock_sha256": "e541ab6f240719d47965221ea9b98a2c7e0737d8f91ee93701e5301fb382c022",
+  "machine": "x86_64",
+  "memory_scope": "whole_process_high_water_including_earlier_arms",
+  "peak_process_rss_bytes": 909582336,
+  "pipeline": "MassFlow.workflow.run_annotation_pipeline",
+  "platform": "Linux-6.18.44-fc-v880-x86_64-with-glibc2.39",
+  "python": "3.13.18",
+  "query_sha256": "1479926a7b9d3ab9964e688e7f5129d83af64b2b789716f50a36bb2dcb17989a",
+  "seed": 42,
+  "tracked_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "wall_seconds": 44.54548012300029
+ }
+}
